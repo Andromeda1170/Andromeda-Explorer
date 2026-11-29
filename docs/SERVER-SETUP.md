@@ -592,12 +592,13 @@ sudo systemctl start tours-api
 
 ## 14. Backups
 
-Only two things are irreplaceable:
+Only three things are irreplaceable:
 
 | What | Path |
 |---|---|
 | Admin login | `/etc/andromeda/admin.json` (+ `andromeda.env` if changed) |
 | Published tours (+ promoted list) | `/var/lib/andromeda/tours/published/` |
+| Accounts (SQLite) | `/var/lib/andromeda/accounts/` |
 
 Optional: pending uploads (`/var/lib/andromeda/tours/{inbox,jobs,staging}`)
 and files you added to `/opt/andromeda/www` that are not in the repository.
@@ -606,7 +607,7 @@ downloaded automatically.
 
 ```bash
 sudo tar -czf ~/andromeda-backup-$(date +%F).tar.gz \
-     /etc/andromeda /var/lib/andromeda/tours/published
+     /etc/andromeda /var/lib/andromeda/tours/published /var/lib/andromeda/accounts
 ```
 
 Restore on a new server: follow this guide up to step 7 (you can skip
@@ -615,7 +616,7 @@ Restore on a new server: follow this guide up to step 7 (you can skip
 ```bash
 sudo tar -xzf andromeda-backup-*.tar.gz -C /
 sudo /opt/andromeda/app/deploy/setup.sh       # fixes owners and modes
-sudo systemctl restart tours-api tours-admin
+sudo systemctl restart tours-api tours-admin tours-account
 ```
 
 ---

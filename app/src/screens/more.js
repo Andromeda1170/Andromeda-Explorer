@@ -15,7 +15,7 @@ import { openSheet, closeSheet } from "../core/ui.js";
 import { onFoldersChange } from "../core/listtools.js";
 import { listHosts, selectedHost, selectHost, addHost, removeHost, hostOf } from "../core/tourhosts.js";
 
-const APP_VERSION = "0.11.77";
+const APP_VERSION = "0.11.82";
 
 export function initMore(c) {
   // Menü „Mehr“

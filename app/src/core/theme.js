@@ -36,6 +36,25 @@ export function sunElevation(lat, lon, date = new Date()) {
 
 let getCenter = () => null;
 let current = null;
+let mapRef = null;
+
+/* Schummerung: Im Nachtmodus wird die ganze Kartenfläche per CSS-Filter
+ * invertiert. Damit Berge danach nicht wie Täler aussehen, werden Schatten-
+ * und Lichtfarbe vorher vertauscht (Schatten hell, Licht mittelgrau); nach
+ * dem Invertieren ergibt das dunkle Schatten und hellere Lichtseiten. */
+const HILLSHADE = {
+  day:   { "hillshade-shadow-color": "#4a4a4a", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#000000" },
+  night: { "hillshade-shadow-color": "#ffffff", "hillshade-highlight-color": "#a0a0a0", "hillshade-accent-color": "#ffffff" },
+};
+
+function applyHillshade() {
+  const map = mapRef;
+  if (!map || !map.getLayer || !map.getLayer("hillshade")) return;
+  const colors = HILLSHADE[current ? "night" : "day"];
+  for (const [prop, val] of Object.entries(colors)) {
+    if (map.getPaintProperty("hillshade", prop) !== val) map.setPaintProperty("hillshade", prop, val);
+  }
+}
 
 function isNight() {
   const mode = getSettings().theme || "day";
@@ -53,10 +72,16 @@ export function applyTheme() {
   document.body.classList.toggle("night", night);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", night ? "#15191e" : "#ffffff");
+  applyHillshade();
 }
 
 export function initTheme(map) {
-  if (map) getCenter = () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; };
+  if (map) {
+    mapRef = map;
+    getCenter = () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; };
+    // Kartenstil wird bei Einstellungsänderungen neu gesetzt: Farben dann erneut anwenden
+    map.on("styledata", applyHillshade);
+  }
   applyTheme();
   onSettingChange(key => { if (key === "theme") applyTheme(); });
   setInterval(applyTheme, 60000);
