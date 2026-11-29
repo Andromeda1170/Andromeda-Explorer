@@ -182,6 +182,8 @@
           title="Aktuelle Route in den Navigator öffnen.">Im Navigator öffnen</button>
   <button class="header-btn desktop-only" id="btnShareLink"
           title="Link zur Route teilen (Read-Only).">Link teilen</button>
+  <button class="header-btn desktop-only" id="btnPlanExport"
+          title="Plandatei (.tourplan) mit Punkten und Einstellungen speichern, auch für die App.">Plan exportieren</button>
   <button class="header-btn desktop-only" id="btnEditRoute" style="display:none;"
           title="Route bearbeiten (Read-Only aufheben).">Route bearbeiten</button>
   <button class="header-btn danger desktop-only" id="btnClearRoute">Route löschen</button>
@@ -249,6 +251,8 @@
             <button class="btn" id="btnGpxImport">
               GPX importieren
             </button>
+            <button class="btn" id="btnPlanImport"
+                    title="Plandatei (.tourplan) aus der App oder von der Website öffnen.">Plandatei öffnen</button>
             <div class="gpx-overlay-info" id="gpxOverlayInfo" style="display:none;">
               <span>GPX-Overlay aktiv</span>
               <button type="button" class="link-btn" id="btnGpxOverlayRemove">Entfernen</button>
@@ -274,7 +278,7 @@
 
           <div class="field" id="profileFieldCycling" style="display:none;">
             <label>Rad-Profil</label>
-            <select id="cyclingProfile">
+            <select id="cyclingProfile" autocomplete="off">
               <option value="trekking" selected>Trekkingrad</option>
               <option value="rennrad">Rennrad</option>
             </select>
@@ -311,7 +315,9 @@
               <label class="check-row"><input type="checkbox" id="optHikingConsiderRiver"><span>Flüsse / Seen bevorzugen</span></label>
               <label class="check-row"><input type="checkbox" id="optHikingConsiderForest"><span>Wald / Grünflächen bevorzugen</span></label>
               <label class="check-row"><input type="checkbox" id="optHikingConsiderTown"><span>Städte meiden</span></label>
+              <label class="check-row"><input type="checkbox" id="optHikingConsiderNoise"><span>Lärm meiden</span></label>
               <label class="check-row"><input type="checkbox" id="optHikingIsWet"><span>Nasses Wetter berücksichtigen</span></label>
+              <label class="check-row"><input type="checkbox" id="optHikingFastest"><span>Möglichst schnell am Ziel</span></label>
             </div>
           </div>
 
@@ -319,16 +325,17 @@
             <div class="field">
               <label>Sicherheit & Wegewahl</label>
               <label class="check-row"><input type="checkbox" id="optStickToCycleroutes"><span>Auf Radrouten bleiben</span></label>
-              <label class="check-row"><input type="checkbox" id="optUseProposedCycleroutes"><span>Vorgeschlagene Radrouten einbeziehen</span></label>
               <label class="check-row"><input type="checkbox" id="optAvoidUnsafe"><span>Hauptstraßen vermeiden</span></label>
             </div>
             <div class="field">
               <label>Präferenzen</label>
               <label class="check-row"><input type="checkbox" id="optCyclingConsiderElevation" checked><span>Höhenmeter berücksichtigen</span></label>
-              <label class="check-row"><input type="checkbox" id="optCyclingConsiderTraffic"><span>Verkehr berücksichtigen</span></label>
+              <label class="check-row"><input type="checkbox" id="optCyclingConsiderTraffic" checked autocomplete="off"><span>Verkehr berücksichtigen</span></label>
               <label class="check-row"><input type="checkbox" id="optCyclingConsiderRiver"><span>Flüsse / Seen bevorzugen</span></label>
               <label class="check-row"><input type="checkbox" id="optCyclingConsiderForest"><span>Wald / Grünflächen bevorzugen</span></label>
               <label class="check-row"><input type="checkbox" id="optCyclingConsiderTown"><span>Städte meiden</span></label>
+              <label class="check-row"><input type="checkbox" id="optCyclingConsiderNoise"><span>Lärm meiden</span></label>
+              <label class="check-row"><input type="checkbox" id="optCyclingFastest"><span>Möglichst schnell am Ziel</span></label>
             </div>
           </div>
         </section>
@@ -382,6 +389,8 @@
               <label>Route verwenden</label>
               <button class="btn" id="btnResultShareLink"
                       title="Link zur Route teilen (Read-Only).">Link teilen</button>
+              <button class="btn" id="btnResultPlanExport"
+                      title="Plandatei (.tourplan) mit Punkten und Einstellungen speichern, auch für die App.">Plan exportieren</button>
               <button class="btn success" id="btnResultNavigate"
                       title="Aktuelle Route in den Navigator öffnen.">Im Navigator öffnen</button>
               <button class="btn primary" id="btnResultGpx"
@@ -439,6 +448,8 @@
             <label>Route verwenden</label>
             <button class="btn" id="btnShareLinkM"
                     title="Link zur Route teilen (Read-Only).">Link teilen</button>
+            <button class="btn" id="btnPlanExportM"
+                    title="Plandatei (.tourplan) mit Punkten und Einstellungen speichern, auch für die App.">Plan exportieren</button>
             <button class="btn success" id="btnNavigateM"
                     title="Aktuelle Route in den Navigator öffnen.">Im Navigator öffnen</button>
             <button class="btn primary" id="btnDownloadGPXM"
@@ -669,7 +680,7 @@ function serializeRoute() {
   const hikingIds = [
     "optHikingConsiderElevation", "optHikingConsiderRiver",
     "optHikingConsiderForest", "optHikingConsiderTown",
-    "optHikingIsWet",
+    "optHikingIsWet", "optHikingConsiderNoise", "optHikingFastest",
   ];
   for (const id of hikingIds) {
     const el = $(id);
@@ -677,10 +688,10 @@ function serializeRoute() {
   }
 
   const cyclingIds = [
-    "optStickToCycleroutes", "optUseProposedCycleroutes", "optAvoidUnsafe",
+    "optStickToCycleroutes", "optAvoidUnsafe",
     "optCyclingConsiderElevation", "optCyclingConsiderTraffic",
     "optCyclingConsiderRiver", "optCyclingConsiderForest",
-    "optCyclingConsiderTown",
+    "optCyclingConsiderTown", "optCyclingConsiderNoise", "optCyclingFastest",
   ];
   for (const id of cyclingIds) {
     const el = $(id);
@@ -724,6 +735,8 @@ function deserializeRoute(obj) {
     const sel = $("cyclingProfile");
     if (sel) sel.value = obj.p;
   }
+  // Standard für „Verkehr berücksichtigen“ je Profil; ein Wert im Link überschreibt ihn unten
+  if ($("optCyclingConsiderTraffic")) $("optCyclingConsiderTraffic").checked = app.currentProfile === "trekking";
 
   if (obj.f != null && !isNaN(parseFloat(obj.f))) {
     app.fitnessMultiplier = parseFloat(obj.f);
@@ -852,8 +865,6 @@ function renderReadOnlyInfo() {
     }
     if ($("optStickToCycleroutes").checked)
       params.push(["Radrouten", "bevorzugt"]);
-    if ($("optUseProposedCycleroutes").checked)
-      params.push(["Vorgeschlagene Radrouten", "einbezogen"]);
     if ($("optAvoidUnsafe").checked)
       params.push(["Hauptstraßen", "vermieden"]);
     if (!$("optCyclingConsiderElevation").checked)
@@ -866,6 +877,10 @@ function renderReadOnlyInfo() {
       params.push(["Wald / Grünflächen", "bevorzugt"]);
     if ($("optCyclingConsiderTown").checked)
       params.push(["Städte", "gemieden"]);
+    if ($("optCyclingConsiderNoise").checked)
+      params.push(["Lärm", "gemieden"]);
+    if ($("optCyclingFastest").checked)
+      params.push(["Möglichst schnell am Ziel", "ja"]);
   } else {
     const sacLimit = $("optSacLimit").value;
     if (sacLimit !== "3")
@@ -883,6 +898,10 @@ function renderReadOnlyInfo() {
       params.push(["Städte", "gemieden"]);
     if ($("optHikingIsWet").checked)
       params.push(["Nasses Wetter", "berücksichtigt"]);
+    if ($("optHikingConsiderNoise").checked)
+      params.push(["Lärm", "gemieden"]);
+    if ($("optHikingFastest").checked)
+      params.push(["Möglichst schnell am Ziel", "ja"]);
   }
 
   const pEl = $("readonlyParams");
@@ -1133,10 +1152,13 @@ function collectProfileRequest() {
   if (app.currentActivity === "cycling") {
     baseProfile = app.currentProfile;
     changes.stick_to_cycleroutes = $("optStickToCycleroutes").checked;
-    changes.use_proposed_cycleroutes = $("optUseProposedCycleroutes").checked;
     changes.avoid_unsafe = $("optAvoidUnsafe").checked;
     changes.consider_elevation = $("optCyclingConsiderElevation").checked;
     changes.consider_traffic = $("optCyclingConsiderTraffic").checked;
+    changes.consider_noise = $("optCyclingConsiderNoise").checked;
+    changes.fastest_way = $("optCyclingFastest").checked;
+    // Rennrad: Verkehr ist dort eine Gewichtung – aus = leicht (0.4), ein = stark (1), schnell = egal
+    if (baseProfile === "rennrad") changes.consider_traffic = changes.fastest_way ? 0 : changes.consider_traffic ? 1 : 0.4;
     changes.consider_river = $("optCyclingConsiderRiver").checked;
     changes.consider_forest = $("optCyclingConsiderForest").checked;
     changes.consider_town = $("optCyclingConsiderTown").checked;
@@ -1150,6 +1172,8 @@ function collectProfileRequest() {
     changes.consider_river = $("optHikingConsiderRiver").checked;
     changes.consider_forest = $("optHikingConsiderForest").checked;
     changes.consider_town = $("optHikingConsiderTown").checked;
+    changes.consider_noise = $("optHikingConsiderNoise").checked;
+    changes.shortest_way = $("optHikingFastest").checked ? 1 : 0;
   }
   return { profile: baseProfile, changes };
 }
@@ -1296,15 +1320,28 @@ function parseMessagesSegments(messages, coords) {
     cumDist.push(cumDist[i - 1] + haversineM(coords[i-1][1], coords[i-1][0], coords[i][1], coords[i][0]));
   }
 
-  // 2. Hilfsfunktion: Findet den nächstgelegenen Punkt in der Geometrie
-  function findCoordIndex(lon, lat, fromIdx) {
-    let best = fromIdx, bestD = Infinity;
-    for (let i = fromIdx; i < coords.length; i++) {
+  // 2. Ende eines Wegstücks suchen – nur VORWÄRTS und nur in der Gegend,
+  //    in der es laut BRouter-Länge liegen kann. Die Punkte der Messages sind
+  //    meist Knoten der Geometrie (exakter Treffer). An Zwischenzielen
+  //    liegt der Message-Punkt aber am Ende des Weges, die Geometrie kehrt
+  //    schon am Zwischenziel um: dann der nächste Punkt im erlaubten Bereich.
+  //    So springt nichts auf einen späteren Durchgang derselben Stelle
+  //    (Rundtour, hin und zurück, Stichweg zu einem Zwischenziel).
+  const EXACT = 4e-6 * 4e-6;
+  function findForward(lon, lat, fromIdx, rowLen) {
+    const n = coords.length;
+    const limit = cumDist[fromIdx] + rowLen * 1.25 + 250;
+    const c0 = coords[fromIdx];
+    if (rowLen < 1 && (c0[0] - lon) ** 2 + (c0[1] - lat) ** 2 < EXACT) return fromIdx;
+    let best = -1, bestD = Infinity;
+    for (let i = fromIdx + 1; i < n; i++) {
+      if (cumDist[i] > limit && best >= 0) break;
       const c = coords[i];
       const d = (c[0] - lon) ** 2 + (c[1] - lat) ** 2;
+      if (d < EXACT) return i;
       if (d < bestD) { bestD = d; best = i; }
     }
-    return best;
+    return best < 0 ? fromIdx : best;
   }
 
   const result = [];
@@ -1322,69 +1359,32 @@ function parseMessagesSegments(messages, coords) {
     }
   }
 
-  // 4. Durch alle Messages iterieren.
-  // WICHTIG: Die Tags in messages[i] markieren das ENDE des Wegstücks.
-  for (let i = 1; i < messages.length; i++) {
-    const row = messages[i];
-    if (!Array.isArray(row) || row.length < 10) continue;
-
-    // Endpunkt dieses Segments
+  // 4. Durch alle Messages iterieren. Die Tags in messages[i] gelten für das
+  //    Stück vom vorigen Messages-Punkt bis zu diesem.
+  const rows = messages.filter((row, i) => i > 0 && Array.isArray(row) && row.length >= 10
+    && isFinite(parseFloat(row[0])) && isFinite(parseFloat(row[1])));
+  rows.forEach((row, k) => {
     const lon = parseFloat(row[0]) / 1000000;
     const lat = parseFloat(row[1]) / 1000000;
-    if (!isFinite(lon) || !isFinite(lat)) continue;
-
     const length_m = parseFloat(row[3]) || 0;
     sumRow3 += length_m;
 
-    // WayTags holen (mit Fallback auf das letzte bekannte Tag)
     let wayTags = (typeof row[9] === "string" && row[9].length) ? row[9] : "";
-    if (wayTags) {
-      lastKnownWayTags = wayTags;
-    } else {
-      wayTags = lastKnownWayTags;
-    }
-    if (!wayTags) { skippedEmpty++; continue; }
+    if (wayTags) lastKnownWayTags = wayTags;
+    else wayTags = lastKnownWayTags;
 
-    // Startpunkt dieses Segments bestimmen
-    let startLon, startLat;
-    if (i === 1) {
-      startLon = coords[0][0];
-      startLat = coords[0][1];
-    } else {
-      const prevRow = messages[i - 1];
-      startLon = parseFloat(prevRow[0]) / 1000000;
-      startLat = parseFloat(prevRow[1]) / 1000000;
-    }
-
-    // Startpunkt auf der Route suchen
-    let startIdx = findCoordIndex(startLon, startLat, lastIdx);
-
-    // Sicherheitsnetz: Wenn der Punkt mehr als ~100m entfernt ist, von vorne suchen
-    const startDistSq = (coords[startIdx][0] - startLon) ** 2 + (coords[startIdx][1] - startLat) ** 2;
-    if (startDistSq > 0.0001) {
-      startIdx = findCoordIndex(startLon, startLat, 0);
-    }
-
-    // Endpunkt auf der Route suchen
-    let endIdx = findCoordIndex(lon, lat, startIdx + 1);
-    if (endIdx <= startIdx) {
-      endIdx = Math.min(startIdx + 1, coords.length - 1);
-    }
-
-    const segCoords = coords.slice(startIdx, endIdx + 1);
-    if (segCoords.length < 2) continue;
-
-    // Die tatsächliche Länge aus der Geometrie berechnen
-    const actual_length = cumDist[endIdx] - cumDist[startIdx];
-
+    // das letzte Stück reicht immer bis zum Ende der Route
+    const endIdx = k === rows.length - 1 ? coords.length - 1 : findForward(lon, lat, lastIdx, length_m);
+    const startIdx = lastIdx;
     lastIdx = endIdx;
-
+    if (!wayTags) { skippedEmpty++; return; }
+    if (endIdx <= startIdx) return;
     result.push({
-      coords: segCoords,
-      length_m: actual_length,
+      coords: coords.slice(startIdx, endIdx + 1),
+      length_m: cumDist[endIdx] - cumDist[startIdx],
       properties: { wayTags },
     });
-  }
+  });
 
   if (window.console && console.debug) {
     const totalLen = result.reduce((s, r) => s + r.length_m, 0);
@@ -2383,6 +2383,137 @@ function closeGpxImportModal() {
   _pendingGpxCoords = null;
 }
 
+/* ============================================================
+ * Plandatei (.tourplan): dasselbe Format wie in der App
+ * (app/src/core/planfile.js): Art, Optionen, Kondition und Punkte
+ * ============================================================ */
+const PLAN_FORMAT = "andromeda-tourplan";
+const PLAN_MAX_POINTS = 200;
+// Optionen der App ↔ Felder der Website
+const PLAN_FOOT_IDS = {
+  consider_elevation: "optHikingConsiderElevation", consider_river: "optHikingConsiderRiver",
+  consider_forest: "optHikingConsiderForest", consider_town: "optHikingConsiderTown", iswet: "optHikingIsWet",
+  consider_noise: "optHikingConsiderNoise", shortest_way: "optHikingFastest",
+  SAC_scale_limit: "optSacLimit", SAC_scale_preferred: "optSacPreferred",
+};
+const PLAN_BIKE_IDS = {
+  stick_to_cycleroutes: "optStickToCycleroutes", avoid_unsafe: "optAvoidUnsafe",
+  consider_elevation: "optCyclingConsiderElevation", consider_traffic: "optCyclingConsiderTraffic",
+  consider_river: "optCyclingConsiderRiver", consider_forest: "optCyclingConsiderForest",
+  consider_town: "optCyclingConsiderTown", consider_noise: "optCyclingConsiderNoise",
+  fastest_way: "optCyclingFastest",
+};
+
+function planActivityId() {
+  if (app.currentActivity === "cycling") return app.currentProfile === "rennrad" ? "roadbike" : "trekking";
+  return app.currentActivity === "running" ? "running" : "hiking";
+}
+
+function exportPlanFile() {
+  if (app.waypoints.length < 2) {
+    toast("Erst eine Route mit mindestens zwei Punkten setzen.", "error");
+    return;
+  }
+  const ids = app.currentActivity === "cycling" ? PLAN_BIKE_IDS : PLAN_FOOT_IDS;
+  const options = {};
+  for (const [key, id] of Object.entries(ids)) {
+    const el = $(id);
+    if (!el) continue;
+    options[key] = el.type === "checkbox" ? el.checked : el.value;
+  }
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const name = `Route ${stamp}`;
+  const data = {
+    format: PLAN_FORMAT, version: 1, name, created: d.toISOString(),
+    activity: planActivityId(), options, fitness: app.fitnessMultiplier,
+    points: app.waypoints.slice(0, PLAN_MAX_POINTS).map(w => ({
+      lon: +w.lng.toFixed(6), lat: +w.lat.toFixed(6), sl: !!w.straightLine,
+    })),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `andromeda-route-${stamp}.tourplan`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast("Plandatei gespeichert.", "success");
+}
+
+function importPlanFile(text) {
+  let d;
+  try { d = JSON.parse(text); } catch (e) { d = null; }
+  if (!d || d.format !== PLAN_FORMAT || !Array.isArray(d.points)) throw new Error("Die Datei ist keine gültige Plandatei.");
+  const points = d.points
+    .filter(p => p && isFinite(p.lon) && isFinite(p.lat) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180)
+    .slice(0, PLAN_MAX_POINTS);
+  if (points.length < 1) throw new Error("Die Plandatei enthält keine Punkte.");
+
+  // Art: eigene Profile der App gibt es auf der Website nicht → Standardprofil
+  let act = typeof d.activity === "string" ? d.activity : "hiking";
+  let customNote = false;
+  if (!["hiking", "running", "trekking", "roadbike"].includes(act)) {
+    customNote = true;
+    act = d.profile && d.profile.kind === "bike" ? "trekking" : "hiking";
+  }
+  const cycling = act === "trekking" || act === "roadbike";
+  if (cycling) $("cyclingProfile").value = act === "roadbike" ? "rennrad" : "trekking";
+  setActivity(cycling ? "cycling" : act);
+
+  const o = d.options && typeof d.options === "object" ? d.options : {};
+  const ids = cycling ? PLAN_BIKE_IDS : PLAN_FOOT_IDS;
+  for (const [key, id] of Object.entries(ids)) {
+    const el = $(id);
+    if (!el || !(key in o)) continue;
+    if (el.type === "checkbox") el.checked = !!o[key];
+    else if ([...el.options].some(x => x.value === String(o[key]))) el.value = String(o[key]);
+  }
+  const fit = parseFloat(d.fitness);
+  if (isFinite(fit) && [...$("fitnessSelect").options].some(x => parseFloat(x.value) === fit)) {
+    app.fitnessMultiplier = fit;
+    $("fitnessSelect").value = [...$("fitnessSelect").options].find(x => parseFloat(x.value) === fit).value;
+  }
+
+  clearRoute();
+  app.waypoints = points.map(p => ({ lat: +p.lat, lng: +p.lon, straightLine: !!p.sl }));
+  renderWaypoints();
+  updatePlanButton();
+  try {
+    app.map.fitBounds(L.latLngBounds(app.waypoints.map(w => [w.lat, w.lng])), { padding: [30, 30], maxZoom: 15 });
+  } catch (e) {}
+  if (app.waypoints.length >= 2) planRoute();
+  toast(customNote
+    ? "Plandatei geöffnet. Das eigene Profil aus der App fehlt hier, gerechnet wird mit dem Standardprofil."
+    : "Plandatei geöffnet.", customNote ? "" : "success");
+}
+
+function bindPlanFiles() {
+  for (const id of ["btnPlanExport", "btnPlanExportM", "btnResultPlanExport"]) {
+    const b = $(id);
+    if (b) b.onclick = exportPlanFile;
+  }
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = ".tourplan,application/json";
+  fileInput.style.display = "none";
+  document.body.appendChild(fileInput);
+  $("btnPlanImport").addEventListener("click", () => {
+    if (app.readOnly) return;
+    fileInput.click();
+  });
+  fileInput.addEventListener("change", async e => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      if (f.size > 2 * 1024 * 1024) throw new Error("Die Datei ist keine gültige Plandatei.");
+      importPlanFile(await f.text());
+    } catch (err) {
+      toast(err.message || String(err), "error");
+    }
+  });
+}
+
 function bindGpxImport() {
   const fileInput = document.createElement("input");
   fileInput.type = "file";
@@ -2528,8 +2659,13 @@ function bindUI() {
       schedulePlanRoute();
     });
   });
+  // „Verkehr berücksichtigen“: beim Trekkingrad standardmäßig an, beim Rennrad aus
+  // (dort ist Verkehr schon leicht gewichtet), solange nicht selbst umgeschaltet
+  let trafficTouched = false;
+  $("optCyclingConsiderTraffic").addEventListener("change", () => { trafficTouched = true; });
   $("cyclingProfile").addEventListener("change", () => {
     if (app.readOnly) return;
+    if (!trafficTouched) $("optCyclingConsiderTraffic").checked = $("cyclingProfile").value === "trekking";
     if (app.currentActivity === "cycling") {
       app.currentProfile = $("cyclingProfile").value;
       schedulePlanRoute();
@@ -2545,7 +2681,8 @@ function bindUI() {
     "optSacLimit", "optSacPreferred",
     "optHikingConsiderElevation", "optHikingConsiderRiver",
     "optHikingConsiderForest", "optHikingConsiderTown", "optHikingIsWet",
-    "optStickToCycleroutes", "optUseProposedCycleroutes", "optAvoidUnsafe",
+    "optHikingConsiderNoise", "optHikingFastest", "optCyclingConsiderNoise", "optCyclingFastest",
+    "optStickToCycleroutes", "optAvoidUnsafe",
     "optCyclingConsiderElevation", "optCyclingConsiderTraffic",
     "optCyclingConsiderRiver", "optCyclingConsiderForest", "optCyclingConsiderTown",
   ];
@@ -2624,6 +2761,7 @@ function bindUI() {
   if (editBtnM) editBtnM.onclick = exitReadOnlyMode;
 
   bindGpxImport();
+  bindPlanFiles();
 
   $("btnDownloadGPX").onclick = downloadGpx;
   $("btnDownloadGPXM").onclick = downloadGpx;

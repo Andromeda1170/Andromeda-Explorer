@@ -1,0 +1,10 @@
+[Unit]
+Description=Hochgeladene Kartenpakete freischalten, sobald ein Upload fertig ist
+
+[Path]
+# map-builder lädt <KACHEL>.ready.json als Letztes hoch.
+PathExistsGlob=/var/lib/andromeda/map-inbox/*.ready.json
+Unit=map-import.service
+
+[Install]
+WantedBy=multi-user.target

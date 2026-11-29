@@ -9,31 +9,73 @@
 /* ============================================================
  * Umgebungssuche (POIs)
  *
- * Nutzt den bestehenden Overpass-Proxy. Ergebnisse werden als
- * Emoji-Marker auf einem eigenen Layer angezeigt — getrennt von den
- * Markierungen (app.markers). POIs sind flüchtig: sie werden nicht
- * persistiert und verschwinden beim Neuladen der Seite.
+ * Fragt Overpass (über den geo-gateway) nach Dingen im Umkreis der
+ * Kartenmitte. Die Kategorien stehen in constants.js (POI_CATEGORIES):
+ * je Kategorie mehrere Tag-Kombinationen, gesucht in Punkten, Wegen
+ * und Relationen. Angezeigt werden die nächsten POI_MAX_RESULTS
+ * Treffer als runde Emoji-Marker; übereinanderliegende werden wie auf
+ * der Startseite gestapelt und auf Klick aufgefächert
+ * (scripts/markerstack.js).
  *
- * Klick auf einen POI öffnet das bestehende Marker-Detail-Menü
- * (showMarkerDetail) mit denselben Buttons (Auf Karte zentrieren,
- * Zu diesem Ort navigieren).
+ * POIs sind flüchtig: sie werden nicht gespeichert. Klick auf einen
+ * POI öffnet das Detail-Menü mit Navigation und „Markierung setzen“.
  * ============================================================ */
 function buildPoiGrid() {
   const grid = $("poiGrid");
   if (!grid) return;
   grid.innerHTML = "";
-  for (const cat of POI_CATEGORIES) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "poi-cat-btn";
-    btn.dataset.poiId = cat.id;
-    btn.innerHTML = `
-      <span class="poi-cat-emoji">${cat.emoji}</span>
-      <span class="poi-cat-label">${escapeHtml(cat.label)}</span>
-    `;
-    btn.addEventListener("click", () => runPoiSearch(cat));
-    grid.appendChild(btn);
+  for (const group of POI_GROUPS) {
+    const cats = POI_CATEGORIES.filter(c => c.group === group.id);
+    if (!cats.length) continue;
+    const head = document.createElement("div");
+    head.className = "poi-group-head";
+    head.textContent = group.label;
+    grid.appendChild(head);
+    const box = document.createElement("div");
+    box.className = "poi-group-grid";
+    for (const cat of cats) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "poi-cat-btn";
+      btn.dataset.poiId = cat.id;
+      btn.innerHTML = `
+        <span class="poi-cat-emoji" style="background:${group.color}">${cat.emoji}</span>
+        <span class="poi-cat-label">${escapeHtml(cat.label)}</span>
+      `;
+      btn.addEventListener("click", () => runPoiSearch(cat));
+      box.appendChild(btn);
+    }
+    grid.appendChild(box);
   }
+}
+
+/* Suchmitte und Radius: Kartenmitte, Radius = halbe Diagonale des
+ * sichtbaren Ausschnitts (begrenzt). Ohne Karte: eigene Position. */
+function poiSearchArea(cat) {
+  const maxR = Math.min(POI_MAX_RADIUS_M, (cat && cat.maxRadius) || POI_MAX_RADIUS_M);
+  if (app.map) {
+    const c = app.map.getCenter();
+    let r = POI_MIN_RADIUS_M;
+    try {
+      const size = app.map.getSize();
+      const corner = app.map.containerPointToLatLng(L.point(0, 0));
+      const mid = app.map.containerPointToLatLng(L.point(size.x / 2, size.y / 2));
+      r = mid.distanceTo(corner);
+    } catch (e) {}
+    return {
+      lat: c.lat, lon: c.lng,
+      radius: Math.round(Math.max(POI_MIN_RADIUS_M, Math.min(maxR, r))),
+    };
+  }
+  if (app.userLastPos) {
+    return { lat: app.userLastPos.lat, lon: app.userLastPos.lon, radius: maxR };
+  }
+  return null;
+}
+
+function fmtRadiusKm(m) {
+  const km = m / 1000;
+  return km >= 10 ? String(Math.round(km)) : String(Math.round(km * 10) / 10).replace(".", ",");
 }
 
 function openPoiModal() {
@@ -41,6 +83,11 @@ function openPoiModal() {
   updatePoiClearBtn();
   const status = $("poiStatus");
   if (status) status.style.display = "none";
+  const sub = $("poiModalSub");
+  const area = poiSearchArea(null);
+  if (sub && area) {
+    sub.textContent = `Umkreis: bis ${fmtRadiusKm(area.radius)} km um die Kartenmitte`;
+  }
   $("poiModal").classList.add("show");
 }
 
@@ -54,64 +101,67 @@ function updatePoiClearBtn() {
   btn.style.display = (app._poiMarkers.length > 0) ? "" : "none";
 }
 
+function setPoiButtonsLoading(on) {
+  document.querySelectorAll(".poi-cat-btn").forEach(b => b.classList.toggle("loading", on));
+}
+
 async function runPoiSearch(cat) {
   if (!navigator.onLine) {
     showPoiStatus("Für die Umgebungssuche wird eine Internetverbindung benötigt.", true);
     return;
   }
-  const anchor = app.userLastPos
-    ? { lat: app.userLastPos.lat, lon: app.userLastPos.lon }
-    : (app.map ? { lat: app.map.getCenter().lat, lon: app.map.getCenter().lng } : null);
-  if (!anchor) {
+  const area = poiSearchArea(cat);
+  if (!area) {
     showPoiStatus("Keine Position verfügbar.", true);
     return;
   }
+  const km = fmtRadiusKm(area.radius);
 
-  // Buttons während der Suche sperren
-  document.querySelectorAll(".poi-cat-btn").forEach(b => b.classList.add("loading"));
-  showPoiStatus(`Suche ${cat.label} im Umkreis von ${POI_RADIUS_M / 1000} km …`, false);
+  setPoiButtonsLoading(true);
+  showPoiStatus(`Suche ${cat.label} im Umkreis von ${km} km …`, false);
 
+  let result;
   try {
-    const elements = await overpassQueryPoi(cat, anchor.lat, anchor.lon, POI_RADIUS_M);
-    document.querySelectorAll(".poi-cat-btn").forEach(b => b.classList.remove("loading"));
-
-    if (!elements.length) {
-      showPoiStatus(`Keine ${cat.label} im Umkreis von ${POI_RADIUS_M / 1000} km gefunden.`, false);
-      return;
-    }
-
-    // Alte POIs ersetzen
-    clearPoi();
-    app._poiActiveCategory = cat.id;
-    renderPoiMarkers(elements, cat);
-    updatePoiClearBtn();
-
-    if (elements.length >= POI_MAX_RESULTS) {
-      showPoiStatus(
-        `${elements.length} ${cat.label} angezeigt (Limit erreicht — ggf. Zoom auf einen kleineren Bereich).`,
-        false
-      );
-    } else {
-      showPoiStatus(
-        `${elements.length} ${cat.label} im Umkreis von ${POI_RADIUS_M / 1000} km angezeigt.`,
-        false
-      );
-    }
-    // Kartenansicht auf den Radius anpassen
-    if (app.map) {
-      try {
-        const bounds = L.latLngBounds(elements.map(e => [e.lat, e.lon]));
-        bounds.extend([anchor.lat, anchor.lon]);
-        app.map.fitBounds(bounds.pad(0.05), { animate: true });
-      } catch (e) {}
-    }
-    // Modal schließen, damit man die Karte sieht
-    closePoiModal();
+    result = await overpassQueryPoi(cat, area, attempt => {
+      showPoiStatus(`Suche ${cat.label} im Umkreis von ${km} km … (Versuch ${attempt} von 3)`, false);
+    });
   } catch (e) {
-    document.querySelectorAll(".poi-cat-btn").forEach(b => b.classList.remove("loading"));
+    setPoiButtonsLoading(false);
     showPoiStatus("Suche fehlgeschlagen: " + e.message, true);
     console.error("POI-Suche:", e);
+    return;
   }
+  setPoiButtonsLoading(false);
+
+  const { elements, truncated } = result;
+  if (!elements.length) {
+    showPoiStatus(`Kein Ergebnis für „${cat.label}“ im Umkreis von ${km} km.`, false);
+    return;
+  }
+
+  // Nur die nächsten anzeigen
+  for (const el of elements) el.dist = haversineM(area.lat, area.lon, el.lat, el.lon);
+  elements.sort((a, b) => a.dist - b.dist);
+  const shown = elements.slice(0, POI_MAX_RESULTS);
+  const cut = truncated || elements.length > shown.length;
+
+  renderPoiMarkers(shown, cat);
+  updatePoiClearBtn();
+
+  if (app.map) {
+    try {
+      const bounds = L.latLngBounds(shown.map(e => [e.lat, e.lon]));
+      bounds.extend([area.lat, area.lon]);
+      app.map.fitBounds(bounds.pad(0.08), { animate: true, maxZoom: 16 });
+    } catch (e) {}
+  }
+
+  // Fenster und Menü schließen, damit man die Karte sieht
+  closePoiModal();
+  closePanel();
+  toast(cut
+    ? `${cat.label}: die ${shown.length} nächsten Treffer angezeigt`
+    : `${cat.label}: ${shown.length} gefunden`, "success");
 }
 
 function showPoiStatus(msg, isError) {
@@ -123,29 +173,34 @@ function showPoiStatus(msg, isError) {
   el.textContent = msg;
 }
 
-async function overpassQueryPoi(cat, lat, lon, radiusM) {
-  const tagFilter = cat.query;
-  const eq = tagFilter.indexOf("=");
-  if (eq < 0) throw new Error("Ungültiger Tag-Filter");
-  const key = tagFilter.slice(0, eq);
-  const val = tagFilter.slice(eq + 1);
-  const r = Math.round(radiusM);
+/* Overpass-Filter aus einer Tag-Vorgabe: ["k"="v"], ["k"~"^(a|b)$"], ["k"] */
+function poiOverpassFilter(k, want, negate) {
+  const key = JSON.stringify(k);
+  if (want === true) return negate ? `[!${key}]` : `[${key}]`;
+  if (Array.isArray(want)) {
+    const re = "^(" + want.map(v => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")$";
+    return `[${key}${negate ? "!~" : "~"}${JSON.stringify(re)}]`;
+  }
+  return `[${key}${negate ? "!=" : "="}${JSON.stringify(want)}]`;
+}
 
-  // relation() nur für Kategorien, bei denen es tatsächlich vorkommt.
-  // Für Campingplätze, große Hotels, Kliniken und Hütten-Komplexe ist
-  // es zwingend nötig — sonst fehlen Treffer wie in dicht gemappten
-  // Städten. Bei Trinkwasser, Toiletten, Shops usw. bleibt es draußen.
-  const includeRelation = !!cat.useRelation;
-  const query =
-    `[out:json][timeout:35];` +
-    `(` +
-      `node(around:${r},${lat},${lon})[${key}=${val}];` +
-      `way(around:${r},${lat},${lon})[${key}=${val}];` +
-      (includeRelation
-        ? `relation(around:${r},${lat},${lon})[${key}=${val}];`
-        : ``) +
-    `);` +
-    `out center tags ${POI_MAX_RESULTS};`;
+function buildPoiQuery(cat, area) {
+  const around = `(around:${area.radius},${area.lat.toFixed(5)},${area.lon.toFixed(5)})`;
+  const excl = Object.entries(cat.exclude || {})
+    .map(([k, v]) => poiOverpassFilter(k, v, true)).join("");
+  const parts = cat.match.map(combo =>
+    "nwr" + around +
+    Object.entries(combo).map(([k, v]) => poiOverpassFilter(k, v, false)).join("") +
+    excl + ";"
+  );
+  return `[out:json][timeout:25];(${parts.join("")});out center tags ${POI_OVERPASS_LIMIT};`;
+}
+
+/* Fragt Overpass ab. Bis zu drei Versuche bei Überlastung.
+ * onAttempt(n) wird vor dem 2. und 3. Versuch aufgerufen, damit die
+ * Anzeige wieder „Suche …“ zeigt statt der Wartemeldung. */
+async function overpassQueryPoi(cat, area, onAttempt) {
+  const query = buildPoiQuery(cat, area);
 
   async function tryFetchOnce() {
     const controller = new AbortController();
@@ -158,98 +213,129 @@ async function overpassQueryPoi(cat, lat, lon, radiusM) {
         signal: controller.signal,
       });
       if (res.status === 429) {
-        const err = new Error("Overpass-Tageslimit erreicht.");
-        err.retryable = false;
+        // Kurzes Retry-After = zu schnell hintereinander, langes = Tageslimit
+        const ra = parseInt(res.headers.get("Retry-After") || "", 10);
+        const err = new Error(ra > 60 ? "Overpass-Tageslimit erreicht." : "Zu viele Anfragen.");
+        err.retryable = !(ra > 60);
+        err.waitMs = ra > 0 && ra <= 60 ? ra * 1000 : null;
         throw err;
       }
       if (res.status >= 500) {
         const err = new Error("Overpass HTTP " + res.status);
         err.retryable = true;
-        err.httpStatus = res.status;
         throw err;
       }
-      if (!res.ok) {
-        const err = new Error("HTTP " + res.status);
-        err.retryable = false;
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      // Bei Zeitüberschreitung liefert Overpass HTTP 200 mit unvollständigen
+      // Daten und einer Bemerkung — das ist kein gültiges Ergebnis.
+      if (data && typeof data.remark === "string" && /runtime error|timed out|out of memory/i.test(data.remark)) {
+        const err = new Error("Overpass ist gerade überlastet.");
+        err.retryable = true;
         throw err;
       }
-      return await res.json();
+      return data;
     } finally {
       clearTimeout(timer);
     }
   }
 
-  // Bis zu drei Versuche: sofort, nach 2 s, nach 5 s.
   const waits = [0, 2000, 5000];
   let lastErr = null;
   let data = null;
-  for (const wait of waits) {
-    if (wait > 0) {
-      showPoiStatus(
-        `Overpass ist gerade ausgelastet — neuer Versuch in ${wait / 1000} s …`,
-        false
-      );
+  for (let i = 0; i < waits.length; i++) {
+    if (i > 0) {
+      const wait = (lastErr && lastErr.waitMs) || waits[i];
+      showPoiStatus(`Overpass ist gerade ausgelastet — neuer Versuch in ${Math.round(wait / 1000)} s …`, false);
       await new Promise(res => setTimeout(res, wait));
+      if (onAttempt) onAttempt(i + 1);
     }
     try {
       data = await tryFetchOnce();
       break;
     } catch (e) {
       lastErr = e;
-      const isRetryable = e.retryable || e.name === "AbortError"
-                          || e.name === "TypeError" || e.name === "NetworkError";
-      if (!isRetryable) throw e;
+      const retryable = e.retryable || e.name === "AbortError" || e.name === "TypeError";
+      if (!retryable) throw e;
     }
   }
   if (!data) {
     if (lastErr && (lastErr.retryable || lastErr.name === "AbortError")) {
-      throw new Error(
-        "Overpass ist gerade überlastet. Bitte in ein paar Minuten erneut versuchen."
-      );
+      throw new Error("Overpass ist gerade überlastet. Bitte in ein paar Minuten erneut versuchen.");
     }
     throw lastErr || new Error("Overpass nicht erreichbar.");
   }
 
-  const elements = (data && data.elements) || [];
+  const raw = (data && data.elements) || [];
+  const seen = new Set();
   const out = [];
-  for (const el of elements) {
-    if (!el.tags || !Object.keys(el.tags).length) continue;
+  for (const el of raw) {
+    if (!el.tags || !poiTagsMatch(cat, el.tags)) continue;
     const elLat = el.lat != null ? el.lat : (el.center && el.center.lat);
     const elLon = el.lon != null ? el.lon : (el.center && el.center.lon);
     if (elLat == null || elLon == null) continue;
-    out.push({
-      id: el.type + "/" + el.id,
-      lat: elLat,
-      lon: elLon,
-      tags: el.tags,
-    });
+    const id = el.type + "/" + el.id;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, lat: elLat, lon: elLon, tags: el.tags });
   }
-  out.sort((a, b) => a.lat - b.lat);
+  return { elements: dedupePoi(out), truncated: raw.length >= POI_OVERPASS_LIMIT };
+}
+
+/* Dasselbe Ding ist oft doppelt eingetragen (Punkt + Gebäudefläche,
+ * Haltestelle je Richtung). Gleicher Name innerhalb von 60 m → einer. */
+function dedupePoi(list) {
+  const out = [];
+  for (const p of list) {
+    const name = osmName(p.tags);
+    const dup = name && out.find(q =>
+      osmName(q.tags) === name && haversineM(p.lat, p.lon, q.lat, q.lon) < 60
+    );
+    if (dup) {
+      // Punkt mit mehr Angaben behalten
+      if (Object.keys(p.tags).length > Object.keys(dup.tags).length) Object.assign(dup, p);
+      continue;
+    }
+    out.push(p);
+  }
   return out;
+}
+
+function makePoiIcon(cat, count) {
+  const g = poiGroup(cat);
+  const badge = count ? `<span class="mstack-count">${count}</span>` : "";
+  const title = count ? `${count} × ${cat.label}` : "";
+  return L.divIcon({
+    html: `<div class="map-bubble${count ? " stack" : ""}" style="background:${g.color}"${title ? ` title="${escapeHtml(title)}"` : ""}>${cat.emoji}${badge}</div>`,
+    className: "map-bubble-icon",
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+  });
 }
 
 function renderPoiMarkers(elements, cat) {
   clearPoi();
   app._poiActiveCategory = cat.id;
-  for (const poi of elements) {
-    const icon = L.divIcon({
-      html: `<div class="poi-emoji">${cat.emoji}</div>`,
-      className: "poi-marker",
-      iconSize: [30, 30],
-      iconAnchor: [15, 15],
+  if (!app.poiStack) {
+    app.poiStack = AndromedaMarkerStack.create(app.map, {
+      target: app.poiLayer,
+      makeStackIcon: entries => makePoiIcon(entries[0].cat, entries.length),
     });
+  }
+  const entries = [];
+  for (const poi of elements) {
     const m = L.marker([poi.lat, poi.lon], {
-      icon, interactive: true, zIndexOffset: 700,
-      keyboard: false,
+      icon: makePoiIcon(cat, 0), interactive: true, zIndexOffset: 700, keyboard: false,
     });
     m.on("click", () => showPoiDetail(poi, cat));
     m.bindTooltip(
       escapeHtml(osmName(poi.tags) || cat.label),
-      { direction: "top", offset: [0, -16] }
+      { direction: "top", offset: [0, -18] }
     );
-    app.poiLayer.addLayer(m);
     app._poiMarkers.push(m);
+    entries.push({ marker: m, latlng: [poi.lat, poi.lon], cat });
   }
+  app.poiStack.setEntries(entries);
 }
 
 function showPoiDetail(poi, cat) {
@@ -297,6 +383,7 @@ function pinPoiAsMarker(poi) {
 }
 
 function clearPoi() {
+  if (app.poiStack) app.poiStack.clear();
   if (app.poiLayer) {
     try { app.poiLayer.clearLayers(); } catch (e) {}
   }

@@ -51,7 +51,7 @@ const app = {
   waypointNotified: new Set(),
 
   markers: [], searchMarkerLayer: null, _markerIdCounter: 0, _lastMarkerColor: null,
-  poiLayer: null, _poiMarkers: [], _poiActiveCategory: null,
+  poiLayer: null, poiStack: null, _poiMarkers: [], _poiActiveCategory: null,
 
   placeDetailLat: null, placeDetailLon: null,
   searchAbort: null, lastOverpassAt: 0,

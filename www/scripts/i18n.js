@@ -157,9 +157,32 @@
       const vals = {};
       p.names.forEach((n, i) => {
         const v = m[i + 1];
-        vals[n] = map.has(norm(v)) ? map.get(norm(v)) : v;   // Platzhalter selbst übersetzen
+        // Platzhalter selbst übersetzen, auch Aufzählungen („Hütte, Biwak“)
+        const k = norm(v);
+        vals[n] = map.has(k) ? map.get(k)
+          : k.includes(", ") ? k.split(", ").map(x => (map.has(x) ? map.get(x) : x)).join(", ") : v;
       });
       return p.out.replace(/\{(\d+)\}/g, (x, n) => (n in vals ? vals[n] : x));
+    }
+    return null;
+  }
+  /* Wie trCore, mit Rückfallregeln für zusammengesetzte Texte:
+   *   „🚲 Radfahren“        Symbol am Anfang bleibt, der Rest wird übersetzt
+   *   „Wegpunkte (2)“       Zahl in Klammern bzw. Doppelpunkt am Ende bleibt
+   *   „Weiter bearbeiten: Wanderung 25.11.“  Bezeichnung vor „: “ wird übersetzt,
+   *                         der Inhalt danach nur, wenn es dafür einen Eintrag gibt */
+  function trLoose(core, lang, depth) {
+    const direct = trCore(core, lang);
+    if (direct != null || (depth || 0) > 3) return direct;
+    const d = (depth || 0) + 1;
+    let m = core.match(/^([^A-Za-zÄÖÜäöüß0-9„“"'(]+)(\S[\s\S]*)$/u);
+    if (m) { const r = trLoose(m[2], lang, d); if (r != null) return m[1] + r; }
+    m = core.match(/^([\s\S]+?)(\s*\([^()A-Za-zÄÖÜäöüß]*\)|:)$/);
+    if (m) { const r = trLoose(m[1], lang, d); if (r != null) return r + m[2]; }
+    m = core.match(/^([^:]{2,40}): ([\s\S]+)$/);
+    if (m) {
+      const a = trLoose(m[1], lang, d);
+      if (a != null) return a + ": " + (trLoose(m[2], lang, d) ?? m[2]);
     }
     return null;
   }
@@ -170,12 +193,18 @@
     const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/);
     const core = norm(m[2]);
     if (!/[A-Za-zÄÖÜäöüß]/.test(core)) return s;
-    let out = trCore(core, lang);
+    let out = trLoose(core, lang);
     if (out == null) {
       // mehrzeilige Meldungen (confirm/alert): zeilenweise
       if (/\n/.test(m[2])) {
-        const lines = m[2].split("\n").map(l => (l.trim() ? (trCore(norm(l), lang) ?? l) : l));
+        const lines = m[2].split("\n").map(l => (l.trim() ? (trLoose(norm(l), lang) ?? l) : l));
         return m[1] + lines.join("\n") + m[3];
+      }
+      // Angaben mit „ · “ getrennt (z. B. „Wandern · 12 km · 3 h“): Teil für Teil
+      if (core.includes(" · ")) {
+        const parts = core.split(" · ").map(p => trLoose(p, lang) ?? p);
+        const joined = parts.join(" · ");
+        return joined === core ? s : m[1] + joined + m[3];
       }
       return s;
     }
@@ -219,11 +248,19 @@
 
   const skipped = el => !el || (el.closest && !!el.closest(SKIP));
 
+  /* Deutsche Zahlen (3,5 · 1.234 · 1.234,5) für Englisch umstellen. Nur wenn
+   * AndromedaI18n.swapNumbers gesetzt ist (App); die Website formatiert
+   * Zahlen schon selbst nach Sprache. Datumsangaben (26.11.2026) bleiben. */
+  const NUM_DE = /(^|[^\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+,\d+)(?=$|[^\d.,]|[.,](?!\d))/g;
+  function swapNums(s) {
+    return s.replace(NUM_DE, (m0, pre, num) => pre + num.replace(/[.,]/g, c => (c === "." ? "," : ".")));
+  }
   function doText(n) {
     const v = n.nodeValue;
     if (shown.get(n) === v) return;
     orig.set(n, v);
-    const out = tr(v);
+    let out = tr(v);
+    if (AndromedaI18n.swapNumbers && current === "en" && /\d[.,]\d/.test(out)) out = swapNums(out);
     if (out !== v) { shown.set(n, out); n.nodeValue = out; }
     else shown.delete(n);
   }
@@ -259,8 +296,16 @@
     return true;
   }
   function walk(n) {
-    if (n.nodeType === 3) { if (/[A-Za-zÄÖÜäöü]/.test(n.nodeValue)) doText(n); return; }
-    if (n.nodeType !== 1 || n.matches(SKIP)) return;
+    if (n.nodeType === 3) {
+      if (/[A-Za-zÄÖÜäöü]/.test(n.nodeValue) || (AndromedaI18n.swapNumbers && /\d[.,]\d/.test(n.nodeValue))) doText(n);
+      return;
+    }
+    if (n.nodeType !== 1) return;
+    if (n.matches(SKIP)) {
+      // Eingabefelder: Inhalt nie, Platzhalter und Titel aber schon
+      if (n.tagName === "TEXTAREA" && !n.closest("[data-no-i18n]")) doAttrs(n);
+      return;
+    }
     doAttrs(n);
     if (doRich(n)) return;          // ganzer Absatz übersetzt
     for (let c = n.firstChild; c; c = c.nextSibling) walk(c);
@@ -311,7 +356,9 @@
         for (const r of records) {
           if (r.type === "childList") r.addedNodes.forEach(n => translateTree(n));
           else if (r.type === "characterData") { if (!skipped(r.target.parentElement)) doText(r.target); }
-          else if (r.type === "attributes") { if (!skipped(r.target)) doAttrs(r.target); }
+          else if (r.type === "attributes") {
+            if (!skipped(r.target) || (r.target.tagName === "TEXTAREA" && !r.target.closest("[data-no-i18n]"))) doAttrs(r.target);
+          }
         }
       } finally { busy = false; }
     });
@@ -400,6 +447,14 @@
 
   const AndromedaI18n = {
     SUPPORTED, NAMES, t, tr, apply, setLang,
+    /* Text außerhalb der Seite (Benachrichtigungen, Teilen-Dialoge):
+     * übersetzt, in der App auch mit englischen Zahlen */
+    text(s) {
+      if (s == null || current === DEFAULT_LANG) return s;
+      let out = tr(String(s));
+      if (AndromedaI18n.swapNumbers && /\d[.,]\d/.test(out)) out = swapNums(out);
+      return out;
+    },
     add(lang, entries) { dicts[lang] = Object.assign(dicts[lang] || {}, entries); reverse = null; },
     addPhrases,
     lang() { return current; },

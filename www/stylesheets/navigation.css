@@ -191,21 +191,7 @@ body { display: flex; flex-direction: column; height: 100dvh; }
   box-shadow: 0 0 0 2px rgba(26,115,232,.35);
 }
 
-/* POI-Marker (Umgebungssuche) */
-.poi-marker {
-  background: transparent !important;
-  border: none !important;
-}
-.poi-marker .poi-emoji {
-  font-size: 26px;
-  line-height: 1;
-  text-align: center;
-  filter: drop-shadow(0 1px 3px rgba(0,0,0,.5))
-  drop-shadow(0 0 1px white);
-  cursor: pointer;
-  transition: transform .12s;
-}
-.poi-marker .poi-emoji:hover { transform: scale(1.15); }
+/* POI-Marker: runde Bubbles aus map.css (.map-bubble), Farbe je Gruppe */
 
 .poi-cat-btn {
   display: flex;
@@ -227,7 +213,12 @@ body { display: flex; flex-direction: column; height: 100dvh; }
   background: var(--primary-soft);
   border-color: var(--primary);
 }
-.poi-cat-btn .poi-cat-emoji { font-size: 20px; flex-shrink: 0; }
+.poi-cat-btn .poi-cat-emoji {
+  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; line-height: 1;
+  border: 2px solid white; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+}
 .poi-cat-btn .poi-cat-label {
   flex: 1; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -709,7 +700,12 @@ body.dark #firefoxHint {
 .section.gap { margin-bottom: 20px; }
 .btn-full.outline { background: var(--bg); border: 1px solid var(--border); }
 
-#poiGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+#poiGrid .poi-group-head {
+  margin: 14px 0 6px; font-size: 11.5px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted);
+}
+#poiGrid .poi-group-head:first-child { margin-top: 0; }
+#poiGrid .poi-group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 #poiStatus {
   margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-sm);
   font-size: 12.5px; line-height: 1.5;

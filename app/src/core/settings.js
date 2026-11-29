@@ -1,0 +1,59 @@
+/* Einstellungen der App (im WebView-Speicher des Geräts). */
+const KEY = "ae.settings";
+export const DEFAULT_MANIFEST = "https://andromeda-explorer.com/maps/manifest.json";
+
+const DEFAULTS = {
+  manifestUrl: DEFAULT_MANIFEST,   // Kartenquelle (erweiterte Einstellungen)
+  onlineFallback: false,           // Online-Karte, wo keine Offline-Karte installiert ist (beim ersten Start gefragt)
+  mapUpdateHint: true,             // Hinweis auf der Karte, wenn es eine neuere Grundkarte gibt
+  hillshade: true,                 // Schummerung aus den Höhendaten
+  contours: true,                  // Höhenlinien (im Gerät aus den Höhendaten berechnet)
+  trailsSac: true,                 // Wege nach SAC-Skala (Wege-Ebene)
+  routesHike: true,                // Wanderrouten
+  routesBike: false,               // Radrouten
+  routesMtb: false,                // MTB-Routen
+  routeColorHike: "net",           // Wanderwege: "net" = nach Bedeutung, "mark" = Farbe der Markierung
+  routeColorBike: "net",           // Radwege: ebenso
+  pois: true,                      // Hütten, Gipfel, Trinkwasser … (wie die Umgebungssuche)
+  poiOff: null,                    // Kategorien, die auf der Karte fehlen (null = POI_DEFAULT_OFF)
+  houseNumbers: true,              // Hausnummern ab Zoom 17
+  savedPlaces: true,               // gespeicherte Orte auf der Karte
+  fastPlan: !(typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches),
+                                   // Schnelles Planen: einfacher Tipp setzt einen Punkt (am Handy aus:
+                                   // dort lange drücken, damit nichts aus Versehen dazukommt)
+  locSource: "gps",                // "gps" = nur Satelliten, "fused" = GPS + WLAN/Mobilfunk/Sensoren (Android 12+)
+  autoRecord: false,
+  planShowAuto: false,
+  followRotate: true,              // Standort folgen: Karte nach dem Kompass drehen
+  planDefaults: null,              // Standard-Planungsparameter: { fitness, options: { <Art>: {…} } }
+  lang: "auto",                    // Sprache der Oberfläche: auto (Gerätesprache) | de | en
+  theme: "day",                    // Darstellung: day | night | auto (nach Sonnenstand)
+  nav: {},                         // Navigation je Sportart (siehe screens/nav.js)
+};
+
+let cache = null;
+
+export function getSettings() {
+  if (!cache) {
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
+    cache = { ...DEFAULTS, ...stored };
+    // Einmalig: Standortquelle auf „Nur GPS“ (früher gespeichertes „GPS + WLAN“ zurücksetzen)
+    if (!cache.locSourceReset1) {
+      cache.locSource = "gps";
+      cache.locSourceReset1 = true;
+      try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch {}
+    }
+  }
+  return cache;
+}
+
+export function setSetting(key, value) {
+  const s = getSettings();
+  s[key] = value;
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+  listeners.forEach(fn => fn(key, value));
+}
+
+const listeners = new Set();
+export function onSettingChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }

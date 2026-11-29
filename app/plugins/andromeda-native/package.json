@@ -1,0 +1,17 @@
+{
+  "name": "andromeda-native",
+  "version": "0.1.0",
+  "description": "Andromeda-Explorer: BRouter and offline map files (Capacitor plugin, Android only)",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "index.js",
+  "files": ["index.js", "web.js", "android/"],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=6.0.0"
+  }
+}

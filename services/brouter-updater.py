@@ -290,6 +290,7 @@ def run_register(name):
     done, same, failed = _fetch_and_install(jobs, only_if_newer=False)
     if not done:
         raise RuntimeError("Kein Tile heruntergeladen.")
+    save_state(last_error=None)
     if kind == "collection":
         s = load_state()
         s["registered_collections"][value] = {"last_updated": time.time(),
@@ -384,6 +385,39 @@ class Handler(BaseHandler):
         self.send_json(404, {"error": "Nicht gefunden"})
 
 
+def _cli_register(names):
+    """Mehrere Kacheln nacheinander registrieren: der Dienst nimmt immer nur
+    einen Auftrag an, also jeweils warten, bis der vorige fertig ist."""
+    for i, name in enumerate(names, 1):
+        while True:
+            req = urllib.request.Request(f"http://127.0.0.1:{PORT_BROUTER_UPDATER}/register",
+                                         data=json.dumps({"name": name}).encode(), method="POST",
+                                         headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=10):
+                    break
+            except urllib.error.HTTPError as e:
+                if e.code != 409:
+                    print(f"{name}: {e.read().decode('utf-8', 'replace')}", file=sys.stderr)
+                    sys.exit(1)
+            except OSError as e:
+                print(f"Dienst nicht erreichbar: {e}", file=sys.stderr)
+                sys.exit(1)
+            time.sleep(5)                       # es läuft noch ein Auftrag
+        print(f"[{i}/{len(names)}] {name}: wird geladen …", flush=True)
+        while True:
+            time.sleep(3)
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORT_BROUTER_UPDATER}/status", timeout=10) as r:
+                st = json.loads(r.read())
+            if not st.get("update_in_progress"):
+                break
+        if st.get("last_error"):
+            print(f"    letzte Meldung: {st['last_error']}")
+    with urllib.request.urlopen(f"http://127.0.0.1:{PORT_BROUTER_UPDATER}/tiles", timeout=10) as r:
+        t = json.loads(r.read())
+    print(f"Fertig. Registriert: {t['count']} Kacheln")
+
+
 def _cli(method, path, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(f"http://127.0.0.1:{PORT_BROUTER_UPDATER}{path}",
@@ -406,14 +440,17 @@ def main():
     sub.add_parser("serve")
     sub.add_parser("status")
     sub.add_parser("update")
-    sub.add_parser("register").add_argument("name")
+    sub.add_parser("register", help="Kachel(n) oder Sammlung registrieren").add_argument("name", nargs="+")
+    sub.add_parser("tiles", help="registrierte Kacheln anzeigen")
     args = parser.parse_args()
     if args.cmd == "status":
         return _cli("GET", "/status")
     if args.cmd == "update":
         return _cli("POST", "/update", {})
     if args.cmd == "register":
-        return _cli("POST", "/register", {"name": args.name})
+        return _cli_register(args.name)
+    if args.cmd == "tiles":
+        return _cli("GET", "/tiles")
 
     Paths.segments.mkdir(parents=True, exist_ok=True)
     cleanup_tmp()

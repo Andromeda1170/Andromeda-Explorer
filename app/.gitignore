@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# von Capacitor erzeugt (npx cap add android); eigene Änderungen gehören ins Plugin
+android/
+# von "npm run assets" geholt bzw. kopiert
+public/fonts/
+public/sprites/
+public/profiles/

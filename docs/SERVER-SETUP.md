@@ -135,7 +135,7 @@ service can modify its own code.
 
 ```bash
 sudo mkdir -p /opt/andromeda
-sudo git clone https://github.com/<you>/andromeda-explorer.git /opt/andromeda/app
+sudo git clone https://github.com/<you>/Andromeda-Explorer.git /opt/andromeda/app
 ```
 
 ---
@@ -170,28 +170,25 @@ fix them.
 
 ### 5.1 Program and standard profiles
 
-Download the latest release zip from
-[github.com/abrensch/brouter/releases](https://github.com/abrensch/brouter/releases)
-(at the time of writing v1.7.10). It contains the server JAR
-(`brouter-<version>-all.jar`) and the standard profiles including
-`lookups.dat`.
+The BRouter program is **built from source**: the repository contains the
+BRouter source code (currently v1.7.9, MIT licence) in `third_party/brouter/`.
+`deploy/setup.sh` compiles it with `services/build-brouter.sh` into
+`/opt/andromeda/brouter/brouter.jar` whenever the source has changed
+(checksum in `brouter.src.sha256`) and restarts BRouter if it is running.
+Only a JDK is needed; setup.sh installs `openjdk-21-jdk-headless` if `javac`
+is missing.
+
+The standard profiles including `lookups.dat` still come from the release zip
+on [github.com/abrensch/brouter/releases](https://github.com/abrensch/brouter/releases):
 
 ```bash
 cd /tmp
-# Adjust the version / file name to what the releases page offers:
-curl -LO https://github.com/abrensch/brouter/releases/download/v1.7.10/brouter-1.7.10.zip
-unzip -q brouter-1.7.10.zip -d brouter-release
-
-# The JAR
-JAR=$(find brouter-release -name 'brouter-*-all.jar' | head -1); echo "$JAR"
-sudo install -o root -g root -m 0644 "$JAR" /opt/andromeda/brouter/brouter.jar
-
-# The standard profiles + lookups.dat
+curl -LO https://github.com/abrensch/brouter/releases/download/v1.7.9/brouter-1.7.9.zip
+unzip -q brouter-1.7.9.zip -d brouter-release
 P2=$(find brouter-release -type d -name profiles2 | head -1); echo "$P2"
 sudo cp "$P2"/* /var/lib/andromeda/brouter/profiles2/
-
 rm -rf /tmp/brouter-release /tmp/brouter-*.zip
-sudo /opt/andromeda/app/deploy/setup.sh       # fixes owners and modes
+sudo /opt/andromeda/app/deploy/setup.sh       # builds brouter.jar, fixes owners and modes
 ```
 
 Check that the server class is there and accepts a bind address:
@@ -369,8 +366,10 @@ What the Caddyfile does:
 | Path | Goes to |
 |---|---|
 | `/brouter`, `/profile/*`, `/nominatim/*`, `/overpass` | geo-gateway (8080) |
-| `/search`, `/thumbnail/*`, `/tourpack/*`, `/touren`, `/touren/*`, `/sitemap.xml` | tours-api (8081) |
+| `/search`, `/lines`, `/thumbnail/*`, `/tourpack/*`, `/touren`, `/touren/*`, `/sitemap.xml` | tours-api (8081) |
+| `/account/api/*` | tours-account (8086) |
 | `/upload` (max. 31 MB) | tours-upload (8083) |
+| `/maps/*` | offline map packages, checked by map-guard (8085) |
 | `/admin*` (max. 106 MB) | tours-admin (8082) |
 | everything else | static files from `/opt/andromeda/www` |
 
@@ -387,10 +386,10 @@ as DNS points to the server and ports 80/443 are open.
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now brouter brouter-restart.path geo-gateway brouter-updater \
-     tours-api tours-upload tours-sanitizer tours-admin
+     tours-api tours-account tours-upload tours-sanitizer tours-admin map-guard
 
 systemctl --no-pager status brouter geo-gateway brouter-updater tours-api \
-     tours-upload tours-sanitizer tours-admin | grep -E '●|Active'
+     tours-account tours-upload tours-sanitizer tours-admin map-guard | grep -E '●|Active'
 ```
 
 All should show `active (running)`. BRouter takes a few seconds to start
@@ -431,6 +430,77 @@ per hour). No sudo rule is needed for this.
 
 ---
 
+## 11a. Offline map packages for the app (optional, test stage)
+
+`map-packager` prepares a download package for every installed BRouter tile:
+a vector basemap and terrain data, cut out of the public
+[Protomaps](https://protomaps.com) and [Mapterhorn](https://mapterhorn.com)
+world files with `pmtiles extract` (nothing is rendered on the server).
+`setup.sh` installs the `pmtiles` tool to `/opt/andromeda/bin/pmtiles`.
+
+It also builds a small **trails layer** per tile with a small Java tool
+(`services/trails/`):
+
+- paths by SAC scale and via ferratas, read directly from the BRouter
+  segment with BRouter's own classes (the same data the router uses);
+- hiking, cycling and MTB routes with name, number (`ref`) and waymark
+  (`osmc:symbol`) from OpenStreetMap. Regularly the
+  [Geofabrik](https://download.geofabrik.de) country/state extracts that
+  touch the registered tiles are downloaded one after another, filtered to
+  route relations with `osmium` (package `osmium-tool`, installed by
+  `setup.sh`) and deleted right away; only `maps/.routes/` (a few hundred
+  MB at most) stays. See which extracts would be used with
+  `sudo -u andromeda-maps python3 /opt/andromeda/app/services/map-packager.py routes --list`.
+  Set `ANDROMEDA_ROUTES=0` to skip this; routes are then taken from the
+  segment flags (without names).
+
+`setup.sh` installs `openjdk-21-jdk-headless` (for the compiler) and builds
+it to `/opt/andromeda/lib/andromeda-trails.jar`. The layer is rebuilt
+whenever the segment file changes (weekly with the BRouter updates); it
+takes a few minutes per tile and `ANDROMEDA_TRAILS_HEAP` (default `768m`)
+of memory.
+
+```bash
+# expected sizes (downloads nothing)
+sudo -u andromeda-maps python3 /opt/andromeda/app/services/map-packager.py estimate
+df -h /var/lib/andromeda
+
+# manual run (takes a while). Regular builds are done by the map-builder
+# machine, see docs/MAP-BUILDER.md
+sudo systemctl start map-packager
+journalctl -u map-packager -f
+python3 /opt/andromeda/app/services/map-packager.py status
+```
+
+**Building map packages from OSM (test stage).** Instead of cutting the
+Protomaps basemap, a tile can be built completely from Geofabrik extracts:
+
+```bash
+sudo -u andromeda-maps python3 /opt/andromeda/app/services/map-packager.py build-osm --tile E15_N45
+```
+
+This keeps the Geofabrik extracts in `maps/.osm/` (refreshed after 30 days),
+cuts the tile with osmium, builds the basemap with Planetiler and the
+unmodified Protomaps profile (`/opt/andromeda/lib/protomaps-basemap.jar`,
+built by `deploy/install-basemap-builder.sh`; Planetiler downloads coastline
+and Natural Earth data once into `maps/.planetiler/`) and adds trails,
+routes and POIs (the same categories as the navigator's nearby search) plus a
+search file (`search/<tile>.tsv.gz`: places, peaks, huts, lakes, passes,
+streets and all POIs) plus the house numbers (`addr/<tile>.addr.bin`, one
+gzip block per street, read on demand) for the app's offline search.
+The house numbers also go into the trails layer (`addr`, zoom 14 only) for
+the map. Memory for the search step: `ANDROMEDA_SEARCH_HEAP` (default
+`1536m`), for the trails layer `ANDROMEDA_TRAILS_HEAP` (default `1g`).
+Such tiles are marked `map_src=osm` and left alone by the regular run.
+Memory: `ANDROMEDA_PLANETILER_HEAP` (default `2g`); a swap file is
+recommended on small servers.
+
+The packages are published by Caddy under `https://example.com/maps/`
+(`manifest.json`, `map/<tile>.pmtiles`, `terrain/<tile>.pmtiles`,
+`trails/<tile>.pmtiles`, `segments4/<tile>.rd5`). Zoom depth can be reduced to save space with
+`ANDROMEDA_MAP_MAXZOOM` / `ANDROMEDA_TERRAIN_MAXZOOM` in
+`/etc/andromeda/andromeda.env`.
+
 ## 12. Check that it works
 
 On the server:
@@ -453,7 +523,7 @@ sudo ss -tlnp | grep -v '127.0.0.1\|127.0.0.5\|\[::1\]'
 Security rating of the units (values around 1 are very good):
 
 ```bash
-for u in geo-gateway brouter-updater tours-api tours-upload tours-sanitizer tours-admin brouter; do
+for u in geo-gateway brouter-updater tours-api tours-account tours-upload tours-sanitizer tours-admin brouter; do
   printf '%-16s ' $u; systemd-analyze security $u | tail -1
 done
 ```
@@ -486,7 +556,7 @@ journalctl -u 'tours-*' -u geo-gateway -u brouter* --since today
 ```bash
 sudo git -C /opt/andromeda/app pull
 sudo /opt/andromeda/app/deploy/setup.sh        # applies changed units and permissions
-sudo systemctl restart geo-gateway brouter-updater tours-api tours-upload tours-sanitizer tours-admin
+sudo systemctl restart geo-gateway brouter-updater tours-api tours-account tours-upload tours-sanitizer tours-admin
 rsync -a /opt/andromeda/app/www/ /opt/andromeda/www/
 ```
 
@@ -496,9 +566,12 @@ old files. Reload the page twice to get the new version.
 
 ### Updating BRouter
 
-Replace `/opt/andromeda/brouter/brouter.jar` (and `lookups.dat` / standard
-profiles if the release changed them) as in [5.1](#51-program-and-standard-profiles),
-then `sudo systemctl restart brouter`.
+On a working copy with internet access, `third_party/brouter/update.sh v1.7.10`
+replaces the BRouter source with another release tag. Deploy the repository
+and run `sudo /opt/andromeda/app/deploy/setup.sh`: it rebuilds `brouter.jar`,
+restarts BRouter and recompiles the trail layer. Rebuild the app as well, it
+compiles the same source. Replace `lookups.dat` only if the release changed it
+and the map segments were built for it.
 
 ### Managing tours
 
@@ -597,6 +670,7 @@ must be open; `journalctl -u caddy -n 50`.
 |---|---|---|
 | `andromeda-geo` | geo-gateway | – |
 | `andromeda-tours` | tours-api | – |
+| `andromeda-account` | tours-account | – |
 | `andromeda-upload` | tours-upload | andromeda-pipeline |
 | `andromeda-sanitizer` | tours-sanitizer | andromeda-pipeline |
 | `andromeda-admin` | tours-admin | andromeda-pipeline |
@@ -635,4 +709,6 @@ group, so the next service in the chain can read them.
 | 8082 | tours-admin |
 | 8083 | tours-upload |
 | 8084 | brouter-updater (not exposed through Caddy) |
+| 8085 | map-guard (only for Caddy forward_auth) |
+| 8086 | tours-account |
 | 17777 | BRouter |

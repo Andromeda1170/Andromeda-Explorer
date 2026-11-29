@@ -1,0 +1,335 @@
+/* Antippen auf der Karte: zeigt einen POI (Hütte, Gipfel, Trinkwasser …),
+ * Routen (Name, Nummer, Markierung) und Wegeigenschaften (SAC-Skala,
+ * Sichtbarkeit, Belag) an dieser Stelle. */
+import { openSheet, closeSheet, escapeHtml } from "../core/ui.js";
+import { hitsDiscLine } from "./discmap.js";
+import { ROUTE_LAYERS, TRAIL_LAYERS, POI_LAYERS, COLORS, setRouteFocus, setRouteFocusLines, isBikeOnly } from "../core/offlinemap.js";
+import { routeLines } from "../core/routechain.js";
+import { poiInfo, POI_CATS } from "../core/poicats.js";
+import { KIND_INFO, houseNumbers, addressItem } from "../core/search.js";
+import { osmcDataUrl } from "../core/osmc.js";
+import { saveSheet, editSheet, placeForSheet } from "./places.js";
+import { getPlace } from "../core/placestore.js";
+import { planAlongRoute } from "./routeplan.js";
+
+const NET = { 4: "international", 3: "national", 2: "regional", 1: "lokal" };
+const TYPE = { hike: "Wanderroute", bike: "Radroute", mtb: "Mountainbike-Route" };
+const routeColor = (t, n) => (t === "mtb" ? COLORS.mtb : (COLORS[t] || COLORS.hike)[n] || COLORS[t][1]);
+const SAC = {
+  1: "T1: Wandern", 2: "T2: Bergwandern", 3: "T3: anspruchsvolles Bergwandern",
+  4: "T4: Alpinwandern", 5: "T5: anspruchsvolles Alpinwandern", 6: "T6: schwieriges Alpinwandern",
+};
+const VIS = { 1: "sehr gut", 2: "gut", 3: "mittel", 4: "schlecht", 5: "sehr schlecht", 6: "kein Pfad erkennbar" };
+const HW = {
+  path: "Pfad", footway: "Fußweg", track: "Forst- oder Feldweg", steps: "Stufen", bridleway: "Reitweg",
+  cycleway: "Radweg", via_ferrata: "Klettersteig", residential: "Wohnstraße", service: "Zufahrt",
+  unclassified: "Nebenstraße", tertiary: "Landstraße", secondary: "Landstraße", pedestrian: "Fußgängerzone",
+  living_street: "Wohnstraße",
+};
+const SURF = {
+  asphalt: "Asphalt", paved: "befestigt", concrete: "Beton", paving_stones: "Pflaster", sett: "Pflaster",
+  unpaved: "unbefestigt", gravel: "Schotter", fine_gravel: "Feinschotter", compacted: "verdichteter Schotter",
+  dirt: "Erde", earth: "Erde", ground: "Naturboden", grass: "Gras", rock: "Fels", sand: "Sand",
+  pebblestone: "Kies", wood: "Holz", mud: "Schlamm", stone: "Stein", scree: "Geröll",
+};
+
+export function initMapInfo(ctx) {
+  const { map } = ctx;
+  document.getElementById("routeChip").addEventListener("click", e => {
+    if (e.target.closest(".x") || !focusRoute) clearWholeRoute(ctx);
+    else showRouteSheet(ctx, focusRoute);
+  });
+  map.on("click", e => {
+    if (ctx.picking) return;
+    if (ctx.activeTab() !== "map" && ctx.activeTab() !== "nav") return;
+    // gespeicherte Orte zuerst
+    if (map.getLayer("saved-places") && map.getLayoutProperty("saved-places", "visibility") !== "none") {
+      const pp = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ["saved-places"] });
+      const sp = pp.length && getPlace(pp[0].properties.id);
+      if (sp) { showPlace(ctx, placeForSheet(sp)); return; }
+    }
+    const p = e.point, r = 12;
+    // Touren aus „Entdecken auf der Karte“: erledigt screens/discmap.js
+    if (hitsDiscLine(p)) return;
+    // Suchtreffer (auch Wege aus der Suche): erledigt screens/search.js
+    if (map.getLayer("search-results") && map.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers: ["search-results"] })
+      .some(f => f.properties && String(f.properties.icon || "").startsWith("sr:"))) return;
+    // hervorgehobene Wege zählen auch, wenn ihre Ebene ausgeblendet ist (z. B. Radwege aus der Suche)
+    const layers = [...POI_LAYERS, ...ROUTE_LAYERS, ...TRAIL_LAYERS, "route-focus"].filter(id =>
+      map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
+    const feats = layers.length ? map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers }) : [];
+    // Symbole zuerst, dann Ortsnamen der Grundkarte, dann Wege und Routen
+    if (!feats.some(f => f.properties && f.properties.cat)) {
+      const pl = placeLabelAt(ctx, p);
+      if (pl) { showPlace(ctx, pl); return; }
+    }
+    if (feats.length) show(ctx, feats, e.lngLat);
+  });
+}
+
+/* Was liegt an dieser Stelle (fürs Planen)? Suchtreffer, gespeicherter Ort,
+ * Symbol (POI) oder Ortsname der Grundkarte → { name, kind, lon, lat, ele, ctx } */
+export function placeAt(ctx, point) {
+  const { map } = ctx;
+  const box = r => [[point.x - r, point.y - r], [point.x + r, point.y + r]];
+  const vis = id => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none";
+  const coords = f => (f.geometry && f.geometry.type === "Point" ? f.geometry.coordinates : null);
+  if (vis("search-results")) {
+    const f = map.queryRenderedFeatures(box(14), { layers: ["search-results"] })[0];
+    const c = f && coords(f);
+    if (c) return { name: f.properties.name || "", kind: f.properties.kind || "point", lon: c[0], lat: c[1] };
+  }
+  if (vis("saved-places")) {
+    const f = map.queryRenderedFeatures(box(14), { layers: ["saved-places"] })[0];
+    const sp = f && getPlace(f.properties.id);
+    if (sp) { const pl = placeForSheet(sp); delete pl.savedId; return pl; }
+  }
+  const poiLayers = POI_LAYERS.filter(vis);
+  if (poiLayers.length) {
+    const f = map.queryRenderedFeatures(box(12), { layers: poiLayers }).find(x => x.properties && x.properties.cat);
+    const c = f && coords(f);
+    if (c) return { name: f.properties.name || "", kind: f.properties.cat, lon: c[0], lat: c[1], ele: f.properties.ele ?? null };
+  }
+  return placeLabelAt(ctx, point);
+}
+
+/* Ortsname der Grundkarte (Protomaps „places“) an dieser Stelle */
+export function placeLabelAt(ctx, point) {
+  const { map } = ctx;
+  const box = r => [[point.x - r, point.y - r], [point.x + r, point.y + r]];
+  const vis = id => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none";
+  const coords = f => (f.geometry && f.geometry.type === "Point" ? f.geometry.coordinates : null);
+  const style = map.getStyle && map.getStyle();
+  const placeLayers = style && style.layers ? style.layers.filter(l => l["source-layer"] === "places" && l.type === "symbol").map(l => l.id).filter(vis) : [];
+  if (placeLayers.length) {
+    const f = map.queryRenderedFeatures(box(16), { layers: placeLayers }).find(x => x.properties && x.properties.name);
+    const c = f && coords(f);
+    if (c) {
+      const pr = f.properties;
+      const kd = pr.kind_detail || pr.kind;
+      const name = pr.name || "";
+      return { name, kind: KIND_INFO[kd] ? kd : (pr.kind === "locality" ? "village" : "point"), lon: c[0], lat: c[1] };
+    }
+  }
+  return null;
+}
+
+function parseInfo(s) {
+  try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+
+/* Name des Wegs aus der Grundkarte (Protomaps „roads“) – die Wege-Ebene kennt keine Namen */
+function wayNameAt(ctx, lngLat) {
+  const map = ctx.map;
+  const style = map.getStyle && map.getStyle();
+  if (!style) return "";
+  const layers = style.layers.filter(l => l["source-layer"] === "roads" && l.type === "line"
+    && map.getLayoutProperty(l.id, "visibility") !== "none").map(l => l.id);
+  if (!layers.length) return "";
+  const p = map.project(lngLat), r = 12;
+  const feats = map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers });
+  // Pfade und Wege vor Straßen
+  const rank = f => (/path|track|footway|steps/.test(`${f.properties.kind_detail || ""} ${f.properties.kind || ""}`) ? 0 : 1);
+  const named = feats.filter(f => f.properties && (f.properties["name:de"] || f.properties.name)).sort((a, b) => rank(a) - rank(b));
+  return named.length ? named[0].properties["name:de"] || named[0].properties.name : "";
+}
+
+function show(ctx, feats, lngLat) {
+  // POI: der nächstgelegene (zuerst gezeichnete) gewinnt
+  const poiF = feats.find(f => f.properties && f.properties.cat);
+  if (poiF) {
+    const p = poiF.properties;
+    const g = poiF.geometry && poiF.geometry.type === "Point" ? poiF.geometry.coordinates : [lngLat.lng, lngLat.lat];
+    showPlace(ctx, { name: p.name || "", kind: p.cat, lon: g[0], lat: g[1], ele: p.ele || null });
+    return;
+  }
+
+  // Routen sammeln (ohne Doppelte)
+  const routes = [], seen = new Set();
+  for (const f of feats) {
+    const p = f.properties || {};
+    if (!p.t) continue;
+    const info = parseInfo(p.info);
+    const list = info.length ? info : [{ n: p.net, r: p.ref, o: p.osmc }];
+    for (const r of list) {
+      const key = `${p.t}|${r.r || ""}|${r.nm || ""}|${r.n}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      routes.push({ t: p.t, ...r });
+    }
+  }
+  routes.sort((a, b) => (b.n || 0) - (a.n || 0));
+  const trail = feats.find(f => f.properties && f.properties.acc)?.properties
+    || feats.find(f => f.properties && f.properties.sac)?.properties
+    || feats.find(f => f.properties && f.properties.fer)?.properties;
+
+  if (routes.length && !trail) { showRoutesSheet(ctx, routes, [lngLat.lng, lngLat.lat]); return; }
+  let html = routes.length ? routeListHtml(ctx, routes) : "";
+  const wayName = trail ? wayNameAt(ctx, lngLat) : "";
+  if (trail) {
+    const rows = [];
+    if (wayName) rows.push(["Name", wayName]);
+    if (isBikeOnly(trail)) rows.push(["Zutritt", "Nur mit dem Rad, zu Fuß nicht erlaubt"]);
+    else if (trail.acc) rows.push(["Zutritt", "Gesperrt, nicht begehen"]);
+    if (trail.ow) rows.push(["Richtung", "Einbahn, nur in Pfeilrichtung"]);
+    if (trail.fer) rows.push(["Weg", "Klettersteig"]);
+    else if (trail.hw) rows.push(["Weg", HW[trail.hw] || trail.hw]);
+    if (trail.sac) rows.push(["Schwierigkeit", SAC[trail.sac]]);
+    if (trail.vis) rows.push(["Sichtbarkeit", VIS[trail.vis]]);
+    if (trail.surf) rows.push(["Belag", SURF[trail.surf] || trail.surf.replace(/_/g, " ")]);
+    if (trail.mtbs) rows.push(["MTB-Skala", `S${trail.mtbs - 1}`]);
+    html += `<table class="kv">${rows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join("")}</table>`;
+  }
+  if (!html) return;
+  const sheet = openSheet({
+    title: routes.length ? (routes.length === 1 ? "Route" : `${routes.length} Routen`) : "Weg",
+    html,
+    actions: goActions(ctx, [lngLat.lng, lngLat.lat], routes.length === 1 ? (routes[0].nm || wayName) : wayName, { kind: "route" }),
+  });
+  bindRouteButtons(ctx, sheet, routes, [lngLat.lng, lngLat.lat]);
+}
+
+const canPlan = ctx => !(ctx.nav && ctx.nav.isActive());
+
+function routeListHtml(ctx, routes) {
+  return `<ul class="route-list">${routes.map((r, i) => {
+    const icon = r.o
+      ? `<img class="osmc" alt="" src="${osmcDataUrl(r.o, 40)}">`
+      : `<span class="ref-badge" style="background:${routeColor(r.t, r.n)}">${escapeHtml(r.r || "")}</span>`;
+    const title = r.nm || (r.r ? `${TYPE[r.t]} ${r.r}` : TYPE[r.t]);
+    const sub = [TYPE[r.t], NET[r.n] || "", r.o && r.r ? `Nr. ${r.r}` : ""].filter(Boolean).join(" · ");
+    const ok = r.id && Array.isArray(r.bb);
+    const btns = ok ? `<div class="route-btns">
+        <button type="button" class="chip-btn whole" data-route="${i}">Auf der Karte anzeigen</button>
+        ${canPlan(ctx) ? `<button type="button" class="chip-btn plan-along" data-along="${i}">Route planen</button>` : ""}
+      </div>` : "";
+    return `<li>${icon}<span class="grow"><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small>${btns}</span></li>`;
+  }).join("")}</ul>`;
+}
+
+function bindRouteButtons(ctx, sheet, routes, ll) {
+  sheet.querySelectorAll("[data-route]").forEach(b => b.addEventListener("click", () => {
+    closeSheet();
+    showWholeRoute(ctx, routes[+b.dataset.route]);
+  }));
+  sheet.querySelectorAll("[data-along]").forEach(b => b.addEventListener("click", () => {
+    planAlongRoute(ctx, routes[+b.dataset.along], ll);
+  }));
+}
+
+/* Blatt wie beim Antippen eines Weges auf der Karte: Routen mit „Auf der
+ * Karte anzeigen“ / „Route planen“ und Hierher/Von hier */
+export function showRoutesSheet(ctx, routes, ll) {
+  routes = routes.slice().sort((a, b) => (b.n || 0) - (a.n || 0));
+  const sheet = openSheet({
+    title: routes.length === 1 ? "Route" : `${routes.length} Routen`,
+    html: routeListHtml(ctx, routes),
+    actions: goActions(ctx, ll, routes.length === 1 ? (routes[0].nm || "") : "", { kind: "route" }),
+  });
+  bindRouteButtons(ctx, sheet, routes, ll);
+}
+
+/* Blatt für eine einzelne Route (Schild oben antippen, Suchtreffer) */
+export function showRouteSheet(ctx, r) {
+  const sheet = openSheet({
+    title: "Route",
+    html: routeListHtml(ctx, [r]),
+    actions: [{ label: "Schließen", onClick: closeSheet }],
+  });
+  const [w, s, e, n] = r.bb || [0, 0, 0, 0];
+  bindRouteButtons(ctx, sheet, [r], [(w + e) / 2, (s + n) / 2]);
+}
+
+/* Ganze Route: auf ihre Ausdehnung zoomen und überall hervorheben,
+ * bis man das Schild oben antippt (oder eine andere Route wählt). */
+let focusRoute = null;
+function fitRouteBox(ctx, r) {
+  const [w, s, e, n] = r.bb;
+  ctx.map.fitBounds([[w, s], [e, n]], { padding: { top: 90, bottom: 60, left: 40, right: 40 }, maxZoom: 15, duration: 600 });
+}
+export function showWholeRoute(ctx, r) {
+  const { map } = ctx;
+  focusRoute = r;
+  setRouteFocus(map, r.id, routeColor(r.t, r.n));
+  setRouteFocusLines(map, null);
+  routeLines(r).then(lines => { if (focusRoute === r) setRouteFocusLines(map, lines, routeColor(r.t, r.n)); }).catch(() => {});
+  fitRouteBox(ctx, r);
+  const chip = document.getElementById("routeChip");
+  const name = r.nm || (r.r ? `${TYPE[r.t]} ${r.r}` : TYPE[r.t]);
+  chip.innerHTML = `<span class="sw" style="background:${routeColor(r.t, r.n)}"></span>${escapeHtml(name)} <span class="x">✕</span>`;
+  chip.hidden = false;
+}
+
+export function clearWholeRoute(ctx) {
+  focusRoute = null;
+  setRouteFocus(ctx.map, null);
+  setRouteFocusLines(ctx.map, null);
+  const chip = document.getElementById("routeChip");
+  if (chip) chip.hidden = true;
+}
+
+/* Infoblatt für einen Ort (POI, Suchtreffer): Symbol, Name, Art, Höhe, Ort */
+export function placeInfo(kind) {
+  if (POI_CATS[kind]) return poiInfo(kind);
+  if (kind === "saved") return { emoji: "⭐", label: "Gespeicherter Ort", color: "#e8590c" };
+  if (kind === "point") return { emoji: "📍", label: "Ort auf der Karte", color: "#455a64" };
+  const k = KIND_INFO[kind];
+  if (k) return { ...k, color: "#455a64" };
+  return { emoji: "📍", label: kind === "online" ? "Suchergebnis" : "Ort", color: "#455a64" };
+}
+
+/* Knöpfe unter einem Ort. Außerhalb der Navigation: Route von hier /
+ * Speichern / Route hierher; in der Navigation: Speichern / Abstecher.
+ * pl.savedId: schon gespeichert → „Bearbeiten“ statt „Speichern“. */
+export function goActions(ctx, lonlat, name, pl = {}) {
+  const save = pl.savedId
+    ? { label: "✎ Bearbeiten", onClick: () => editSheet(pl.savedId) }
+    : { label: "⭐ Speichern", onClick: () => saveSheet({ ...pl, name: pl.name || name, lon: lonlat[0], lat: lonlat[1] }) };
+  if (ctx.nav && ctx.nav.isActive()) {
+    return [save, { label: "Dorthin navigieren (Abstecher)", primary: true, onClick: () => { closeSheet(); ctx.nav.detourTo(lonlat, name); } }];
+  }
+  // in den Planer wechseln, dort „Zur Route hinzufügen“ für diesen Punkt
+  const going = ctx.plan.hasRoute();
+  return [
+    save,
+    { label: going ? "Routenplanung fortsetzen" : "Routenplanung starten", primary: true,
+      onClick: () => { closeSheet(); ctx.plan.planPointFromMap(lonlat, pl && (pl.name || name) ? { ...pl, name: pl.name || name } : null); } },
+  ];
+}
+
+export function showPlace(ctx, pl) {
+  const info = placeInfo(pl.kind);
+  const sub = [info.label, pl.ele != null ? `▲ ${pl.ele} m` : "", pl.ctx || ""].filter(Boolean).join(" · ");
+  openSheet({
+    title: info.label,
+    html: `<div class="poi-head"><span class="poi-ico" style="border-color:${info.color}">${info.emoji}</span>
+      <span><b>${escapeHtml(pl.name || info.label)}</b><small>${escapeHtml(sub)}</small></span></div>
+      <p class="muted">${pl.lat.toFixed(5)}, ${pl.lon.toFixed(5)}</p>
+      ${pl.note ? `<p class="place-note">${escapeHtml(pl.note)}</p>` : ""}
+      ${pl.addr ? `<button type="button" class="btn block" id="placeHouses">🏠 Hausnummer wählen</button>` : ""}`,
+    actions: goActions(ctx, [pl.lon, pl.lat], pl.name || "", pl),
+  });
+  const hb = document.getElementById("placeHouses");
+  if (hb) hb.addEventListener("click", () => houseSheet(ctx, pl));
+}
+
+/* Hausnummern einer Straße (offline, aus der Hausnummern-Datei) */
+async function houseSheet(ctx, pl) {
+  openSheet({ title: pl.name, html: `<p class="muted"><span class="spinner"></span> Hausnummern …</p>` });
+  let list = [];
+  try { list = await houseNumbers(pl); } catch (e) { console.warn(e); }
+  if (!list.length) { openSheet({ title: pl.name, html: `<p class="muted">Keine Hausnummern gespeichert.</p>` }); return; }
+  openSheet({
+    title: `${pl.name}${pl.ctx ? ` · ${pl.ctx}` : ""}`,
+    html: `<p class="muted">${list.length} Hausnummern</p><div class="house-grid">${list.map((h, i) =>
+      `<button type="button" data-h="${i}">${escapeHtml(h.num)}</button>`).join("")}</div>`,
+  });
+  document.querySelector("#sheetBody .house-grid").addEventListener("click", e => {
+    const b = e.target.closest("[data-h]");
+    if (!b) return;
+    const it = addressItem(pl, list[+b.dataset.h], null);
+    closeSheet();
+    ctx.map.flyTo({ center: [it.lon, it.lat], zoom: Math.max(ctx.map.getZoom(), 17), duration: 600 });
+    setTimeout(() => showPlace(ctx, it), 650);
+  });
+}

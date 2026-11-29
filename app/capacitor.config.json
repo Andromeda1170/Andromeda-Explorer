@@ -1,0 +1,8 @@
+{
+  "appId": "com.andromedaexplorer.app",
+  "appName": "Andromeda-Explorer",
+  "webDir": "dist",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
+}

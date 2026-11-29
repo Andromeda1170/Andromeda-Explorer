@@ -1,0 +1,7 @@
+The BRouter core (version 1.7.9) is compiled from the source in
+third_party/brouter (see LICENSE there). Original:
+https://github.com/abrensch/brouter, Copyright (c) Arndt Brenschede and
+contributors, released under the MIT licence.
+
+The app uses the same version as the Andromeda-Explorer server, so routes
+on the phone and on the website come out the same.

@@ -114,6 +114,17 @@
     transition: width .2s;
   }
 
+  .account-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .account-bar .who { flex: 1; min-width: 200px; font-size: 13.5px; line-height: 1.5; }
+  .account-bar .who b { font-family: ui-monospace, Menlo, monospace; }
+  .account-bar a.btn-link, .card a.btn-main {
+    display: inline-block; padding: 9px 14px; border-radius: var(--radius-sm);
+    background: var(--bg); color: var(--text); font-size: 13.5px; font-weight: 600; text-decoration: none;
+  }
+  .card a.btn-main { background: var(--primary); color: #fff; }
+  .card a.btn-main:hover { background: var(--primary-dark); }
+  .account-bar a.btn-link:hover { background: var(--primary-soft); }
+
   /* ---------- Footer ---------- */
   #footer {
     background: var(--panel);
@@ -132,6 +143,19 @@
   <p class="lead">
     Hier können eigene Touren als <code>.tourpack</code>-Datei hochgeladen werden.
   </p>
+
+  <div class="card" id="accountLoading"><p class="hint" style="margin:0">Lade …</p></div>
+  <div class="card hidden-block" id="accountNeeded" style="display:none">
+    <h2>Konto nötig</h2>
+    <p>Zum Hochladen ist ein Konto nötig. Es besteht nur aus einem vergebenen Namen und einem Schlüssel, ohne E-Mail-Adresse.</p>
+    <a class="btn-main" href="konto.html?next=upload.html">Anmelden oder Konto erstellen</a>
+  </div>
+  <div class="card" id="accountInfo" style="display:none">
+    <div class="account-bar">
+      <div class="who" id="accountWho"></div>
+      <a class="btn-link" href="konto.html">Konto</a>
+    </div>
+  </div>
 
   <div class="card legal">
     <h2>Rechtliche Hinweise</h2>
@@ -164,13 +188,12 @@
   </div>
 
   <div id="msgSuccess" class="success" style="display:none;">
-    <strong>Vielen Dank für Ihr TourPack.</strong>
-    Es liegt jetzt in der Prüfliste. Wir sehen es uns in Ruhe an und
-    veröffentlichen es, wenn alles passt.
+    <strong id="msgSuccessTitle">Danke für die Tour.</strong>
+    <span id="msgSuccessText"></span>
   </div>
   <div id="msgError" class="error" style="display:none;"></div>
 
-  <div id="uploadArea">
+  <div id="uploadArea" style="display:none">
     <label class="agree-row">
       <input type="checkbox" id="agreeInput">
       <span>Ich habe die Hinweise gelesen. Ich bestätige, dass <strong>alle
@@ -208,8 +231,6 @@
       <p>
         Werkzeuge für Wander-, Rad- und Lauftouren
       </p>
-      <p class="footer-support-text">Kostenlos, werbefrei und ohne Konto nutzbar. Wer das Projekt unterstützen möchte, kann einen Beitrag zu den Serverkosten leisten.</p>
-      <a class="footer-support" href="https://ko-fi.com/andromeda1170" target="_blank" rel="noopener">☕ Projekt unterstützen</a>
     </div>
 
     <div class="footer-col">
@@ -234,7 +255,8 @@
         <li><a href="hilfe.html">Hilfe</a></li>
         <li><a href="impressum.html">Impressum</a></li>
         <li><a href="rechtliches.html">Rechtliche Hinweise</a></li>
-        <li><a href="https://github.com/Andromeda1170/Andromeda-Explorer-Web" target="_blank" rel="noopener">Quellcode auf GitHub</a></li>
+        <li><a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">Quellcode auf GitHub</a></li>
+        <li><a href="https://ko-fi.com/andromeda1170" target="_blank" rel="noopener">❤️ Projekt unterstützen</a></li>
       </ul>
     </div>
 
@@ -246,6 +268,7 @@
 <script src="scripts/lang/de.js"></script>
 <script src="scripts/lang/en.js"></script>
 <script src="scripts/lang/en-phrases.js"></script>
+<script src="scripts/account.js"></script>
 <script>
 "use strict";
 
@@ -261,6 +284,26 @@ const progressBar = document.getElementById("progressBar");
 const progressFill = document.getElementById("progressFill");
 
 let selectedFile = null;
+
+/* Nach Zurück-Navigation (Browser-Zwischenspeicher) Anmeldung neu prüfen */
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+
+/* Konto: ohne Anmeldung kein Upload */
+(async function checkAccount() {
+  const me = await AndromedaAccount.me();
+  document.getElementById("accountLoading").style.display = "none";
+  if (!me.logged_in) {
+    document.getElementById("accountNeeded").style.display = "block";
+    return;
+  }
+  const how = me.direct_publish
+    ? "Hochgeladene Touren erscheinen sofort."
+    : "Hochgeladene Touren werden vor der Veröffentlichung geprüft.";
+  document.getElementById("accountWho").innerHTML =
+    "Angemeldet als <b>" + AndromedaAccount.esc(me.name) + "</b>. " + how;
+  document.getElementById("accountInfo").style.display = "block";
+  uploadArea.style.display = "block";
+})();
 
 function refreshButton() {
   const ok = selectedFile && agree.checked;
@@ -342,12 +385,22 @@ submit.addEventListener("click", async () => {
     const res = await uploadFile(selectedFile, frac => {
       progressFill.style.width = Math.round(frac * 100) + "%";
     });
+    if (res.status === 401) {
+      showUploadError("Die Anmeldung ist abgelaufen. Bitte unter „Konto“ neu anmelden.");
+      return;
+    }
     if (!res.ok) {
       showUploadError((res.data && res.data.error)
         ? res.data.error
         : "Upload fehlgeschlagen (HTTP " + res.status + ").");
       return;
     }
+    const d = res.data || {};
+    document.getElementById("msgSuccessTitle").textContent =
+      d.mode === "update" ? "Änderung hochgeladen." : "Danke für die Tour.";
+    document.getElementById("msgSuccessText").textContent = d.direct
+      ? "Die Tour ist veröffentlicht und erscheint in Kürze in der Suche."
+      : "Die Tour wird geprüft und danach veröffentlicht. Der Stand ist unter „Konto“ zu sehen.";
     uploadArea.style.display = "none";
     success.style.display = "block";
   } catch (e) {

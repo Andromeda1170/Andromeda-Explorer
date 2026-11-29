@@ -12,8 +12,9 @@ tours/staging/<job>/:
 
 - Jede Datei wird neu geschrieben, nichts wird 1:1 übernommen:
   · manifest.json, route.json, geometry.geojson: geparst, geprüft und
-    neu serialisiert; die Tour bekommt eine neue ID (ein Upload kann
-    so nie eine bestehende Tour ersetzen).
+    neu serialisiert; die Tour bekommt die ID aus dem Auftrag, die
+    tours-account vergeben hat — nie die aus der Datei (ein Upload kann
+    so nie eine fremde Tour ersetzen).
   · description.md: muss UTF-8 sein, wird neu geschrieben.
   · Bilder: von Pillow dekodiert, gedreht laut EXIF, auf max. 1920 px
     verkleinert und im Format der Dateiendung neu kodiert — ohne EXIF,
@@ -39,7 +40,7 @@ from pathlib import Path
 from PIL import Image, ImageFile, ImageOps, ImageSequence, UnidentifiedImageError
 
 from andromeda_lib import (
-    IMAGE_PATH_RE, MAX_TOURPACK_BYTES, Paths, atomic_write_json,
+    IMAGE_PATH_RE, MAX_TOURPACK_BYTES, SAFE_ID_RE, Paths, atomic_write_json,
     inspect_tourpack, make_logger, read_json_file,
 )
 
@@ -240,7 +241,11 @@ def process_job(job_path, job):
     atomic_write_json(job_path, job)
     _rmtree(tmp_dir)
     _rmtree(final_dir)
-    new_id = str(uuid.uuid4())
+    # Die Tour-ID vergibt tours-account beim Upload (steht im Auftrag);
+    # alte Aufträge ohne ID bekommen wie bisher eine zufällige.
+    new_id = job.get("tour_id")
+    if not isinstance(new_id, str) or not SAFE_ID_RE.match(new_id):
+        new_id = str(uuid.uuid4())
     t0 = time.monotonic()
     try:
         stats = sanitize_tourpack(src, tmp_dir, new_id)

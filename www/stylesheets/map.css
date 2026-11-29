@@ -143,3 +143,48 @@ body.dark #layerPicker button.active { color: var(--primary); }
   color: #fff; font: bold 11px/1 sans-serif; text-align: center;
   box-shadow: 0 2px 6px rgba(0,0,0,.3); box-sizing: border-box;
 }
+
+/* ============================================================
+ * Runde Karten-Marker mit Emoji ("Bubbles") und Stapel
+ * (scripts/markerstack.js). Genutzt von der Startseite (Touren)
+ * und der Umgebungssuche im Navigator.
+ * ============================================================ */
+.map-bubble-icon {
+  background: transparent !important;
+  border: none !important;
+}
+.map-bubble {
+  width: 34px; height: 34px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 3px solid white;
+  box-shadow: 0 3px 10px rgba(0,0,0,.35);
+  color: white; font-size: 15px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: transform .12s;
+  position: relative;
+}
+.map-bubble:hover { transform: scale(1.1); }
+.map-bubble.stack {
+  box-shadow: 0 3px 10px rgba(0,0,0,.35), 4px -4px 0 -1px white, 4px -4px 0 1px rgba(0,0,0,.18);
+}
+.map-bubble .mstack-count {
+  position: absolute; top: -9px; right: -11px;
+  min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 10px; background: #d93025; color: white;
+  border: 2px solid white;
+  font: 700 11px/16px system-ui, sans-serif; text-align: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,.3);
+}
+.mstack-hub-icon {
+  background: transparent !important;
+  border: none !important;
+}
+.mstack-hub {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: #555; border: 2px solid white; box-sizing: border-box;
+  box-shadow: 0 1px 4px rgba(0,0,0,.35);
+  cursor: pointer;
+}

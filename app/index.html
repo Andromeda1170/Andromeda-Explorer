@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<title>Andromeda-Explorer</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+<body class="on-map">
+<div id="app">
+  <main id="stage">
+    <div id="map"></div>
+
+    <!-- Kartenleiste (Bereich „Karte“) -->
+    <!-- Suche: auf der Karte und beim Planen -->
+    <button id="searchBar" class="searchbar" type="button">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <span>Orte, Gipfel, Hütten suchen</span>
+    </button>
+    <div id="mapChrome">
+      <div class="fab-col">
+        <button class="fab" id="btnLayers" type="button" title="Kartenebenen">
+          <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+        </button>
+        <button class="fab" id="btnLocate" type="button" title="Eigene Position">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        </button>
+      </div>
+      <button class="fab record" id="btnRecord" type="button" title="Aufzeichnen"><span></span></button>
+    </div>
+
+    <div id="mapBanner" class="banner" hidden></div>
+    <!-- Karte gedreht: Antippen stellt Norden wieder nach oben -->
+    <button id="compassBtn" class="fab compass-fab" type="button" title="Norden oben" aria-label="Norden oben" hidden>
+      <svg viewBox="0 0 24 24"><path class="n" d="M12 3l3.5 9h-7z"/><path class="s" d="M12 21l-3.5-9h7z"/></svg>
+    </button>
+    <!-- Planen und Tour-Viewer: ganze Route/Tour zeigen -->
+    <button id="fitBtn" class="fab fit-fab" type="button" title="Ganze Route zeigen" aria-label="Ganze Route zeigen">
+      <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
+    </button>
+
+    <!-- Planer (Bereich „Planen“) -->
+    <!-- Suche (über der Karte) -->
+    <section id="searchScreen" class="search-screen" hidden>
+      <div class="search-head">
+        <button id="searchBack" class="icon-btn" type="button" aria-label="Zurück">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <input id="searchInput" type="search" placeholder="Orte, Gipfel, Hütten, Straßen …" autocomplete="off" enterkeyhint="search">
+        <button id="searchClear" class="icon-btn" type="button" aria-label="Leeren" hidden>
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div id="searchBody" class="search-body"></div>
+    </section>
+    <!-- Routen-Assistent: Punkt auf der Karte wählen -->
+    <div id="pickBar" class="pick-bar" hidden><span id="pickText"></span><button type="button" class="btn" id="pickList" hidden>Liste</button><button type="button" class="btn" id="pickCancel">Abbrechen</button></div>
+
+    <!-- Hinweise oben (untereinander, jeder mit ✕) -->
+    <div id="mapChips" class="map-chips">
+      <button id="searchChip" class="search-chip" type="button" hidden></button>
+      <button id="discChip" class="search-chip disc-chip" type="button" hidden></button>
+      <button id="routeChip" class="search-chip route-chip" type="button" hidden></button>
+      <button id="recChip" class="search-chip rec-chip" type="button" hidden></button>
+      <div id="planChip" class="search-chip plan-chip" hidden>
+        <button type="button" class="pc-open" id="planChipOpen"></button>
+        <button type="button" class="x" id="planChipClear" aria-label="Geplante Route löschen">✕</button>
+      </div>
+    </div>
+
+    <section id="planPanel" class="panel" hidden>
+      <div class="panel-head" id="planHead">
+        <button id="planToggle" class="grabber" type="button" aria-label="Ein-/ausklappen"></button>
+        <div id="planActivities" class="seg-scroll"></div>
+      </div>
+      <div class="panel-body" id="planBody">
+        <div id="planInfo" class="plan-info"></div>
+        <div id="planExtras" class="extra-btns" hidden>
+          <button class="btn" id="planElevToggle" type="button">Höhenprofil</button>
+          <button class="btn" id="planWaysToggle" type="button">Wege &amp; Untergrund</button>
+        </div>
+        <!-- Höhenprofil bzw. Wege & Untergrund allein im Panel, Pfeil zurück -->
+        <div id="planSub" class="panel-sub" hidden>
+          <div class="sub-head"><button id="planSubBack" class="icon-btn" type="button" aria-label="Zurück">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="planSubTitle"></b></div>
+          <div id="planElev" class="plan-elev" hidden>
+            <div id="planElevChartWrap" class="elev-wrap"><canvas id="planElevChart"></canvas><div id="planElevTip" class="elev-tip"></div></div>
+            <div id="planElevLegend" class="slope-legend"></div>
+            <p id="planElevMsg" class="muted" hidden>Keine Höhendaten für diese Route.</p>
+          </div>
+          <div id="planWays" class="plan-ways" hidden></div>
+        </div>
+      </div>
+      <!-- TourPack-Editor: nachgeplante Strecke prüfen -->
+      <div id="planTpBar" class="plan-tpbar" hidden>
+        <p id="planTpText"></p>
+        <div class="row-btns"><button class="btn" id="planTpCancel" type="button">Abbrechen</button>
+          <button class="btn primary" id="planTpOk" type="button">Übernehmen</button></div>
+      </div>
+      <div class="plan-actions">
+        <button class="btn" id="planOptions" type="button">Parameter</button>
+        <button class="btn" id="planMore" type="button">Mehr …</button>
+        <button class="btn ico" id="planClear" type="button" aria-label="Route löschen" title="Route löschen">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+        <button class="btn primary" id="planNav" type="button">Navigieren</button>
+      </div>
+      <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/octet-stream" hidden>
+      <input type="file" id="planFile" accept=".tourplan,application/json,application/octet-stream" hidden>
+    </section>
+
+    <!-- Navigation (über der Karte, ohne Tableiste) -->
+    <section id="navView" class="nav-view" hidden>
+      <div class="nav-top">
+        <div id="navBanner" class="nav-banner">
+          <div class="nb-icon" id="navIcon"></div>
+          <div class="nb-text">
+            <div class="nb-dist" id="navDist"></div>
+            <div class="nb-act" id="navAct"></div>
+          </div>
+        </div>
+        <div id="navOverlay" class="nav-overlay" hidden></div>
+        <div id="navNotice" class="nav-notice" hidden></div>
+      </div>
+      <button id="navRotate" class="fab nav-rotate" type="button" title="Karte nach Blickrichtung drehen">
+        <svg viewBox="0 0 24 24"><path class="n" d="M12 3l3.5 9h-7z"/><path class="s" d="M12 21l-3.5-9h7z"/></svg>
+      </button>
+      <button id="navFollow" class="fab nav-follow" type="button" title="Mitführen" hidden>
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 18-7-4-7 4z"/></svg>
+      </button>
+      <div class="nav-bottom">
+        <div id="navFields" class="nav-fields"></div>
+        <div class="nav-btns">
+          <button class="btn" id="navEnd" type="button">Beenden</button>
+          <button class="btn" id="navInfo" type="button">Info</button>
+          <button class="btn ico" id="navMap" type="button" aria-label="Zur Karte" title="Zur Karte (Navigation läuft weiter)">
+            <svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+          <button class="btn ico" id="navRec" type="button" aria-label="Aufnehmen" title="Aufnehmen"><span class="rec-dot"></span></button>
+          <button class="btn ico" id="navCfg" type="button" aria-label="Einstellungen">⚙</button>
+        </div>
+      </div>
+    </section>
+    <button id="navPill" class="nav-pill" type="button" hidden></button>
+
+    <!-- Aufnahme ansehen (über der Karte) -->
+    <section id="recPanel" class="panel tour-panel rec-panel" hidden>
+      <div class="panel-head" id="recHead">
+        <button id="recToggle" class="grabber" type="button" aria-label="Ein-/ausklappen"></button>
+        <div class="tour-titlebar">
+          <button id="recBack" class="icon-btn" type="button" aria-label="Zurück">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <div class="grow"><b id="recTitle"></b><small id="recSub"></small></div>
+        </div>
+        <div id="recStats" class="plan-info"></div>
+      </div>
+      <div class="panel-body" id="recBody"></div>
+      <div class="plan-actions tour-actions" id="recActions">
+        <button class="btn" id="recShare" type="button">Teilen</button>
+        <button class="btn" id="recPlan" type="button">Nachplanen</button>
+        <button class="btn" id="recMore" type="button">Mehr …</button>
+      </div>
+    </section>
+
+    <!-- Tour-Viewer (über der Karte) -->
+    <section id="tourPanel" class="panel tour-panel" hidden>
+      <div class="panel-head" id="tourHead">
+        <button id="tourToggle" class="grabber" type="button" aria-label="Ein-/ausklappen"></button>
+        <div class="tour-titlebar">
+          <button id="tourBack" class="icon-btn" type="button" aria-label="Zurück">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <div class="grow"><b id="tourTitle"></b><small id="tourSub"></small></div>
+        </div>
+        <div id="tourStats" class="plan-info"></div>
+      </div>
+      <div class="panel-body" id="tourBody">
+        <div id="tourNote"></div>
+        <div class="seg tour-tabs" id="tourTabs">
+          <button class="active" data-ttab="overview" type="button">Überblick</button>
+          <button data-ttab="waypoints" type="button">Wegpunkte</button>
+          <button data-ttab="images" type="button">Bilder</button>
+        </div>
+        <div id="tourTab-overview" class="tour-tab"></div>
+        <div id="tourSubView" class="panel-sub" hidden>
+          <div class="sub-head"><button id="tourSubBack" class="icon-btn" type="button" aria-label="Zurück">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="tourSubTitle"></b></div>
+          <div id="tourSubBody"></div>
+        </div>
+        <div id="tourTab-waypoints" class="tour-tab" hidden></div>
+        <div id="tourTab-images" class="tour-tab" hidden></div>
+      </div>
+      <div class="plan-actions tour-actions" id="tourActions"></div>
+    </section>
+    <div id="lightbox" class="lightbox" hidden>
+      <img id="lightboxImg" alt="">
+      <div id="lightboxCap" class="lightbox-cap"></div>
+      <button id="lightboxPrev" class="lb-btn prev" type="button" aria-label="Voriges Bild">‹</button>
+      <button id="lightboxNext" class="lb-btn next" type="button" aria-label="Nächstes Bild">›</button>
+      <button id="lightboxClose" class="lb-btn close" type="button" aria-label="Schließen">✕</button>
+    </div>
+
+    <!-- Touren -->
+    <section class="screen" id="screen-tours" hidden>
+      <header class="screen-head"><h1>Touren</h1></header>
+      <div class="seg" id="toursSeg">
+        <button data-seg="tours" type="button">Touren</button>
+        <button class="active" data-seg="routes" type="button">Geplante Routen</button>
+        <button data-seg="discover" type="button">Entdecken</button>
+      </div>
+      <div id="toursPane-tours" hidden>
+        <input type="file" id="tourFile" accept=".tourpack,application/vnd.andromedaexplorer+zip,application/zip,application/octet-stream" hidden>
+        <div id="toursTools" class="list-tools" hidden></div>
+        <ul id="toursList" class="tour-items"></ul>
+        <div id="toursEmpty" class="empty">
+          <div class="empty-icon">🎒</div>
+          <h2>Noch keine TourPacks</h2>
+          <p>Touren gibt es unter „Entdecken“. .tourpack-Dateien lassen sich direkt aus WhatsApp oder einer Mail öffnen oder unter Mehr → TourPack-Datei öffnen.</p>
+        </div>
+      </div>
+      <div id="toursPane-routes">
+        <div id="routesTools" class="list-tools" hidden></div>
+        <ul id="routesList" class="route-items"></ul>
+        <div id="routesEmpty" class="empty">
+          <div class="empty-icon">📌</div>
+          <h2>Noch keine geplanten Routen</h2>
+          <p>Speichern im Planer unter „Mehr …“ → „Route speichern“.</p>
+        </div>
+      </div>
+      <div id="toursPane-discover" hidden>
+        <form id="discForm" class="disc-search" autocomplete="off">
+          <input id="discQ" type="search" placeholder="Name, Ort oder Region" enterkeyhint="search">
+          <button class="btn primary" type="submit">Suchen</button>
+        </form>
+        <div id="discAct" class="seg-scroll disc-chips"></div>
+        <div id="discFilters" class="seg-scroll disc-chips"></div>
+        <p id="discStatus" class="status-line"></p>
+        <ul id="discList" class="tour-items"></ul>
+        <div class="pane-actions"><button class="btn" id="discMore" type="button" hidden>Mehr laden</button></div>
+      </div>
+    </section>
+
+    <!-- Aufnahmen -->
+    <section class="screen" id="screen-records" hidden>
+      <header class="screen-head"><h1>Aufnahmen</h1></header>
+      <div id="recCurrent" class="rec-current"></div>
+      <div id="recTools" class="list-tools" hidden></div>
+      <ul id="recList" class="rec-list"></ul>
+      <div id="recEmpty" class="empty" hidden>
+        <div class="empty-icon">⏺️</div>
+        <h2>Noch keine Aufnahmen</h2>
+        <p>Aufnahmen laufen auch mit ausgeschaltetem Bildschirm. Danach gibt es Strecke, Zeit, Tempo und Höhenmeter, Export als GPX und Nachplanen.</p>
+      </div>
+    </section>
+
+    <!-- Mehr -->
+    <section class="screen" id="screen-more" hidden>
+      <header class="screen-head"><img class="head-logo" src="logo.svg" alt="" width="30" height="30"><h1>Mehr</h1></header>
+      <div class="settings">
+        <h2 class="set-h">Karten &amp; Orte</h2>
+        <div class="set-group">
+          <button class="set-row" data-open="tiles" type="button"><span class="set-text">Offline-Karten<small>Verwaltung der Kartendaten für Anzeige, Suche, Routenplanung und Navigation</small></span><span class="chev">›</span></button>
+          <button class="set-row" data-open="places" type="button"><span class="set-text">Gespeicherte Orte<small>Nach Kategorien geordnete Orte, als GPX exportierbar</small></span><span class="chev">›</span></button>
+        </div>
+        <h2 class="set-h">Touren</h2>
+        <div class="set-group">
+          <button class="set-row" id="tourOpenFile" type="button"><span class="set-text">TourPack-Datei öffnen<small>Anzeige und Übernahme einer auf dem Gerät gespeicherten .tourpack-Datei</small></span><span class="chev">›</span></button>
+          <button class="set-row" id="moreTpEdit" type="button"><span class="set-text">TourPacks erstellen &amp; bearbeiten<small>Zusammenstellung aus Planung, Route, Aufnahme oder GPX-Datei mit Beschreibung, Wegpunkten und Fotos</small></span><span class="chev">›</span></button>
+          <button class="set-row" data-open="account" type="button"><span class="set-text">Konto<small>Erforderlich für das Hochladen eigener Touren</small></span><span class="chev">›</span></button>
+        </div>
+        <h2 class="set-h">App</h2>
+        <div class="set-group">
+          <button class="set-row" data-open="settings" type="button"><span class="set-text">Einstellungen</span><span class="chev">›</span></button>
+          <button class="set-row" data-open="help" type="button"><span class="set-text">Hilfe</span><span class="chev">›</span></button>
+          <button class="set-row" data-open="support" type="button"><span class="set-text">Projekt unterstützen</span><span class="chev">›</span></button>
+          <button class="set-row" data-open="legal" type="button"><span class="set-text">Rechtliche Hinweise</span><span class="chev">›</span></button>
+          <button class="set-row" data-open="about" type="button"><span class="set-text">Über die App</span><span class="chev">›</span></button>
+        </div>
+      </div>
+
+      <!-- Unterseite: Offline-Karten -->
+      <section class="sub" id="sub-tiles" hidden>
+        <header class="screen-head"><button class="back" data-back type="button">‹</button><h1>Offline-Karten</h1>
+          <button class="head-btn" id="tilesRefresh" type="button">↻</button></header>
+        <div id="tilesStatus" class="status-line"></div>
+        <div id="tilesMap"></div>
+        <div class="legend">
+          <span><i style="background:#2e8b57"></i>installiert</span>
+          <span><i style="background:#e08e0b"></i>Update</span>
+          <span><i style="background:#2a6fbf"></i>verfügbar</span>
+        </div>
+        <div id="tilesList"></div>
+      </section>
+
+      <!-- Unterseite: Konto -->
+      <section class="sub" id="sub-account" hidden>
+        <header class="screen-head"><button class="back" data-back type="button">‹</button><h1>Konto</h1></header>
+        <div class="settings" id="accountBody"></div>
+      </section>
+
+      <!-- Unterseite: Gespeicherte Orte -->
+      <section class="sub" id="sub-places" hidden>
+        <header class="screen-head"><button class="back" data-back type="button">‹</button><h1>Gespeicherte Orte</h1>
+          <button class="head-btn" id="placesShare" type="button" title="Als GPX teilen">⤴</button></header>
+        <div id="placesCats" class="seg-scroll disc-chips"></div>
+        <ul id="placesList" class="place-items"></ul>
+        <div id="placesEmpty" class="empty">
+          <div class="empty-icon">⭐</div>
+          <h2>Noch keine Orte</h2>
+          <p>Einen Ort auf der Karte lange drücken, einen Suchtreffer oder ein Symbol antippen, dann „Speichern“.</p>
+        </div>
+      </section>
+
+      <!-- Unterseite: Einstellungen -->
+      <section class="sub" id="sub-settings" hidden>
+        <header class="screen-head"><button class="back" data-back type="button">‹</button><h1>Einstellungen</h1></header>
+        <div class="settings">
+          <h2 class="set-h">Karte</h2>
+          <div class="set-group">
+            <label class="set-row"><span class="set-text">Online-Karte als Ersatz<small>Anzeige einer Online-Karte in Gebieten ohne installierte Offline-Karte; erfordert eine Internetverbindung</small></span><input type="checkbox" class="switch" id="setOnline"></label>
+            <label class="set-row"><span class="set-text">Hinweis auf neuere Karten<small>Hinweis auf der Karte, sobald für ein installiertes Gebiet eine aktualisierte Fassung verfügbar ist</small></span><input type="checkbox" class="switch" id="setMapUpdateHint"></label>
+            <label class="set-row"><span class="set-text">Schummerung<small>Plastische Geländedarstellung auf Grundlage der Höhendaten der Offline-Karte</small></span><input type="checkbox" class="switch" id="setHillshade"></label>
+            <label class="set-row"><span class="set-text">Farbe der Wanderwege<small>Einfärbung nach Bedeutung (international bis lokal) oder nach der Farbe der Markierung</small></span>
+              <select id="setRouteColHike" class="set-select"><option value="net">Nach Bedeutung</option><option value="mark">Nach Markierung</option></select></label>
+            <label class="set-row"><span class="set-text">Farbe der Radwege<small>Radwege ohne Angabe zur Markierung werden weiterhin nach Bedeutung eingefärbt</small></span>
+              <select id="setRouteColBike" class="set-select"><option value="net">Nach Bedeutung</option><option value="mark">Nach Markierung</option></select></label>
+            <button class="set-row" id="setPois" type="button"><span class="set-text">Kartensymbole<small>Auswahl der auf der Karte dargestellten Kategorien</small></span><span class="chev">›</span></button>
+          </div>
+
+          <h2 class="set-h">Darstellung</h2>
+          <div class="set-group">
+            <label class="set-row"><span class="set-text">Sprache<small>„Automatisch“ übernimmt die Spracheinstellung des Geräts</small></span>
+              <select id="setLang" class="set-select"><option value="auto">Automatisch</option><option value="de" data-no-i18n>Deutsch</option><option value="en" data-no-i18n>English</option></select></label>
+            <label class="set-row"><span class="set-text">Tag oder Nacht<small>„Nach Tageszeit“ richtet sich nach Sonnenaufgang und Sonnenuntergang</small></span><select id="setTheme" class="set-select"></select></label>
+          </div>
+
+          <h2 class="set-h">Standort</h2>
+          <div class="set-group">
+            <label class="set-row"><span class="set-text">Standortquelle<small>„GPS + WLAN“ liefert in Städten, Gebäuden und Zügen genauere und gleichmäßigere Positionen, bezieht dafür jedoch zusätzlich WLAN- und Mobilfunkdaten ein</small></span>
+              <select id="setLocSource" class="set-select"><option value="gps">Nur GPS</option><option value="fused">GPS + WLAN</option></select></label>
+          </div>
+
+          <h2 class="set-h">Planen &amp; Navigation</h2>
+          <div class="set-group">
+            <label class="set-row"><span class="set-text">Schnelles Planen</span><input type="checkbox" class="switch" id="setFastPlan"></label>
+            <button class="set-row" id="setPlanDefaults" type="button"><span class="set-text">Standard-Planungsparameter<small>Tempo, SAC-Grenze und Wegwahl als Ausgangswerte jeder neuen Planung</small></span><span class="chev">›</span></button>
+            <button class="set-row" id="setCompass" type="button"><span class="set-text">Kompass kalibrieren<small>Überprüfung der Genauigkeit und Korrektur einer Abweichung</small></span><span class="chev">›</span></button>
+          </div>
+
+          <h2 class="set-h">Aufnahmen</h2>
+          <div class="set-group">
+            <label class="set-row"><span class="set-text">Beim Navigieren automatisch aufnehmen<small>Aufzeichnung jeder Navigation; am Ende wird sie gespeichert oder verworfen</small></span><input type="checkbox" class="switch" id="setAutoRec"></label>
+          </div>
+
+          <h2 class="set-h">Listen</h2>
+          <div class="set-group">
+            <label class="set-row"><span class="set-text">Ordner für Touren, Routen und Aufnahmen<small>Gliederung umfangreicher Listen; Einträge werden über ⋮ verschoben und lassen sich innerhalb eines Ordners durchsuchen</small></span><input type="checkbox" class="switch" id="setFolders"></label>
+          </div>
+
+          <h2 class="set-h">Daten übertragen</h2>
+          <div class="set-group">
+            <button class="set-row" id="setExport" type="button"><span class="set-text">Daten exportieren<small>Sicherung von Touren, Routen, Aufnahmen, Orten und Einstellungen in einer Datei, etwa für die Übertragung auf ein neues Gerät</small></span><span class="chev">›</span></button>
+            <button class="set-row" id="setImport" type="button"><span class="set-text">Daten importieren<small>Übernahme einer exportierten Datei; bereits vorhandene Einträge werden übersprungen</small></span><span class="chev">›</span></button>
+            <input type="file" id="backupFile" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
+          </div>
+
+          <h2 class="set-h">Erweitert</h2>
+          <div class="set-group">
+            <button class="set-row" id="moreSegments" type="button"><span class="set-text">Eigene Kartensegmente<small>Einbindung selbst erstellter Kartensegmente</small></span><span class="chev">›</span></button>
+            <label class="set-row"><span class="set-text">Automatische Zwischenpunkte zeigen<small>Anzeige der beim Nachplanen und beim Planen entlang markierter Wege gesetzten Punkte; im Planer unter „Mehr …“ für jede Route einzeln umschaltbar</small></span><input type="checkbox" class="switch" id="setPlanShowAuto"></label>
+            <button class="set-row" id="setProfiles" type="button"><span class="set-text">Eigene BRouter-Profile<small>Einbindung eigener .brf-Profile in den Planer</small></span><span class="chev">›</span></button>
+            <button class="set-row" id="setTourhosts" type="button"><span class="set-text">Tourhoster<small>Server, an den TourPacks hochgeladen werden</small></span><span class="chev">›</span></button>
+            <div class="set-row set-col">
+              <span class="set-text">Kartenquelle<small>Adresse des Kartenkatalogs</small></span>
+              <input type="url" id="setManifest" class="set-input" autocomplete="off" spellcheck="false">
+              <div class="row-btns">
+                <button class="btn" id="setManifestReset" type="button">Standard</button>
+                <button class="btn primary" id="setManifestSave" type="button">Übernehmen</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Unterseite: Hilfe -->
+      <section class="sub" id="sub-help" hidden>
+        <header class="screen-head"><button class="back" data-back type="button">‹</button><h1>Hilfe</h1></header>
+        <div class="form prose help-page" id="helpBody"></div>
+      </section>
+
+      <!-- Unterseite: Rechtliche Hinweise -->
+      <section class="sub" id="sub-legal" hidden>
+        <header class="screen-head"><button class="back" data-back type="button">‹</button><h1>Rechtliche Hinweise</h1></header>
+        <div class="form prose help-page" id="legalBody"></div>
+      </section>
+
+      <!-- Unterseite: Über -->
+      <section class="sub" id="sub-about" hidden>
+        <header class="screen-head"><button class="back" data-back type="button">‹</button><h1>Über die App</h1></header>
+        <div class="form prose">
+          <div class="about-head"><img src="logo.svg" alt="" width="72" height="72">
+            <p><b>Andromeda-Explorer</b><br>Version <span id="aboutVersion"></span> (Testversion)</p></div>
+          <p>Touren planen, navigieren und aufzeichnen, mit BRouter und auch ohne Internet. Freie Software unter der GPLv3, ohne Werbung und ohne Tracking.</p>
+          <h3>Daten und Software</h3>
+          <ul>
+            <li>Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Auszüge von Geofabrik</li>
+            <li>Grundkarte: Protomaps (Kartenschema und Stil), gebaut mit Planetiler</li>
+            <li>Höhendaten: © Mapterhorn</li>
+            <li>Routing: BRouter (MIT-Lizenz)</li>
+            <li>Kartenanzeige: MapLibre GL JS (BSD-3)</li>
+          </ul>
+          <p><a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank">Quellcode auf GitHub</a></p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <nav id="tabbar">
+    <button data-tab="map" class="active" type="button">
+      <svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>Karte</span></button>
+    <button data-tab="tours" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Touren</span></button>
+    <button data-tab="plan" type="button">
+      <svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8 17c6-1 2-9 8-10"/></svg><span>Planen</span></button>
+    <button data-tab="records" type="button">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" class="fill"/></svg><span>Aufnahmen</span></button>
+    <button data-tab="more" type="button">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" class="fill"/><circle cx="12" cy="12" r="1.6" class="fill"/><circle cx="19" cy="12" r="1.6" class="fill"/></svg><span>Mehr</span></button>
+  </nav>
+</div>
+
+<!-- TourPack-Editor (über allem, Blätter darüber) -->
+<section id="tpEditor" class="tp-editor" hidden>
+  <header class="screen-head"><button class="back" id="tpBack" type="button" aria-label="Zurück">‹</button><h1 id="tpTitle">TourPack</h1></header>
+  <div class="seg" id="tpTabs">
+    <button data-tab="route" class="active" type="button">Strecke</button>
+    <button data-tab="info" type="button">Infos</button>
+    <button data-tab="wps" type="button">Wegpunkte</button>
+    <button data-tab="img" type="button">Fotos</button>
+  </div>
+  <div id="tpBody" class="tp-body"></div>
+  <div class="tp-foot">
+    <button class="btn" id="tpShare" type="button">Teilen</button>
+    <button class="btn" id="tpUpload" type="button">Hochladen</button>
+    <button class="btn primary" id="tpSave" type="button">Speichern</button>
+  </div>
+  <input type="file" id="tpGpxFile" accept=".gpx,application/gpx+xml,application/octet-stream" hidden>
+  <input type="file" id="tpImgFile" accept="image/*" multiple hidden>
+  <div id="tpBusy" class="tp-busy" hidden><span class="spinner"></span><b id="tpBusyText"></b>
+    <div class="tp-progress" id="tpBusyBar"><i></i></div><small class="muted" id="tpBusySub"></small></div>
+</section>
+
+<div id="sheetBackdrop"></div>
+<div id="sheet">
+  <div class="sheet-grab"></div>
+  <h2 id="sheetTitle"></h2>
+  <div id="sheetBody"></div>
+  <div id="sheetActions"></div>
+</div>
+<div id="toast"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

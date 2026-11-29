@@ -1,0 +1,46 @@
+[Unit]
+Description=Andromeda map-import (Kartenpakete vom Kartenbau-Rechner prüfen und freischalten)
+
+[Service]
+Type=oneshot
+User=andromeda-maps
+Group=andromeda-maps
+# Gruppe brouter: lookups.dat aus profiles2 lesen (für das Manifest)
+SupplementaryGroups=brouter
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/andromeda/andromeda.env
+ExecStart=/usr/bin/python3 /opt/andromeda/app/services/map-packager.py import
+UMask=0022
+# Prüft Größe und SHA-256 jeder hochgeladenen Datei und verschiebt sie dann
+# nach maps/ (gleiches Dateisystem: kein zusätzlicher Platz nötig).
+ReadWritePaths=/var/lib/andromeda/maps /var/lib/andromeda/map-inbox
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=512M
+TimeoutStartSec=6h
+PrivateNetwork=yes
+# --- Härtung ---------------------------------------------------------
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged

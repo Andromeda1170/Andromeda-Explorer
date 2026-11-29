@@ -320,41 +320,12 @@
   #mapSection .map-float.tr { z-index: 900; }
 
   /* ---------- Marker ---------- */
-  .tour-map-marker { background: transparent !important; border: none !important; }
-  .tour-map-marker .bubble {
-    width: 34px; height: 34px;
-    border-radius: 50%;
-    background: var(--primary);
-    border: 3px solid white;
-    box-shadow: 0 3px 10px rgba(0,0,0,.35);
-    color: white; font-size: 15px;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer;
-    transition: transform .12s;
-  }
-  .tour-map-marker .bubble:hover { transform: scale(1.1); }
-  .tour-map-marker .bubble.hiking { background: #2e8b57; }
-  .tour-map-marker .bubble.cycling { background: #2a6fbf; }
-  .tour-map-marker .bubble.running { background: #b26a00; }
-  .tour-map-marker .bubble.skiing { background: #5a9bc5; }
-  .tour-map-marker .bubble.mixed { background: #5b6470; }
-  .tour-map-marker .bubble.stack {
-    position: relative;
-    box-shadow: 0 3px 10px rgba(0,0,0,.35), 4px -4px 0 -1px white, 4px -4px 0 1px rgba(0,0,0,.18);
-  }
-  .tour-map-marker .stack-count {
-    position: absolute; top: -9px; right: -11px;
-    min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
-    border-radius: 10px; background: #d93025; color: white;
-    border: 2px solid white;
-    font: 700 11px/16px system-ui, sans-serif; text-align: center;
-    box-shadow: 0 1px 4px rgba(0,0,0,.3);
-  }
-  .tour-map-marker .spider-hub {
-    width: 12px; height: 12px; border-radius: 50%;
-    background: #555; border: 2px solid white; box-sizing: border-box;
-    box-shadow: 0 1px 4px rgba(0,0,0,.35);
-  }
+  /* Bubble-Grundform und Stapel: stylesheets/map.css (.map-bubble) */
+  .map-bubble.hiking { background: #2e8b57; }
+  .map-bubble.cycling { background: #2a6fbf; }
+  .map-bubble.running { background: #b26a00; }
+  .map-bubble.skiing { background: #5a9bc5; }
+  .map-bubble.mixed { background: #5b6470; }
 
   .tour-popup { min-width: 200px; }
   .tour-popup h4 {
@@ -986,8 +957,6 @@
         <span>Andromeda-Explorer</span>
       </div>
       <p>Werkzeuge für Wander-, Rad- und Lauftouren</p>
-      <p class="footer-support-text">Kostenlos, werbefrei und ohne Konto nutzbar. Wer das Projekt unterstützen möchte, kann einen Beitrag zu den Serverkosten leisten.</p>
-      <a class="footer-support" href="https://ko-fi.com/andromeda1170" target="_blank" rel="noopener">☕ Projekt unterstützen</a>
     </div>
     <div class="footer-col">
       <h4>Daten</h4>
@@ -999,10 +968,12 @@
       <h4>Links</h4>
       <ul>
         <li><a href="upload.html">Touren hochladen</a></li>
+        <li><a href="konto.html">Konto</a></li>
         <li><a href="hilfe.html">Hilfe</a></li>
         <li><a href="impressum.html">Impressum</a></li>
         <li><a href="rechtliches.html">Rechtliche Hinweise</a></li>
-        <li><a href="https://github.com/Andromeda1170/Andromeda-Explorer-Web" target="_blank" rel="noopener">Quellcode auf GitHub</a></li>
+        <li><a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">Quellcode auf GitHub</a></li>
+        <li><a href="https://ko-fi.com/andromeda1170" target="_blank" rel="noopener">❤️ Projekt unterstützen</a></li>
       </ul>
     </div>
   </div>
@@ -1134,7 +1105,7 @@
     <div class="detail-group">
       <strong>Region / Bezirk / Gemeinde</strong>
       <input type="text" class="detail-region-input" id="ds_region"
-             placeholder="z. B. Steiermark oder Bezirk Hartberg-Fürstenfeld">
+             placeholder="z. B. Tirol oder Bezirk Kitzbühel">
       <div class="detail-hint">
         Sucht in Bundesland, Bezirk, Gemeinde und Ort.
       </div>
@@ -1158,6 +1129,7 @@
 <script src="scripts/toast.js"></script>
 <script src="scripts/darkmode.js"></script>
 <script src="scripts/mapkit.js"></script>
+<script src="scripts/markerstack.js"></script>
 <script src="scripts/sitemenu.js"></script>
 
 <script>
@@ -1228,9 +1200,7 @@ const app = {
   map: null,
   mapLocked: true,
   markers: [],
-  tourEntries: [],    // { tour, marker, latlng }
-  stackMarkers: [],
-  spider: null,       // aufgefächerter Stapel
+  stack: null,        // AndromedaMarkerStack (Stapel + Auffächern)
   userMarker: null,
   userAccuracyCircle: null,
 
@@ -1332,19 +1302,9 @@ function initMap() {
     saveMapView();
     updateMapHint();
   });
-  // Stapel neu bilden, wenn sich der Maßstab ändert; ein offener Fächer
-  // wandert beim Zoomen mit und geht bei Klick in die Karte zu.
-  app.map.on("zoom", positionSpider);
-  app.map.on("zoomend", layoutMarkers);
-  app.map.on("click", () => collapseSpider());
-  // Gesperrte Karte bekommt keine Klicks: dann schließt jeder Klick
-  // außerhalb der Marker und Popups den Fächer.
-  document.addEventListener("click", ev => {
-    if (!app.spider) return;
-    const t = ev.target;
-    if (t.closest && t.closest(".leaflet-marker-pane, .leaflet-popup-pane, .leaflet-control-container")) return;
-    if (t.closest && t.closest("#map") && !app.mapLocked) return;   // erledigt map.on("click")
-    collapseSpider();
+  app.stack = AndromedaMarkerStack.create(app.map, {
+    makeStackIcon,
+    isMapLocked: () => !!app.mapLocked,
   });
 
   lockMap();
@@ -1901,8 +1861,8 @@ function renderSavedTours() {
  * ============================================================ */
 function makeTourIcon(tour) {
   const meta = ACTIVITY_META[tour.activity] || ACTIVITY_META.hiking;
-  const html = `<div class="bubble ${tour.activity}" title="${escapeHtml(tour.title || "")}">${meta.icon}</div>`;
-  return L.divIcon({ html, className: "tour-map-marker", iconSize: [34, 34], iconAnchor: [17, 17] });
+  const html = `<div class="map-bubble ${tour.activity}" title="${escapeHtml(tour.title || "")}">${meta.icon}</div>`;
+  return L.divIcon({ html, className: "map-bubble-icon", iconSize: [34, 34], iconAnchor: [17, 17] });
 }
 
 function makePopupHtml(tour) {
@@ -1922,166 +1882,19 @@ function makePopupHtml(tour) {
 
 function clearMapMarkers() {
   if (!app.map) return;
-  collapseSpider({ relayout: false });
-  for (const m of app.markers) {
-    try { app.map.removeLayer(m); } catch (e) {}
-  }
-  for (const m of app.stackMarkers) {
-    try { app.map.removeLayer(m); } catch (e) {}
-  }
+  if (app.stack) app.stack.clear();
   app.markers = [];
-  app.tourEntries = [];
-  app.stackMarkers = [];
   clearRoutePreview();
 }
 
-/* ============================================================
- * Übereinanderliegende Touren: Stapel und Auffächern
- *
- * Touren, deren Marker sich auf der aktuellen Zoomstufe überdecken,
- * werden zu einem Stapel-Marker mit Anzahl zusammengefasst. Ein Klick
- * auf den Stapel fächert die Touren kreisförmig (bei vielen spiralig)
- * um die Stelle auf; dünne Linien zeigen, wo sie eigentlich liegen.
- * Ein Klick auf eine aufgefächerte Tour verhält sich wie immer (Popup
- * und Routenvorschau). Klick in die Karte oder eine neue Suche klappt
- * den Fächer wieder zu. Beim Zoomen bleibt er offen und wandert mit.
- * ============================================================ */
-const STACK_PX = 24;            // Abstand (px), ab dem sich Bubbles (34 px) überdecken
-const SPIDER_CIRCLE_MAX = 9;    // bis zu so vielen Touren im Kreis, sonst Spirale
-const SPIDER_ZOOM_FIRST = 12;   // größere Stapel: zuerst hineinzoomen, falls möglich
-const SPIDER_SPACING = 40;      // Abstand der aufgefächerten Bubbles (px)
-
+/* Übereinanderliegende Touren werden gestapelt und auf Klick
+ * aufgefächert (scripts/markerstack.js). */
 function makeStackIcon(entries) {
   const acts = [...new Set(entries.map(e => e.tour.activity))];
   const cls = acts.length === 1 ? acts[0] : "mixed";
   const meta = ACTIVITY_META[acts[0]] || ACTIVITY_META.hiking;
-  const html = `<div class="bubble ${cls} stack" title="${entries.length} Touren an dieser Stelle">${meta.icon}<span class="stack-count">${entries.length}</span></div>`;
-  return L.divIcon({ html, className: "tour-map-marker", iconSize: [34, 34], iconAnchor: [17, 17] });
-}
-
-function setMarkerVisible(marker, visible) {
-  const on = app.map.hasLayer(marker);
-  if (visible && !on) marker.addTo(app.map);
-  else if (!visible && on) app.map.removeLayer(marker);
-}
-
-/* Marker je nach Zoomstufe einzeln oder als Stapel zeigen. */
-function layoutMarkers() {
-  if (!app.map) return;
-  for (const m of app.stackMarkers) {
-    try { app.map.removeLayer(m); } catch (e) {}
-  }
-  app.stackMarkers = [];
-
-  const inSpider = new Set(app.spider ? app.spider.entries : []);
-  const groups = [];
-  for (const e of app.tourEntries) {
-    if (inSpider.has(e)) continue;
-    const p = app.map.latLngToContainerPoint(e.latlng);
-    const g = groups.find(g => g.p.distanceTo(p) < STACK_PX);
-    if (g) g.entries.push(e);
-    else groups.push({ p, entries: [e] });
-  }
-
-  for (const g of groups) {
-    if (g.entries.length === 1) {
-      setMarkerVisible(g.entries[0].marker, true);
-      continue;
-    }
-    for (const e of g.entries) setMarkerVisible(e.marker, false);
-    let lat = 0, lng = 0;
-    for (const e of g.entries) { lat += e.latlng.lat; lng += e.latlng.lng; }
-    const center = L.latLng(lat / g.entries.length, lng / g.entries.length);
-    const stack = L.marker(center, { icon: makeStackIcon(g.entries), keyboard: false });
-    stack.on("click", () => openStack(g.entries, center));
-    stack.addTo(app.map);
-    app.stackMarkers.push(stack);
-  }
-}
-
-function openStack(entries, center) {
-  // Viele Touren, die sich nur wegen der Zoomstufe überdecken:
-  // erst hineinzoomen, dann zerfällt der Stapel von selbst.
-  if (entries.length > SPIDER_ZOOM_FIRST && app.map.getZoom() < app.map.getMaxZoom() - 1) {
-    const b = L.latLngBounds(entries.map(e => e.latlng));
-    const sw = b.getSouthWest(), ne = b.getNorthEast();
-    if (sw.distanceTo(ne) > 50) {
-      app.map.fitBounds(b.pad(0.3), { animate: true, maxZoom: app.map.getMaxZoom() });
-      return;
-    }
-  }
-  spiderfy(entries, center);
-}
-
-function spiderfy(entries, center) {
-  collapseSpider({ relayout: false });
-  const hubIcon = L.divIcon({
-    html: '<div class="spider-hub"></div>', className: "tour-map-marker",
-    iconSize: [12, 12], iconAnchor: [6, 6],
-  });
-  app.spider = {
-    entries, center, legs: [],
-    hub: L.marker(center, { icon: hubIcon, keyboard: false, zIndexOffset: 0 }).addTo(app.map),
-  };
-  app.spider.hub.on("click", () => collapseSpider());
-  for (const e of entries) {
-    const leg = L.polyline([center, center], {
-      color: "#555", weight: 1.5, opacity: 0.7, interactive: false,
-    }).addTo(app.map);
-    app.spider.legs.push(leg);
-    e.marker.setZIndexOffset(1000);
-    setMarkerVisible(e.marker, true);
-  }
-  positionSpider();
-  layoutMarkers();
-}
-
-/* Offsets in Bildschirm-Pixeln: Kreis oder archimedische Spirale. */
-function spiderOffsets(n) {
-  const out = [];
-  if (n <= SPIDER_CIRCLE_MAX) {
-    const r = Math.max(44, (SPIDER_SPACING * n) / (2 * Math.PI));
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
-      out.push([r * Math.cos(a), r * Math.sin(a)]);
-    }
-    return out;
-  }
-  const r0 = 38, b = SPIDER_SPACING / (2 * Math.PI);
-  let theta = 0, r = r0;
-  for (let i = 0; i < n; i++) {
-    out.push([r * Math.cos(theta - Math.PI / 2), r * Math.sin(theta - Math.PI / 2)]);
-    theta += SPIDER_SPACING / r;
-    r = r0 + b * theta;
-  }
-  return out;
-}
-
-function positionSpider() {
-  const sp = app.spider;
-  if (!sp || !app.map) return;
-  const c = app.map.latLngToContainerPoint(sp.center);
-  const offs = spiderOffsets(sp.entries.length);
-  sp.entries.forEach((e, i) => {
-    const ll = app.map.containerPointToLatLng(L.point(c.x + offs[i][0], c.y + offs[i][1]));
-    e.marker.setLatLng(ll);
-    sp.legs[i].setLatLngs([sp.center, ll]);
-  });
-}
-
-function collapseSpider(opts) {
-  const sp = app.spider;
-  if (!sp) return;
-  app.spider = null;
-  for (const l of sp.legs) {
-    try { app.map.removeLayer(l); } catch (e) {}
-  }
-  try { app.map.removeLayer(sp.hub); } catch (e) {}
-  for (const e of sp.entries) {
-    e.marker.setLatLng(e.latlng);
-    e.marker.setZIndexOffset(0);
-  }
-  if (!opts || opts.relayout !== false) layoutMarkers();
+  const html = `<div class="map-bubble ${cls} stack" title="${entries.length} Touren an dieser Stelle">${meta.icon}<span class="mstack-count">${entries.length}</span></div>`;
+  return L.divIcon({ html, className: "map-bubble-icon", iconSize: [34, 34], iconAnchor: [17, 17] });
 }
 
 /* ============================================================
@@ -2219,6 +2032,7 @@ function updateMapMarkers() {
   if (!withCoord.length) return;
 
   const bounds = [];
+  const entries = [];
 
   for (const tour of withCoord) {
     const [lon, lat] = tour.center_coord;
@@ -2245,10 +2059,10 @@ function updateMapMarkers() {
     });
 
     app.markers.push(marker);
-    app.tourEntries.push({ tour, marker, latlng: L.latLng(lat, lon) });
+    entries.push({ tour, marker, latlng: [lat, lon] });
     bounds.push([lat, lon]);
   }
-  layoutMarkers();
+  app.stack.setEntries(entries);
 
   // Auto-Fit, damit alle Treffer sichtbar sind.
   // Bei Umkreissuche etwas weniger maxZoom (13 statt 14), damit man

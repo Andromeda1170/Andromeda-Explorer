@@ -14,7 +14,9 @@ Restart=on-failure
 RestartSec=3
 UMask=0007
 # Liest /etc/andromeda/admin.json (root:andromeda-admin 0640).
-ReadWritePaths=/var/lib/andromeda/tours/published /var/lib/andromeda/tours/inbox /var/lib/andromeda/tours/jobs /var/lib/andromeda/tours/staging
+# Ganzer tours/-Ordner: Touren wandern zwischen published/, trash/,
+# versions/ und suspended/ (ein Mount, damit Umbenennen geht).
+ReadWritePaths=/var/lib/andromeda/tours
 MemoryDenyWriteExecute=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 IPAddressDeny=any

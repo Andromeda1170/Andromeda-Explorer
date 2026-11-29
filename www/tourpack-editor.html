@@ -842,6 +842,8 @@
   <div class="modal" style="max-width:560px;">
     <h3>TourPack hochladen</h3>
 
+    <div id="uploadAccount" style="font-size:13px;line-height:1.55;margin-bottom:14px;"></div>
+
     <div style="max-height:220px;overflow-y:auto;background:var(--bg);padding:12px 16px;border-radius:var(--radius-sm);margin-bottom:14px;">
       <ul style="padding-left:20px;margin:0;font-size:12.5px;line-height:1.6;">
         <li>Alle Inhalte eines TourPacks müssen <strong>vollständig
@@ -948,6 +950,7 @@
 <script src="scripts/tourdata.js"></script>
 <script src="scripts/turninstr.js"></script>
 <script src="scripts/gpx.js"></script>
+<script src="scripts/account.js"></script>
 
 <script>
 "use strict";
@@ -2470,7 +2473,7 @@ function bindFileActions() {
 
   $("uploadCancel").onclick = closeUploadModal;
   $("uploadAgree").addEventListener("change", e => {
-    $("uploadConfirm").disabled = !e.target.checked;
+    refreshUploadButton();
   });
   $("uploadConfirm").onclick = uploadTourpack;
   bindReplanHint();
@@ -2922,6 +2925,43 @@ async function saveTourpack() {
 }
 
 /* Öffnet das Upload-Modal mit dem rechtlichen Hinweis. */
+let uploadAccount = null;   // Antwort von /account/api/me beim Öffnen
+
+function refreshUploadButton() {
+  $("uploadConfirm").disabled = !($("uploadAgree").checked && uploadAccount && uploadAccount.logged_in);
+}
+
+async function renderUploadAccount() {
+  const box = $("uploadAccount");
+  box.innerHTML = '<span style="color:var(--text-muted)">Anmeldung wird geprüft …</span>';
+  uploadAccount = await AndromedaAccount.me();
+  const me = uploadAccount;
+  const esc = AndromedaAccount.esc;
+  if (!me.logged_in) {
+    box.innerHTML = `<div style="padding:12px 14px;background:var(--primary-soft);border-radius:var(--radius-sm);">
+      Zum Hochladen ist ein Konto nötig.
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="konto.html" target="_blank" rel="noopener" class="btn-full" style="display:inline-block;width:auto;padding:7px 12px;text-decoration:none;">Anmelden oder Konto erstellen</a>
+        <button type="button" id="uploadRecheck" class="btn-full" style="width:auto;padding:7px 12px;">Erneut prüfen</button>
+      </div>
+      <div style="margin-top:6px;color:var(--text-muted);font-size:12px;">Die Kontoseite öffnet sich in einem neuen Tab, die Tour hier bleibt erhalten.</div>
+    </div>`;
+    $("uploadRecheck").onclick = renderUploadAccount;
+    refreshUploadButton();
+    return;
+  }
+  const own = (me.tours || []).find(t => t.id === state.id && t.published);
+  const how = me.direct_publish ? "Die Tour erscheint sofort." : "Die Tour wird vor der Veröffentlichung geprüft.";
+  box.innerHTML = `Angemeldet als <b style="font-family:ui-monospace,Menlo,monospace">${esc(me.name)}</b>. ${how}` +
+    (own ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
+        <label style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="radio" name="uploadMode" value="update" checked style="accent-color:var(--primary)">
+          <span>Veröffentlichte Tour „<span data-no-i18n>${esc(own.title || "Ohne Titel")}</span>“ ersetzen</span></label>
+        <label style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="radio" name="uploadMode" value="new" style="accent-color:var(--primary)">
+          <span>Als neue Tour hochladen</span></label>
+      </div>` : "");
+  refreshUploadButton();
+}
+
 function openUploadModal() {
   $("uploadAgree").checked = false;
   const confirmBtn = $("uploadConfirm");
@@ -2931,6 +2971,7 @@ function openUploadModal() {
   status.style.display = "none";
   status.textContent = "";
   $("uploadModal").classList.add("show");
+  renderUploadAccount();
 }
 
 function closeUploadModal() {
@@ -2939,7 +2980,7 @@ function closeUploadModal() {
 
 /* Lädt die aktuelle Tour auf Andromeda-Explorer hoch. */
 async function uploadTourpack() {
-  if (!$("uploadAgree").checked) return;
+  if (!$("uploadAgree").checked || !uploadAccount || !uploadAccount.logged_in) return;
 
   const result = await buildTourpackBlob();
   if (!result) {
@@ -2960,12 +3001,14 @@ async function uploadTourpack() {
     `Lade ${filename} (${(blob.size / (1024 * 1024)).toFixed(1)} MB) hoch …`;
 
   try {
+    const modeEl = document.querySelector('input[name="uploadMode"]:checked');
+    const headers = { "Content-Type": "application/zip", "X-Tourpack-Name": filename };
+    if (modeEl && modeEl.value === "update") headers["X-Tour-Id"] = state.id;
+    else headers["X-Tour-New"] = "1";
     const res = await fetch("/upload", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/zip",
-        "X-Tourpack-Name": filename,
-      },
+      credentials: "same-origin",
+      headers,
       body: blob,
     });
 
@@ -2984,14 +3027,18 @@ async function uploadTourpack() {
       return;
     }
 
+    // Die Tour hat jetzt eine Server-ID. Wer die Datei danach speichert,
+    // kann sie später als Änderung derselben Tour hochladen.
+    if (data && data.tour_id) state.id = data.tour_id;
+    const direct = !!(data && data.direct);
     status.style.background = "rgba(30,122,67,.1)";
     status.style.color = "var(--success)";
-    status.textContent =
-      "TourPack erfolgreich hochgeladen. Es wird geprüft und erscheint " +
-      "danach in der Suche.";
+    status.textContent = direct
+      ? "Hochgeladen. Die Tour ist veröffentlicht und erscheint in Kürze in der Suche."
+      : "Hochgeladen. Die Tour wird geprüft und danach veröffentlicht.";
     markSaved();
     toast("TourPack hochgeladen.", "success");
-    setStatus("TourPack hochgeladen — wird geprüft.");
+    setStatus(direct ? "TourPack hochgeladen — veröffentlicht." : "TourPack hochgeladen — wird geprüft.");
     setTimeout(() => closeUploadModal(), 2000);
   } catch (e) {
     console.error(e);
@@ -3159,6 +3206,53 @@ function init() {
   updateMap();
   markSaved();
   setStatus("Bereit. Eine GPX-Datei laden oder eine neue Tour erstellen.");
+  const openId = new URLSearchParams(location.search).get("open");
+  if (openId && /^[A-Za-z0-9_-]{1,64}$/.test(openId)) loadPublishedTour(openId);
+}
+
+/* Veröffentlichte Tour vom Server laden (aus „Konto → Eigene Touren“). */
+async function loadPublishedTour(id) {
+  const base = `${Andromeda.TOURPACK_HANDLER_URL}/tourpack/${encodeURIComponent(id)}`;
+  setStatus("Tour wird geladen …", true);
+  try {
+    const getJson = async name => {
+      const r = await fetch(`${base}/${name}`, { credentials: "omit" });
+      if (!r.ok) throw new Error(name + " HTTP " + r.status);
+      return r.json();
+    };
+    const manifest = await getJson("manifest.json");
+    const route = await getJson("route.json");
+    const geometry = await getJson(route.geometry_file || "geometry.geojson");
+    const zip = new JSZip();
+    zip.file("mimetype", "application/vnd.andromedaexplorer+zip", { compression: "STORE" });
+    zip.file("manifest.json", JSON.stringify(manifest));
+    zip.file("route.json", JSON.stringify(route));
+    zip.file(route.geometry_file || "geometry.geojson", JSON.stringify(geometry));
+    const descFile = route.description && route.description.file;
+    if (descFile) {
+      const r = await fetch(`${base}/${descFile}`, { credentials: "omit" });
+      if (r.ok) zip.file(descFile, await r.text());
+    }
+    const paths = new Set();
+    for (const img of route.images || []) {
+      if (typeof img === "string") paths.add(img);
+      else if (img && img.path) paths.add(img.path);
+    }
+    for (const wp of route.waypoints || []) for (const p of wp.images || []) paths.add(p);
+    if (route.thumbnail_file) paths.add(route.thumbnail_file);
+    for (const p of paths) {
+      if (!/^media\/images\/[A-Za-z0-9._-]+$/.test(p)) continue;
+      const r = await fetch(`${base}/${p}`, { credentials: "omit" });
+      if (r.ok) zip.file(p, await r.blob(), { compression: "STORE" });
+    }
+    const blob = await zip.generateAsync({ type: "blob" });
+    const name = (route.title || manifest.title || "tour").replace(/[^a-zA-Z0-9_\-äöüÄÖÜß ]+/g, "_") + ".tourpack";
+    await loadTourpackFile(new File([blob], name));
+  } catch (e) {
+    console.error(e);
+    setStatus("Die Tour konnte nicht geladen werden.");
+    toast("Die Tour konnte nicht geladen werden.", "error");
+  }
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

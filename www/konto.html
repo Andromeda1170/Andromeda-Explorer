@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a6fbf">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<title>Konto — Andromedaexplorer</title>
+
+<link rel="stylesheet" href="stylesheets/base.css">
+<link rel="stylesheet" href="stylesheets/components.css">
+<link rel="stylesheet" href="stylesheets/site.css">
+
+<style>
+  body { display: block; min-height: 100dvh; height: auto; overflow-y: auto; background: var(--bg); }
+  .page { max-width: 680px; margin: 0 auto; padding: 40px 20px 80px 20px; }
+  .back { display: inline-block; font-size: 13px; color: var(--text-muted); text-decoration: none; margin-bottom: 14px; }
+  .back:hover { color: var(--primary); }
+  h1 { font-size: 26px; font-weight: 800; margin: 0 0 8px 0; color: var(--text); letter-spacing: -0.01em; }
+  .lead { color: var(--text-muted); font-size: 14.5px; line-height: 1.6; margin: 0 0 24px 0; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+          padding: 20px 22px; margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+  .card h2 { font-size: 15px; font-weight: 700; margin: 0 0 10px 0; }
+  .card p { font-size: 13.5px; line-height: 1.6; color: var(--text); margin: 0 0 12px 0; }
+  .card p.muted, .muted { color: var(--text-muted); }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 5px;
+                 text-transform: none; letter-spacing: 0; }
+  .field input[type=text], .field input[type=password] {
+    width: 100%; box-sizing: border-box; padding: 11px 12px; font: inherit; font-size: 15px;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--panel); color: var(--text);
+  }
+  .field input.mono { font-family: ui-monospace, Menlo, monospace; letter-spacing: .5px; }
+  .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0 14px 0; cursor: pointer; }
+  .check input { accent-color: var(--primary); width: 16px; height: 16px; }
+  .kbtn { display: inline-block; padding: 10px 16px; border: none; border-radius: var(--radius-sm);
+         background: var(--bg); color: var(--text); font: inherit; font-size: 14px; font-weight: 600;
+         cursor: pointer; text-decoration: none; }
+  .kbtn:hover:not(:disabled) { background: var(--primary-soft); }
+  .kbtn.primary { background: var(--primary); color: #fff; }
+  .kbtn.primary:hover:not(:disabled) { background: var(--primary-dark); }
+  .kbtn.danger { color: var(--danger); }
+  .kbtn + .kbtn { margin-top: 0; }
+  .kbtn:disabled { opacity: .45; cursor: not-allowed; }
+  .kbtn.small { padding: 6px 11px; font-size: 12.5px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .error { background: #fce8e6; border: 1px solid rgba(192,57,43,.3); color: var(--danger); padding: 10px 12px;
+           border-radius: var(--radius-sm); font-size: 13px; line-height: 1.5; margin: 0 0 12px 0; }
+  body.dark .error { background: rgba(229,115,115,.12); }
+  .ok { background: rgba(30,122,67,.1); border: 1px solid rgba(30,122,67,.3); color: var(--success);
+        padding: 10px 12px; border-radius: var(--radius-sm); font-size: 13px; line-height: 1.5; margin: 0 0 12px 0; }
+  .hidden { display: none !important; }
+  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+  .keybox { background: var(--bg); border-radius: var(--radius-sm); padding: 14px 16px; margin: 0 0 14px 0; }
+  .keybox .label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+  .keybox .val { font-family: ui-monospace, Menlo, monospace; font-size: 20px; font-weight: 700; letter-spacing: 1px;
+                 margin: 2px 0 10px 0; user-select: all; word-break: break-all; }
+  .keybox .val:last-child { margin-bottom: 0; }
+
+  .name-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .name-line .val { margin: 2px 0 0 0 !important; }
+  .name-line .kbtn { background: var(--panel); border: 1px solid var(--border); }
+  .acc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .acc-name { font-family: ui-monospace, Menlo, monospace; font-size: 20px; font-weight: 800; }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--bg); }
+  .chip.new { background: #e8f0fb; color: #2a6fbf; }
+  .chip.established { background: #e3f4ea; color: #1e7a43; }
+  .chip.wait { background: #fff3d6; color: #8a5a00; }
+  .chip.bad { background: #fce8e6; color: #c0392b; }
+  body.dark .chip.new { background: rgba(42,111,191,.2); color: #8fb8e8; }
+  body.dark .chip.established { background: rgba(30,122,67,.2); color: #7fd1a0; }
+  body.dark .chip.wait { background: rgba(200,140,0,.18); color: #f0c060; }
+  body.dark .chip.bad { background: rgba(229,115,115,.15); color: #f19a9a; }
+  .meter { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin: 4px 0 12px 0; }
+  .meter > div { height: 100%; background: var(--primary); }
+
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border);
+         border-radius: var(--radius-sm); }
+  .row .info { flex: 1; min-width: 180px; }
+  .row .title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .row .meta { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+  .row .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .k-empty { font-size: 13px; color: var(--text-muted); padding: 6px 0; }
+  .code-big { font-family: ui-monospace, Menlo, monospace; font-size: 26px; font-weight: 800; letter-spacing: 2px;
+              background: var(--bg); padding: 12px 16px; border-radius: var(--radius-sm); display: inline-block; margin: 4px 0 8px 0; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent;
+             border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #footer { background: var(--panel); border-top: 1px solid var(--border);
+    padding: 30px calc(16px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(16px + var(--safe-left));
+    color: var(--text-muted); font-size: 12.5px; line-height: 1.6; margin-top: 40px; }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <a class="back" href="index.html">← Startseite</a>
+  <h1>Konto</h1>
+  <p class="lead">
+    Ein Konto braucht es nur zum Hochladen eigener Touren. Es besteht aus einem
+    vergebenen Namen und einem geheimen Schlüssel, ohne E-Mail-Adresse und ohne Passwort.
+  </p>
+
+  <div id="viewLoading" class="card"><p class="muted"><span class="spinner"></span>Lade …</p></div>
+
+  <!-- ============ Nicht angemeldet ============ -->
+  <div id="viewOut" class="hidden">
+    <div id="blockedMsg" class="error hidden">Dieses Konto ist gesperrt.</div>
+
+    <div class="card">
+      <h2>Anmelden</h2>
+      <form id="loginForm" autocomplete="on">
+        <div class="field">
+          <label for="loginName">Name</label>
+          <input type="text" id="loginName" name="username" autocomplete="username" class="mono"
+                 placeholder="z. B. QuietMarmot-42" autocapitalize="off" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="loginKey">Schlüssel</label>
+          <input type="password" id="loginKey" name="password" autocomplete="current-password" class="mono"
+                 placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false" required>
+        </div>
+        <label class="check"><input type="checkbox" id="loginRemember" checked> Angemeldet bleiben</label>
+        <div id="loginError" class="error hidden"></div>
+        <button type="submit" class="kbtn primary" id="loginBtn">Anmelden</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Mit einem anderen Gerät verbinden</h2>
+      <p class="muted">Auf einem Gerät, das schon angemeldet ist, unter „Konto → Gerät verbinden“ einen Code erzeugen und hier eingeben.</p>
+      <form id="linkForm">
+        <div class="field">
+          <input type="text" id="linkCode" class="mono" placeholder="XXXX-XXXX" autocomplete="one-time-code"
+                 autocapitalize="characters" spellcheck="false" required>
+        </div>
+        <label class="check"><input type="checkbox" id="linkRemember" checked> Angemeldet bleiben</label>
+        <div id="linkError" class="error hidden"></div>
+        <button type="submit" class="kbtn primary" id="linkBtn">Verbinden</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Neues Konto</h2>
+      <p>Name und Schlüssel werden automatisch vergeben. Ohne Schlüssel und ohne angemeldetes Gerät ist das Konto nicht mehr zugänglich.</p>
+      <div class="hp" aria-hidden="true"><label>Website <input type="text" id="hpField" tabindex="-1" autocomplete="off"></label></div>
+      <div id="regError" class="error hidden"></div>
+      <button type="button" class="kbtn primary" id="regBtn">Konto erstellen</button>
+    </div>
+  </div>
+
+  <!-- ============ Neuer Schlüssel (nach Anlegen oder Erneuern) ============ -->
+  <div id="viewKey" class="hidden">
+    <div class="card">
+      <h2 id="keyTitle">Konto erstellt</h2>
+      <p>Der Schlüssel wird nur jetzt angezeigt. Auf der Website lässt er sich später nur noch durch einen neuen ersetzen.</p>
+      <form id="pmForm" autocomplete="on" onsubmit="return false">
+        <div class="keybox">
+          <div class="label">Name</div>
+          <div class="name-line">
+            <div class="val" id="keyName"></div>
+            <button type="button" class="kbtn small" id="renameBtn">↻ Anderer Name</button>
+          </div>
+          <div class="label">Schlüssel</div>
+          <div class="val" id="keyValue"></div>
+        </div>
+        <input type="text" name="username" id="pmUser" autocomplete="username" class="hp" tabindex="-1" aria-hidden="true">
+        <input type="password" name="password" id="pmPass" autocomplete="new-password" class="hp" tabindex="-1" aria-hidden="true">
+        <div class="btns">
+          <button type="submit" class="kbtn primary" id="pmSave">Im Passwort-Manager speichern</button>
+          <button type="button" class="kbtn" id="keyCopy">Kopieren</button>
+          <button type="button" class="kbtn" id="keyPrint">Notfallblatt drucken</button>
+        </div>
+      </form>
+      <div id="keyMsg" class="ok hidden" style="margin-top:12px"></div>
+      <div style="margin-top:18px"><button type="button" class="kbtn" id="keyDone">Weiter</button></div>
+    </div>
+  </div>
+
+  <!-- ============ Angemeldet ============ -->
+  <div id="viewIn" class="hidden">
+    <div class="card">
+      <div class="acc-head"><span class="acc-name" id="accName"></span></div>
+      <div id="accState"></div>
+      <div class="btns" style="margin-top:6px">
+        <a class="kbtn primary" href="upload.html">Tour hochladen</a>
+        <a class="kbtn" href="tourpack-editor.html">Tour im Editor erstellen</a>
+        <button type="button" class="kbtn" id="logoutBtn">Abmelden</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Eigene Touren</h2>
+      <div class="rows" id="tourList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Geräte</h2>
+      <div class="rows" id="deviceList"></div>
+      <div style="margin-top:14px">
+        <button type="button" class="kbtn" id="linkCreateBtn">Gerät verbinden</button>
+      </div>
+      <div id="linkBox" class="hidden" style="margin-top:12px">
+        <p class="muted" style="margin:0">Diesen Code auf dem neuen Gerät unter „Konto → Mit einem anderen Gerät verbinden“ eingeben:</p>
+        <div class="code-big" id="linkCodeOut"></div>
+        <p class="muted" id="linkCountdown" style="margin:0"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Schlüssel</h2>
+      <p class="muted" id="rotateInfo">Ein neuer Schlüssel ersetzt den alten. Alle anderen Geräte werden dabei abgemeldet.</p>
+      <div id="rotateError" class="error hidden"></div>
+      <button type="button" class="kbtn" id="rotateBtn">Neuen Schlüssel erzeugen</button>
+    </div>
+
+    <div class="card">
+      <h2>Bestätigungscode</h2>
+      <p class="muted">Damit lässt sich gegenüber dem Betreiber nachweisen, dass dieses Gerät zum Konto gehört, etwa wenn der Schlüssel in falsche Hände geraten ist. Der Code gilt 24 Stunden.</p>
+      <div id="confirmBox" class="hidden"><div class="code-big" id="confirmOut"></div></div>
+      <button type="button" class="kbtn" id="confirmBtn">Code erzeugen</button>
+    </div>
+
+    <div class="card">
+      <h2>Konto löschen</h2>
+      <p class="muted">Löscht das Konto und alle damit hochgeladenen Touren.</p>
+      <div class="field">
+        <label for="delConfirm">Zur Bestätigung den Namen eingeben</label>
+        <input type="text" id="delConfirm" class="mono" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="delError" class="error hidden"></div>
+      <button type="button" class="kbtn danger" id="delBtn">Konto löschen</button>
+    </div>
+  </div>
+</div>
+<footer id="footer">
+  <div class="footer-inner">
+
+    <div class="footer-col">
+      <div class="footer-brand">
+        <img src="logo.svg" class="logo" alt="">
+        <span>Andromeda-Explorer</span>
+      </div>
+      <p>
+        Werkzeuge für Wander-, Rad- und Lauftouren
+      </p>
+    </div>
+
+    <div class="footer-col">
+      <h4>Daten</h4>
+      <p>
+        Kartendaten von
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+      </p>
+      <p>
+        Routing mit
+        <a href="https://brouter.de/" target="_blank" rel="noopener">BRouter</a>.
+      </p>
+      <p>
+        Danke an die OpenStreetMap-Community und die BRouter-Entwickler:innen.
+      </p>
+    </div>
+
+    <div class="footer-col">
+      <h4>Links</h4>
+      <ul>
+        <li><a href="index.html">Startseite</a></li>
+        <li><a href="hilfe.html">Hilfe</a></li>
+        <li><a href="impressum.html">Impressum</a></li>
+        <li><a href="rechtliches.html">Rechtliche Hinweise</a></li>
+        <li><a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">Quellcode auf GitHub</a></li>
+        <li><a href="https://ko-fi.com/andromeda1170" target="_blank" rel="noopener">❤️ Projekt unterstützen</a></li>
+      </ul>
+    </div>
+
+  </div>
+</footer>
+
+<script src="scripts/config.js"></script>
+<script src="scripts/i18n.js"></script>
+<script src="scripts/lang/de.js"></script>
+<script src="scripts/lang/en.js"></script>
+<script src="scripts/lang/en-phrases.js"></script>
+<script src="scripts/darkmode.js"></script>
+<script src="scripts/account.js"></script>
+<script>
+"use strict";
+const A = window.AndromedaAccount;
+const $ = id => document.getElementById(id);
+const esc = A.esc;
+let current = null;
+let linkTimer = null;
+
+function fmtDate(ts, time) {
+  if (!ts) return "—";
+  const d = new Date(ts * 1000);
+  return time ? d.toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" }) : d.toLocaleDateString("de-AT");
+}
+function setMsg(id, msg) {
+  const el = $(id);
+  el.textContent = msg || "";
+  el.classList.toggle("hidden", !msg);
+}
+function showView(id) {
+  for (const v of ["viewLoading", "viewOut", "viewKey", "viewIn"]) $(v).classList.toggle("hidden", v !== id);
+}
+function nextUrl() {
+  const n = new URLSearchParams(location.search).get("next");
+  return n && /^[a-z0-9-]+\.html(\?[^#]*)?$/i.test(n) ? n : null;
+}
+
+async function load() {
+  const me = await A.me();
+  current = me;
+  if (!me.logged_in) {
+    $("blockedMsg").classList.toggle("hidden", !me.blocked);
+    showView("viewOut");
+    return;
+  }
+  renderIn(me);
+  showView("viewIn");
+}
+
+/* ---------------- Angemeldet ---------------- */
+function renderIn(me) {
+  $("accName").textContent = me.name;
+  let html;
+  if (me.direct_publish) {
+    html = "<p>Hochgeladene Touren und Änderungen erscheinen sofort.</p>";
+  } else if (me.status === "established") {
+    html = `<p>Dieses Gerät ist bis ${fmtDate(me.trusted_from)} in der Probezeit, weil es nur mit dem Schlüssel angemeldet wurde. Bis dahin werden Uploads vor der Veröffentlichung geprüft.</p>
+      <p class="muted">Über ein anderes angemeldetes Gerät verbundene Geräte haben keine Probezeit.</p>`;
+  } else {
+    html = "<p>Hochgeladene Touren werden vor der Veröffentlichung geprüft.</p>";
+  }
+  $("accState").innerHTML = html;
+
+  // Touren
+  const tl = $("tourList");
+  if (!me.tours.length) {
+    tl.innerHTML = '<div class="k-empty">Noch keine Touren hochgeladen.</div>';
+  } else {
+    tl.innerHTML = "";
+    for (const t of me.tours) {
+      let state;
+      if (t.pending && t.published) state = '<span class="chip wait">Änderung wird geprüft</span>';
+      else if (t.pending) state = '<span class="chip wait">wird geprüft</span>';
+      else if (t.published) state = '<span class="chip established">veröffentlicht</span>';
+      else if (t.rejected) state = '<span class="chip bad">abgelehnt</span>';
+      else state = "";
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = `<div class="info"><div class="title" data-no-i18n>${esc(t.title || "Ohne Titel")}</div>
+        <div class="meta">${state} · zuletzt geändert ${fmtDate(t.updated)}</div></div><div class="acts"></div>`;
+      const acts = row.querySelector(".acts");
+      if (t.published) {
+        const v = document.createElement("a");
+        v.className = "kbtn small"; v.textContent = "Ansehen";
+        v.href = "tourpack-viewer.html?open=" + encodeURIComponent(t.id);
+        acts.appendChild(v);
+        const e = document.createElement("a");
+        e.className = "kbtn small"; e.textContent = "Bearbeiten";
+        e.href = "tourpack-editor.html?open=" + encodeURIComponent(t.id);
+        acts.appendChild(e);
+      }
+      const d = document.createElement("button");
+      d.className = "kbtn small danger"; d.textContent = "Löschen";
+      d.onclick = () => deleteTour(t);
+      acts.appendChild(d);
+      tl.appendChild(row);
+    }
+  }
+
+  // Geräte
+  const dl = $("deviceList");
+  dl.innerHTML = "";
+  for (const dev of me.devices) {
+    const row = document.createElement("div");
+    row.className = "row";
+    const probation = dev.trusted ? "" : ` · Probezeit bis ${fmtDate(dev.trusted_from)}`;
+    row.innerHTML = `<div class="info"><div class="title">${esc(dev.label)}${dev.current ? ' <span class="chip">dieses Gerät</span>' : ""}</div>
+      <div class="meta">seit ${fmtDate(dev.created)} · zuletzt ${fmtDate(dev.last_seen, true)}${probation}</div></div><div class="acts"></div>`;
+    const b = document.createElement("button");
+    b.className = "kbtn small"; b.textContent = "Abmelden";
+    b.onclick = () => revokeDevice(dev);
+    row.querySelector(".acts").appendChild(b);
+    dl.appendChild(row);
+  }
+
+  // Schlüssel erneuern nur außerhalb der Probezeit
+  $("rotateBtn").disabled = !me.trusted;
+  $("rotateInfo").textContent = me.trusted
+    ? "Ein neuer Schlüssel ersetzt den alten. Alle anderen Geräte werden dabei abgemeldet."
+    : `Ab ${fmtDate(me.trusted_from)} kann auf diesem Gerät ein neuer Schlüssel erzeugt werden (nach der Probezeit).`;
+}
+
+async function deleteTour(t) {
+  if (!confirm(`„${t.title || "Ohne Titel"}“ löschen?`)) return;
+  const r = await A.post("/tours/delete", { id: t.id });
+  if (!r.ok) { alert(r.data.error || "Löschen fehlgeschlagen."); return; }
+  load();
+}
+
+async function revokeDevice(dev) {
+  if (!confirm(dev.current ? "Dieses Gerät abmelden?" : `„${dev.label}“ abmelden?`)) return;
+  const r = await A.post("/devices/revoke", { id: dev.id });
+  if (!r.ok) { alert(r.data.error || "Fehlgeschlagen."); return; }
+  load();
+}
+
+/* ---------------- Schlüssel anzeigen ---------------- */
+function showKey(name, key, title, canRename) {
+  $("renameBtn").classList.toggle("hidden", !canRename);
+  $("renameBtn").disabled = false;
+  $("keyTitle").textContent = title;
+  $("keyName").textContent = name;
+  $("keyValue").textContent = key;
+  $("pmUser").value = name;
+  $("pmPass").value = key;
+  setMsg("keyMsg", "");
+  showView("viewKey");
+}
+
+$("renameBtn").addEventListener("click", async () => {
+  const btn = $("renameBtn");
+  btn.disabled = true;
+  const r = await A.post("/rename", {});
+  btn.disabled = false;
+  if (!r.ok) {
+    setMsg("keyMsg", r.data.error || "Fehlgeschlagen.");
+    if (r.status === 403 || r.status === 429) btn.classList.add("hidden");
+    return;
+  }
+  $("keyName").textContent = r.data.name;
+  $("pmUser").value = r.data.name;
+  setMsg("keyMsg", "");
+});
+
+$("pmSave").addEventListener("click", async () => {
+  const name = $("pmUser").value, key = $("pmPass").value;
+  const stored = await A.saveToPasswordManager(name, key);
+  setMsg("keyMsg", stored ? "An den Passwort-Manager übergeben."
+    : "Falls der Browser kein Speichern angeboten hat: Name und Schlüssel kopieren oder das Notfallblatt drucken.");
+});
+$("keyCopy").addEventListener("click", async () => {
+  const text = `Andromeda-Explorer\nName: ${$("pmUser").value}\nSchlüssel: ${$("pmPass").value}`;
+  try { await navigator.clipboard.writeText(text); setMsg("keyMsg", "Kopiert."); }
+  catch (e) { setMsg("keyMsg", "Kopieren nicht möglich. Bitte markieren und kopieren."); }
+});
+$("keyPrint").addEventListener("click", () => {
+  if (!A.printSheet($("pmUser").value, $("pmPass").value))
+    setMsg("keyMsg", "Das Fenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.");
+});
+$("keyDone").addEventListener("click", () => {
+  // Formular verschwindet → Browser bieten das Speichern an
+  $("pmPass").value = ""; $("pmUser").value = "";
+  const n = nextUrl();
+  if (n) { location.href = n; return; }
+  showView("viewLoading");
+  load();
+});
+
+/* ---------------- Anmelden, Verbinden, Anlegen ---------------- */
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  setMsg("loginError", "");
+  $("loginBtn").disabled = true;
+  const r = await A.post("/login", {
+    name: $("loginName").value, key: $("loginKey").value, remember: $("loginRemember").checked,
+  });
+  $("loginBtn").disabled = false;
+  if (!r.ok) { setMsg("loginError", r.data.error || "Anmelden fehlgeschlagen."); return; }
+  const n = nextUrl();
+  if (n) { location.href = n; return; }
+  load();
+});
+
+$("linkForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  setMsg("linkError", "");
+  $("linkBtn").disabled = true;
+  const r = await A.post("/link/redeem", { code: $("linkCode").value, remember: $("linkRemember").checked });
+  $("linkBtn").disabled = false;
+  if (!r.ok) { setMsg("linkError", r.data.error || "Verbinden fehlgeschlagen."); return; }
+  const n = nextUrl();
+  if (n) { location.href = n; return; }
+  load();
+});
+
+$("regBtn").addEventListener("click", async () => {
+  setMsg("regError", "");
+  const kbtn = $("regBtn");
+  kbtn.disabled = true;
+  kbtn.innerHTML = '<span class="spinner"></span>Konto wird angelegt …';
+  try {
+    const sol = await A.solveChallenge();
+    const r = await A.post("/register", { ...sol, website: $("hpField").value, remember: true });
+    if (!r.ok) { setMsg("regError", r.data.error || "Anlegen fehlgeschlagen."); return; }
+    showKey(r.data.name, r.data.key, "Konto erstellt", true);
+  } catch (e) {
+    setMsg("regError", e && e.message === "rate" ? "Zu viele Versuche. Bitte später erneut versuchen."
+                                                  : "Anlegen fehlgeschlagen. Bitte später erneut versuchen.");
+  } finally {
+    kbtn.disabled = false;
+    kbtn.textContent = "Konto erstellen";
+  }
+});
+
+/* ---------------- Angemeldet: Aktionen ---------------- */
+$("logoutBtn").addEventListener("click", async () => {
+  await A.post("/logout", {});
+  load();
+});
+
+$("linkCreateBtn").addEventListener("click", async () => {
+  const r = await A.post("/link/create", {});
+  if (!r.ok) { alert(r.data.error || "Fehlgeschlagen."); return; }
+  $("linkCodeOut").textContent = r.data.code;
+  $("linkBox").classList.remove("hidden");
+  const end = Date.now() + r.data.expires_in * 1000;
+  clearInterval(linkTimer);
+  const tick = () => {
+    const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+    $("linkCountdown").textContent = s ? `Gültig noch ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} Minuten.` : "Abgelaufen.";
+    if (!s) { clearInterval(linkTimer); $("linkCodeOut").style.opacity = .35; }
+  };
+  $("linkCodeOut").style.opacity = 1;
+  tick();
+  linkTimer = setInterval(tick, 1000);
+});
+
+$("rotateBtn").addEventListener("click", async () => {
+  setMsg("rotateError", "");
+  if (!confirm("Neuen Schlüssel erzeugen? Der alte gilt danach nicht mehr, alle anderen Geräte werden abgemeldet.")) return;
+  const r = await A.post("/key/rotate", {});
+  if (!r.ok) { setMsg("rotateError", r.data.error || "Fehlgeschlagen."); return; }
+  showKey(current.name, r.data.key, "Neuer Schlüssel", false);
+});
+
+$("confirmBtn").addEventListener("click", async () => {
+  const r = await A.post("/confirm/create", {});
+  if (!r.ok) { alert(r.data.error || "Fehlgeschlagen."); return; }
+  $("confirmOut").textContent = r.data.code;
+  $("confirmBox").classList.remove("hidden");
+});
+
+$("delBtn").addEventListener("click", async () => {
+  setMsg("delError", "");
+  const typed = $("delConfirm").value.trim();
+  if (typed.toLowerCase() !== (current.name || "").toLowerCase()) { setMsg("delError", "Der Name stimmt nicht."); return; }
+  if (!confirm("Konto und alle Touren endgültig löschen?")) return;
+  const r = await A.post("/delete", { confirm: current.name });
+  if (!r.ok) { setMsg("delError", r.data.error || "Löschen fehlgeschlagen."); return; }
+  load();
+});
+
+if (window.AndromedaDarkmode) AndromedaDarkmode.init();
+load();
+// Zurück-Navigation zeigt die Seite aus dem Browser-Zwischenspeicher im
+// alten Zustand → Stand neu holen.
+window.addEventListener("pageshow", e => {
+  if (e.persisted) { showView("viewLoading"); load(); }
+});
+</script>
+
+</body>
+</html>

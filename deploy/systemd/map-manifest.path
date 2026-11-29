@@ -1,0 +1,11 @@
+[Unit]
+Description=Manifest neu schreiben, sobald brouter-updater Segmente ausgetauscht hat
+
+[Path]
+# brouter-updater schreibt diese Datei nach jedem Austausch von Segmenten
+# (wöchentliches Update und Registrieren neuer Kacheln).
+PathModified=/var/lib/andromeda/brouter/restart-request
+Unit=map-manifest.service
+
+[Install]
+WantedBy=multi-user.target

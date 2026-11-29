@@ -23,55 +23,170 @@ const DEDUP_QUERY_WINDOW_MS = 1200;
 const DEDUP_QUERY_DISTANCE_M = 20;
 const ARROW_SIZE = 26;
 
-const POI_RADIUS_M = 10000;
-const POI_MAX_RESULTS = 100;
-
-/* Kategorien für die Umgebungssuche.
- * `query` ist ein OSM-Tag-Filter (key=value), der in der Overpass-Abfrage
- * verwendet wird. */
-/* Kategorien für die Umgebungssuche.
+/* ============================================================
+ * Umgebungssuche (POIs)
  *
- * `query`        OSM-Tag-Filter (key=value).
- * `useRelation`  Ob relation() in die Abfrage aufgenommen wird.
- *                Relationen sind bei Overpass teuer, deshalb nur für
- *                Kategorien, bei denen sie tatsächlich vorkommen:
- *                Campingplätze, große Hotels, Kliniken, Hütten-Komplexe.
- *                Für Node-only-Typen (Trinkwasser, Toiletten, Shops,
- *                Haltestellen) bleiben sie draußen — das spart Zeit
- *                ohne echte Treffer zu verlieren.
- */
-const POI_CATEGORIES = [
-  { id: "drinking_water",  emoji: "🚰", label: "Trinkwasser",   query: "amenity=drinking_water", useRelation: false },
-  { id: "water_point",     emoji: "💧", label: "Wasserstelle",  query: "amenity=water_point",    useRelation: false },
-  { id: "supermarket",     emoji: "🛒", label: "Supermarkt",    query: "shop=supermarket",       useRelation: true },
-  { id: "bakery",          emoji: "🥖", label: "Bäckerei",      query: "shop=bakery",            useRelation: true },
-  { id: "restaurant",      emoji: "🍽️", label: "Restaurant",    query: "amenity=restaurant",     useRelation: true },
-  { id: "hotel",           emoji: "🏨", label: "Hotel",         query: "tourism=hotel",          useRelation: true  },
-  { id: "apartment",       emoji: "🏢", label: "Apartment",     query: "tourism=apartment",      useRelation: true  },
-  { id: "guest_house",     emoji: "🛏️", label: "Pension",       query: "tourism=guest_house",    useRelation: true  },
-  { id: "camp_site",       emoji: "🏕️", label: "Campingplatz",  query: "tourism=camp_site",      useRelation: true  },
-  { id: "doctors",         emoji: "👨‍⚕️", label: "Arzt",          query: "amenity=doctors",        useRelation: true },
-  { id: "hospital",        emoji: "🏥", label: "Krankenhaus",   query: "amenity=hospital",       useRelation: true  },
-  { id: "pharmacy",        emoji: "💊", label: "Apotheke",      query: "amenity=pharmacy",       useRelation: true },
-  { id: "chemist",         emoji: "🧴", label: "Drogerie",      query: "shop=chemist",           useRelation: true },
-  { id: "shelter",         emoji: "⛺", label: "Unterstand",    query: "amenity=shelter",        useRelation: true },
-  { id: "wilderness_hut",  emoji: "🏚️", label: "Schutzhütte",   query: "tourism=wilderness_hut", useRelation: true  },
-  { id: "alpine_hut",      emoji: "🏔️", label: "Berghütte",     query: "tourism=alpine_hut",     useRelation: true  },
-  { id: "toilets",         emoji: "🚻", label: "Toiletten",     query: "amenity=toilets",        useRelation: true },
-  { id: "parking",         emoji: "🅿️", label: "Parkplatz",     query: "amenity=parking",        useRelation: true },
-  { id: "bus_station",     emoji: "🚌", label: "Bushaltestelle", query: "amenity=bus_station",   useRelation: true },
-  { id: "railway_station", emoji: "🚉", label: "Bahnhof",       query: "railway=station",        useRelation: true },
+ * Gesucht wird um die Kartenmitte (dort, wo man gerade hinschaut;
+ * beim Mitführen der Karte ist das die eigene Position). Der Radius
+ * richtet sich nach dem sichtbaren Ausschnitt, mindestens
+ * POI_MIN_RADIUS_M, höchstens POI_MAX_RADIUS_M (bzw. `maxRadius` der
+ * Kategorie bei sehr häufigen Dingen wie Haltestellen).
+ * Angezeigt werden die POI_MAX_RESULTS nächsten Treffer.
+ * ============================================================ */
+const POI_MIN_RADIUS_M = 3000;
+const POI_MAX_RADIUS_M = 15000;
+const POI_MAX_RESULTS = 150;
+const POI_OVERPASS_LIMIT = 600;     // Obergrenze pro Abfrage (Schutz für Overpass)
+
+/* Gruppen: Überschrift im Auswahlfenster und Farbe der Marker. */
+const POI_GROUPS = [
+  { id: "water",     label: "Wasser",              color: "#1f78b4" },
+  { id: "food",      label: "Essen & Einkaufen",   color: "#d35400" },
+  { id: "sleep",     label: "Übernachten",         color: "#7b4fa0" },
+  { id: "outdoor",   label: "Unterwegs",           color: "#2e8b57" },
+  { id: "health",    label: "Gesundheit & Notfall", color: "#c0392b" },
+  { id: "transport", label: "Verkehr & Service",   color: "#455a64" },
 ];
+
+/* Kategorien.
+ *
+ * `match`    Liste von Tag-Kombinationen (ODER). Innerhalb eines
+ *            Objekts müssen alle Tags passen (UND); ein Array als
+ *            Wert bedeutet „einer dieser Werte“.
+ * `exclude`  Tags, die ein Objekt ausschließen (z. B. private
+ *            Parkplätze, Wartehäuschen an Bushaltestellen).
+ * Gesucht wird immer nach Punkten, Linien/Flächen UND Relationen
+ * (viele Campingplätze, Supermärkte oder Bahnhöfe sind als Fläche
+ * oder Multipolygon eingetragen, nicht als Punkt).
+ */
+const NOT_PUBLIC = { access: ["private", "no"] };
+const POI_CATEGORIES = [
+  // --- Wasser ---
+  { id: "drinking_water", group: "water", emoji: "🚰", label: "Trinkwasser",
+    match: [
+      { amenity: "drinking_water" },
+      { amenity: ["water_point", "fountain"], drinking_water: ["yes", "treated"] },
+      { man_made: ["water_tap", "water_well"], drinking_water: ["yes", "treated"] },
+      { natural: "spring", drinking_water: ["yes", "treated"] },
+    ],
+    exclude: { access: ["private", "no"], drinking_water: "no" } },
+  { id: "spring", group: "water", emoji: "💧", label: "Quelle",
+    match: [{ natural: "spring" }], exclude: NOT_PUBLIC },
+
+  // --- Essen & Einkaufen ---
+  { id: "supermarket", group: "food", emoji: "🛒", label: "Supermarkt",
+    match: [{ shop: ["supermarket", "convenience", "general"] }] },
+  { id: "bakery", group: "food", emoji: "🥖", label: "Bäckerei",
+    match: [{ shop: ["bakery", "pastry"] }] },
+  { id: "farm_shop", group: "food", emoji: "🥕", label: "Hofladen",
+    match: [{ shop: "farm" }] },
+  { id: "restaurant", group: "food", emoji: "🍽️", label: "Gasthaus",
+    match: [{ amenity: ["restaurant", "pub", "biergarten"] }] },
+  { id: "cafe", group: "food", emoji: "☕", label: "Café",
+    match: [{ amenity: ["cafe", "ice_cream"] }] },
+  { id: "fast_food", group: "food", emoji: "🍔", label: "Imbiss",
+    match: [{ amenity: "fast_food" }] },
+
+  // --- Übernachten ---
+  { id: "alpine_hut", group: "sleep", emoji: "🏔️", label: "Berghütte",
+    match: [{ tourism: "alpine_hut" }] },
+  { id: "wilderness_hut", group: "sleep", emoji: "🏚️", label: "Schutzhütte",
+    match: [{ tourism: "wilderness_hut" }, { amenity: "shelter", shelter_type: "basic_hut" }],
+    exclude: NOT_PUBLIC },
+  { id: "camp_site", group: "sleep", emoji: "🏕️", label: "Campingplatz",
+    match: [{ tourism: ["camp_site", "caravan_site"] }], exclude: NOT_PUBLIC },
+  { id: "hotel", group: "sleep", emoji: "🏨", label: "Hotel",
+    match: [{ tourism: ["hotel", "motel"] }] },
+  { id: "guest_house", group: "sleep", emoji: "🛏️", label: "Pension",
+    match: [{ tourism: ["guest_house", "hostel", "chalet"] }] },
+  { id: "apartment", group: "sleep", emoji: "🏢", label: "Ferienwohnung",
+    match: [{ tourism: "apartment" }] },
+
+  // --- Unterwegs ---
+  { id: "shelter", group: "outdoor", emoji: "⛺", label: "Unterstand",
+    match: [{ amenity: "shelter" }],
+    exclude: { access: ["private", "no"], shelter_type: ["public_transport", "changing_rooms"] } },
+  { id: "tower", group: "outdoor", emoji: "🗼", label: "Aussichtsturm",
+    match: [{ man_made: "tower", "tower:type": "observation" }, { tourism: "viewpoint", man_made: "tower" }] },
+  { id: "viewpoint", group: "outdoor", emoji: "🔭", label: "Aussichtspunkt",
+    match: [{ tourism: "viewpoint" }] },
+  { id: "peak", group: "outdoor", emoji: "⛰️", label: "Gipfel",
+    match: [{ natural: ["peak", "volcano"] }], maxRadius: 10000 },
+  { id: "picnic", group: "outdoor", emoji: "🧺", label: "Rastplatz",
+    match: [{ tourism: "picnic_site" }, { leisure: ["picnic_table", "firepit"] }],
+    exclude: NOT_PUBLIC, maxRadius: 8000 },
+  { id: "swimming", group: "outdoor", emoji: "🏊", label: "Badeplatz",
+    match: [{ leisure: ["swimming_area", "bathing_place", "beach_resort"] },
+            { amenity: "public_bath" }],
+    exclude: NOT_PUBLIC },
+  { id: "toilets", group: "outdoor", emoji: "🚻", label: "Toiletten",
+    match: [{ amenity: "toilets" }], exclude: NOT_PUBLIC, maxRadius: 8000 },
+
+  // --- Gesundheit & Notfall ---
+  { id: "pharmacy", group: "health", emoji: "💊", label: "Apotheke",
+    match: [{ amenity: "pharmacy" }, { healthcare: "pharmacy" }] },
+  { id: "doctors", group: "health", emoji: "🩺", label: "Arzt",
+    match: [{ amenity: ["doctors", "clinic"] }, { healthcare: ["doctor", "clinic"] }] },
+  { id: "hospital", group: "health", emoji: "🏥", label: "Krankenhaus",
+    match: [{ amenity: "hospital" }, { healthcare: "hospital" }] },
+  { id: "defibrillator", group: "health", emoji: "⚡", label: "Defibrillator",
+    match: [{ emergency: "defibrillator" }], exclude: NOT_PUBLIC },
+  { id: "chemist", group: "health", emoji: "🧴", label: "Drogerie",
+    match: [{ shop: "chemist" }] },
+
+  // --- Verkehr & Service ---
+  { id: "railway_station", group: "transport", emoji: "🚉", label: "Bahnhof",
+    match: [{ railway: ["station", "halt"] },
+            { public_transport: "station", train: "yes" }],
+    exclude: { station: ["subway", "funicular"], usage: "industrial" } },
+  { id: "bus_stop", group: "transport", emoji: "🚏", label: "Bushaltestelle",
+    match: [{ highway: "bus_stop" }, { amenity: "bus_station" }],
+    maxRadius: 5000 },
+  { id: "aerialway", group: "transport", emoji: "🚡", label: "Seilbahn",
+    match: [{ aerialway: "station" }, { railway: "station", station: "funicular" }] },
+  { id: "parking", group: "transport", emoji: "🅿️", label: "Parkplatz",
+    match: [{ amenity: "parking" }],
+    exclude: { access: ["private", "no", "customers", "permit", "delivery"] },
+    maxRadius: 8000 },
+  { id: "bicycle", group: "transport", emoji: "🔧", label: "Radservice",
+    match: [{ shop: "bicycle" }, { amenity: "bicycle_repair_station" }] },
+  { id: "charging", group: "transport", emoji: "🔌", label: "E-Bike laden",
+    match: [{ amenity: "charging_station", bicycle: "yes" }],
+    exclude: NOT_PUBLIC },
+  { id: "atm", group: "transport", emoji: "🏧", label: "Bankomat",
+    match: [{ amenity: "atm" }, { amenity: "bank", atm: "yes" }] },
+];
+
+function poiGroup(cat) {
+  return POI_GROUPS.find(g => g.id === cat.group) || POI_GROUPS[0];
+}
+
+/* Passt ein Tag-Wert auf die Vorgabe? true = Tag muss vorhanden sein. */
+function poiValueMatches(want, have) {
+  if (have == null) return false;
+  if (want === true) return true;
+  if (Array.isArray(want)) return want.includes(have);
+  return have === want;
+}
+
+/* Gehört ein OSM-Objekt (Tags) zu dieser Kategorie? */
+function poiTagsMatch(cat, tags) {
+  if (!tags) return false;
+  const ex = cat.exclude || {};
+  for (const k of Object.keys(ex)) {
+    if (poiValueMatches(ex[k], tags[k])) return false;
+  }
+  return cat.match.some(combo =>
+    Object.keys(combo).every(k => poiValueMatches(combo[k], tags[k]))
+  );
+}
 
 /* Liefert das Emoji für die POI-Kategorie, die zu den OSM-Tags passt.
  * Gibt null zurück, wenn kein Match. */
 function findPoiEmojiForTags(tags) {
   if (!tags) return null;
   for (const cat of POI_CATEGORIES) {
-    const eq = cat.query.indexOf("=");
-    const key = cat.query.slice(0, eq);
-    const val = cat.query.slice(eq + 1);
-    if (tags[key] === val) return cat.emoji;
+    if (poiTagsMatch(cat, tags)) return cat.emoji;
   }
   return null;
 }

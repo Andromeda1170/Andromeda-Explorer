@@ -358,6 +358,86 @@
   #toast.success { background: #1e7a43; }
   #toast.error { background: #c0392b; }
 
+
+  /* Reiter */
+  .admin-tabs {
+    display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap;
+  }
+  .admin-tabs button {
+    padding: 9px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--panel); color: var(--text); font: inherit; font-size: 14px;
+    font-weight: 600; cursor: pointer;
+  }
+  .admin-tabs button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .admin-tabs .badge-count { margin-left: 6px; }
+
+  /* Werkzeugleiste über Listen */
+  .tp-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .tp-toolbar .tp-search { flex: 1; min-width: 220px; margin: 0; }
+  .tp-toolbar select, .tp-toolbar input[type=text], .tp-toolbar input[type=datetime-local] {
+    padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--panel); color: var(--text); font: inherit; font-size: 13px;
+  }
+  .tp-toolbar button {
+    padding: 9px 14px; border: none; border-radius: var(--radius-sm);
+    background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
+    font-weight: 600; cursor: pointer;
+  }
+  .tp-toolbar button:hover { background: var(--primary-soft); }
+  .tp-toolbar .result { font-size: 13px; color: var(--text-muted, #666); flex-basis: 100%; }
+
+  .chip {
+    display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px;
+    font-weight: 700; vertical-align: 1px; margin-left: 6px; background: var(--bg);
+    color: var(--text);
+  }
+  .chip.new { background: #e8f0fb; color: #2a6fbf; }
+  .chip.established { background: #e3f4ea; color: #1e7a43; }
+  .chip.blocked { background: #fce8e6; color: #c0392b; }
+  .chip.update { background: #fff3d6; color: #8a5a00; }
+  .chip.auto { background: #e3f4ea; color: #1e7a43; }
+  .tp-row.blocked { opacity: .75; }
+
+  /* Dialog */
+  dialog.admin-dialog {
+    border: none; border-radius: var(--radius); padding: 0; width: min(760px, 94vw);
+    max-height: 88vh; box-shadow: 0 20px 60px rgba(0,0,0,.3); background: var(--panel);
+    color: var(--text);
+  }
+  dialog.admin-dialog::backdrop { background: rgba(0,0,0,.4); }
+  .dlg-head {
+    display: flex; align-items: center; gap: 10px; padding: 16px 20px;
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel);
+  }
+  .dlg-head h3 { margin: 0; font-size: 17px; flex: 1; }
+  .dlg-head button {
+    border: none; background: var(--bg); border-radius: var(--radius-sm); width: 32px; height: 32px;
+    font-size: 16px; cursor: pointer; color: var(--text);
+  }
+  .dlg-body { padding: 16px 20px 22px 20px; overflow-y: auto; }
+  .dlg-body h4 { margin: 18px 0 8px 0; font-size: 14px; }
+  .dlg-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dlg-actions button {
+    padding: 7px 12px; border: none; border-radius: var(--radius-sm); background: var(--bg);
+    color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .dlg-actions button:hover { background: var(--primary-soft); }
+  .dlg-actions button.danger { color: var(--danger); }
+  .dlg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .dlg-table th, .dlg-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .dlg-table th { font-weight: 700; color: var(--text-muted, #666); font-size: 12px; }
+  .dlg-body textarea {
+    width: 100%; min-height: 60px; box-sizing: border-box; padding: 8px 10px; font: inherit;
+    font-size: 13px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--panel); color: var(--text);
+  }
+  .keybox {
+    font-family: ui-monospace, monospace; font-size: 18px; font-weight: 700; letter-spacing: 1px;
+    background: var(--bg); padding: 12px 14px; border-radius: var(--radius-sm); margin: 8px 0;
+    user-select: all;
+  }
+  .muted { color: var(--text-muted, #666); }
+
   .hidden { display: none !important; }
 
   @media (max-width: 600px) {
@@ -374,6 +454,12 @@
 </header>
 
 <main class="admin-main">
+
+  <nav class="admin-tabs hidden" id="adminTabs">
+    <button type="button" data-tab="tours" class="active">Touren</button>
+    <button type="button" data-tab="accounts">Konten<span class="badge-count" id="accountsCount"></span></button>
+    <button type="button" data-tab="trash">Papierkorb<span class="badge-count" id="trashCount"></span></button>
+  </nav>
 
   <!-- Ansicht: nicht konfiguriert -->
   <section class="admin-card hidden" id="viewNotConfigured">
@@ -475,18 +561,76 @@ sudo systemctl restart tours-admin</pre>
   <section class="admin-card" id="viewList">
     <h2>Veröffentlicht</h2>
     <p class="sub" id="listSub">Lade …</p>
-    <div class="tp-search">
-      <input type="text" id="tpSearchInput"
-             placeholder="Nach Titel, Region oder Tag suchen …"
-             autocomplete="off">
-      <button type="button" id="tpSearchClear" title="Suche löschen">✕</button>
+    <div class="tp-toolbar">
+      <div class="tp-search">
+        <input type="text" id="tpSearchInput"
+               placeholder="Nach Titel, Region, Tag oder Konto suchen …"
+               autocomplete="off">
+        <button type="button" id="tpSearchClear" title="Suche löschen">✕</button>
+      </div>
+      <select id="tpFilter" title="Filter">
+        <option value="all">Alle</option>
+        <option value="own">Eigene (ohne Konto)</option>
+        <option value="accounts">Von Konten</option>
+        <option value="promoted">Promoted</option>
+        <option value="unindexed">Nicht indexiert</option>
+      </select>
+      <select id="tpSort" title="Sortierung">
+        <option value="new">Neueste zuerst</option>
+        <option value="old">Älteste zuerst</option>
+        <option value="az">Titel A–Z</option>
+        <option value="za">Titel Z–A</option>
+        <option value="size">Größte zuerst</option>
+        <option value="owner">Nach Konto</option>
+        <option value="activity">Nach Aktivität</option>
+      </select>
     </div>
     <div class="tp-list" id="tpList">
       <div class="admin-empty">Lade …</div>
     </div>
   </section>
 
+  <section class="admin-card hidden" id="viewAccounts">
+    <h2>Konten</h2>
+    <p class="sub" id="accountsSub">Lade …</p>
+    <div class="tp-toolbar">
+      <div class="tp-search">
+        <input type="text" id="accSearch" placeholder="Nach Name oder Notiz suchen …" autocomplete="off">
+      </div>
+      <select id="accFilter" title="Status">
+        <option value="all">Alle</option>
+        <option value="new">Neu</option>
+        <option value="established">Etabliert</option>
+        <option value="blocked">Gesperrt</option>
+        <option value="pending">Mit wartenden Uploads</option>
+      </select>
+      <select id="accSort" title="Sortierung">
+        <option value="new">Neueste zuerst</option>
+        <option value="seen">Zuletzt aktiv</option>
+        <option value="name">Name A–Z</option>
+        <option value="tours">Meiste Touren</option>
+      </select>
+    </div>
+    <div class="tp-toolbar">
+      <input type="text" id="confirmInput" placeholder="Bestätigungscode prüfen (z. B. ABCD-EFGH-JKLM)" style="flex:1;min-width:220px" autocomplete="off">
+      <button type="button" id="confirmBtn">Prüfen</button>
+      <div class="result hidden" id="confirmResult"></div>
+    </div>
+    <div class="tp-list" id="accList"><div class="admin-empty">Lade …</div></div>
+  </section>
+
+  <section class="admin-card hidden" id="viewTrash">
+    <h2>Papierkorb</h2>
+    <p class="sub">Gelöschte Touren bleiben 30 Tage hier und lassen sich wiederherstellen.</p>
+    <div class="tp-list" id="trashList"><div class="admin-empty">Lade …</div></div>
+  </section>
+
 </main>
+
+<dialog class="admin-dialog" id="dlg">
+  <div class="dlg-head"><h3 id="dlgTitle"></h3><button type="button" id="dlgClose" title="Schließen">✕</button></div>
+  <div class="dlg-body" id="dlgBody"></div>
+</dialog>
 
 <div id="toast"></div>
 
@@ -500,6 +644,13 @@ const state = {
   challengeId: null,
   tourpacks: [],
   listFilter: "",
+  listMode: "all",
+  listSort: "new",
+  tab: "tours",
+  accounts: [],
+  accFilter: "all",
+  accSort: "new",
+  accSearch: "",
 };
 
 function $(id) { return document.getElementById(id); }
@@ -512,11 +663,33 @@ function show(viewId) {
   const hideLists = viewId === "viewNotConfigured"
                  || viewId === "viewLogin"
                  || viewId === "viewVerify";
-  ["viewList", "viewQuarantine", "viewPending"].forEach(id => {
-    const el = $(id);
-    if (el) el.classList.toggle("hidden", hideLists);
-  });
+  $("adminTabs").classList.toggle("hidden", hideLists);
   $("logoutBtn").classList.toggle("hidden", viewId !== "viewDashboard");
+  if (hideLists) {
+    ["viewList", "viewQuarantine", "viewPending", "viewAccounts", "viewTrash"].forEach(id => {
+      const el = $(id);
+      if (el) el.classList.add("hidden");
+    });
+  } else {
+    applyTab();
+  }
+}
+
+const TAB_VIEWS = {
+  tours: ["viewDashboard", "viewQuarantine", "viewPending", "viewList"],
+  accounts: ["viewAccounts"],
+  trash: ["viewTrash"],
+};
+
+function applyTab() {
+  const tab = state.tab || "tours";
+  for (const [t, ids] of Object.entries(TAB_VIEWS)) {
+    for (const id of ids) $(id).classList.toggle("hidden", t !== tab);
+  }
+  document.querySelectorAll("#adminTabs button").forEach(b =>
+    b.classList.toggle("active", b.dataset.tab === tab));
+  if (tab === "accounts") refreshAccounts();
+  if (tab === "trash") refreshTrash();
 }
 
 let toastTimer = null;
@@ -692,8 +865,9 @@ async function refreshQuarantine() {
     const info = document.createElement("div");
     info.className = "tp-info";
     info.innerHTML = `
-      <div class="tp-title">${escapeHtml(it.title || it.original_name || it.id)}</div>
+      <div class="tp-title">${escapeHtml(it.title || it.original_name || it.id)}${jobChips(it)}</div>
       <div class="tp-meta">
+        ${accountLabel(it)}
         ${escapeHtml(it.original_name || "")}
         ${it.size ? " · " + formatBytes(it.size) : ""}
         · ${escapeHtml(uploaded)}
@@ -786,11 +960,12 @@ async function refreshPending() {
     const info = document.createElement("div");
     info.className = "tp-info";
     info.innerHTML = `
-      <div class="tp-title">${escapeHtml(it.title || it.id)}</div>
+      <div class="tp-title">${escapeHtml(it.title || it.id)}${jobChips(it)}</div>
       <div class="tp-meta">
+        ${accountLabel(it)}
         ${formatBytes(it.size)}
-        ${it.activity ? " · " + escapeHtml(it.activity) : ""}
-        ${it.original_name ? " · " + escapeHtml(it.original_name) : ""}
+        ${it.activity ? " · " + escapeHtml(activityName(it.activity)) : ""}
+        ${it.uploaded_at ? " · " + formatDate(it.uploaded_at) : ""}
       </div>
     `;
     row.appendChild(info);
@@ -902,24 +1077,39 @@ function renderList() {
   const sub = $("listSub");
   const all = state.tourpacks;
   const q = (state.listFilter || "").trim().toLowerCase();
+  const mode = state.listMode;
 
-  const list = !q ? all : all.filter(tp => {
-    const title = String(tp.title || "").toLowerCase();
+  let list = all.filter(tp => {
+    if (mode === "own" && tp.owner) return false;
+    if (mode === "accounts" && !tp.owner) return false;
+    if (mode === "promoted" && !tp.promoted) return false;
+    if (mode === "unindexed" && tp.indexed) return false;
+    if (!q) return true;
     const loc = tp.location || {};
-    const locText = [loc.region, loc.county, loc.municipality,
-                     loc.place, loc.country]
-      .filter(Boolean).map(s => String(s).toLowerCase()).join(" ");
-    const tags = (Array.isArray(tp.tags) ? tp.tags : [])
-      .map(t => String(t).toLowerCase()).join(" ");
-    return title.includes(q) || locText.includes(q) || tags.includes(q);
+    const hay = [tp.title, tp.id, loc.region, loc.county, loc.municipality, loc.place,
+                 loc.country, (tp.owner || {}).name, ...(Array.isArray(tp.tags) ? tp.tags : [])]
+      .filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(q);
   });
+
+  const byTitle = (a, b) => String(a.title || "").localeCompare(String(b.title || ""), "de");
+  const sorters = {
+    new: (a, b) => (b.mtime || 0) - (a.mtime || 0),
+    old: (a, b) => (a.mtime || 0) - (b.mtime || 0),
+    az: byTitle,
+    za: (a, b) => byTitle(b, a),
+    size: (a, b) => (b.size || 0) - (a.size || 0),
+    owner: (a, b) => String((a.owner || {}).name || "~").localeCompare(String((b.owner || {}).name || "~"), "de") || byTitle(a, b),
+    activity: (a, b) => String(a.activity || "~").localeCompare(String(b.activity || "~")) || byTitle(a, b),
+  };
+  list = list.slice().sort(sorters[state.listSort] || sorters.new);
 
   if (!all.length) {
     sub.textContent = "Noch keine TourPacks im Bestand.";
-  } else if (!q) {
+  } else if (list.length === all.length) {
     sub.textContent = `${all.length} TourPack${all.length === 1 ? "" : "s"} im Bestand.`;
   } else {
-    sub.textContent = `${list.length} von ${all.length} TourPacks (gefiltert).`;
+    sub.textContent = `${list.length} von ${all.length} TourPacks.`;
   }
 
   if (!all.length) {
@@ -927,7 +1117,7 @@ function renderList() {
     return;
   }
   if (!list.length) {
-    wrap.innerHTML = '<div class="admin-empty">Keine Treffer für die Suche.</div>';
+    wrap.innerHTML = '<div class="admin-empty">Keine Treffer.</div>';
     return;
   }
 
@@ -936,13 +1126,19 @@ function renderList() {
     const row = document.createElement("div");
     row.className = "tp-row" + (tp.promoted ? " promoted" : "");
 
+    const loc = tp.location || {};
+    const place = loc.municipality || loc.place || loc.county || loc.region || "";
     const info = document.createElement("div");
     info.className = "tp-info";
     info.innerHTML = `
       <div class="tp-title">${escapeHtml(tp.title || tp.id)}</div>
       <div class="tp-meta">
-        ${formatBytes(tp.size)}
-        ${tp.id ? " · ID " + escapeHtml(tp.id) : ""}
+        ${tp.owner ? "👤 " + escapeHtml(tp.owner.name) + statusChip(tp.owner.status) : "eigene"}
+        · ${formatDate(tp.mtime)}
+        ${tp.activity ? " · " + escapeHtml(activityName(tp.activity)) : ""}
+        ${place ? " · " + escapeHtml(place) : ""}
+        · ${formatBytes(tp.size)}
+        ${tp.versions ? " · " + tp.versions + " ältere Fassung" + (tp.versions === 1 ? "" : "en") : ""}
         ${tp.indexed ? "" : " · <em>noch nicht indexiert</em>"}
       </div>
     `;
@@ -951,25 +1147,36 @@ function renderList() {
     const actions = document.createElement("div");
     actions.className = "tp-actions";
 
-    if (tp.id) {
-      const openLink = document.createElement("a");
-      openLink.href = "/tourpack-viewer.html?open=" + encodeURIComponent(tp.id);
-      openLink.target = "_blank";
-      openLink.rel = "noopener";
-      openLink.textContent = "Öffnen";
-      actions.appendChild(openLink);
+    const openLink = document.createElement("a");
+    openLink.href = "/tourpack-viewer.html?open=" + encodeURIComponent(tp.id);
+    openLink.target = "_blank";
+    openLink.rel = "noopener";
+    openLink.textContent = "Öffnen";
+    actions.appendChild(openLink);
 
-      const dlLink = document.createElement("a");
-      dlLink.href = API + "/download/" + encodeURIComponent(tp.id);
-      dlLink.textContent = "Download";
-      actions.appendChild(dlLink);
+    const dlLink = document.createElement("a");
+    dlLink.href = API + "/download/" + encodeURIComponent(tp.id);
+    dlLink.textContent = "Download";
+    actions.appendChild(dlLink);
 
-      const promoteBtn = document.createElement("button");
-      promoteBtn.textContent = tp.promoted ? "★ Promoted" : "☆ Promoten";
-      promoteBtn.className = tp.promoted ? "promoted" : "";
-      promoteBtn.onclick = () => togglePromote(tp, promoteBtn);
-      actions.appendChild(promoteBtn);
+    const promoteBtn = document.createElement("button");
+    promoteBtn.textContent = tp.promoted ? "★ Promoted" : "☆ Promoten";
+    promoteBtn.className = tp.promoted ? "promoted" : "";
+    promoteBtn.onclick = () => togglePromote(tp, promoteBtn);
+    actions.appendChild(promoteBtn);
+
+    if (tp.versions) {
+      const vBtn = document.createElement("button");
+      vBtn.textContent = "Fassungen";
+      vBtn.onclick = () => openVersions(tp.id, tp.title);
+      actions.appendChild(vBtn);
     }
+
+    const ownBtn = document.createElement("button");
+    ownBtn.textContent = "Konto …";
+    ownBtn.title = "Tour einem Konto zuordnen";
+    ownBtn.onclick = () => assignTour(tp);
+    actions.appendChild(ownBtn);
 
     const delBtn = document.createElement("button");
     delBtn.className = "danger";
@@ -1005,7 +1212,8 @@ async function togglePromote(tp, btn) {
 }
 
 async function doDelete(tp) {
-  if (!confirm(`TourPack „${tp.title || tp.id}" wirklich löschen?\n\nDer Ordner und der Index-Eintrag werden vom Server entfernt. Das ZIP-Backup in tourpacks_backup/ bleibt unangetastet.`)) return;
+  /* Gelöschte Touren landen 30 Tage im Papierkorb. */
+  if (!confirm(`TourPack „${tp.title || tp.id}" löschen?\n\nSie verschwindet sofort aus der Suche und bleibt 30 Tage im Papierkorb.`)) return;
   const r = await api("/delete", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1015,7 +1223,7 @@ async function doDelete(tp) {
     toast(r.data && r.data.error ? r.data.error : "Löschen fehlgeschlagen.", "error");
     return;
   }
-  toast("TourPack gelöscht.", "success");
+  toast("In den Papierkorb verschoben.", "success");
   refreshList();
 }
 
@@ -1070,6 +1278,8 @@ function refreshAllLists() {
   refreshQuarantine();
   refreshPending();
   refreshList();
+  refreshAccounts();
+  refreshTrash();
 }
 
 let _autoRefreshTimer = null;
@@ -1081,6 +1291,339 @@ function startAutoRefresh() {
       refreshPending();
     }
   }, 5000);
+}
+
+
+/* ============================================================
+ * Hilfen für Konten
+ * ============================================================ */
+const STATUS_NAMES = { new: "neu", established: "etabliert", blocked: "gesperrt" };
+const ACTIVITY_NAMES = { hiking: "Wandern", cycling: "Rad", running: "Laufen", skiing: "Ski" };
+const REASON_NAMES = { user: "vom Konto gelöscht", account: "Konto gelöscht", admin: "von dir gelöscht", rollback: "Rücknahme" };
+const VIA_NAMES = { register: "angelegt", key: "mit Schlüssel", link: "verbunden", admin: "Admin" };
+
+function activityName(a) { return ACTIVITY_NAMES[a] || a || ""; }
+function statusChip(st) {
+  return st ? ` <span class="chip ${escapeHtml(st)}">${escapeHtml(STATUS_NAMES[st] || st)}</span>` : "";
+}
+function formatDate(ts, withTime) {
+  if (!ts) return "—";
+  const d = new Date(ts * 1000);
+  return withTime ? d.toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })
+                  : d.toLocaleDateString("de-AT");
+}
+function accountLabel(it) {
+  return it.account_name ? "👤 " + escapeHtml(it.account_name) + " · " : "";
+}
+function jobChips(it) {
+  let h = "";
+  if (it.mode === "update") h += ' <span class="chip update">Update</span>';
+  else if (it.account_name) h += ' <span class="chip">neu</span>';
+  if (it.auto) h += ' <span class="chip auto">automatisch</span>';
+  return h;
+}
+async function post(path, body) {
+  return api(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+}
+
+/* Dialog */
+function openDialog(title, html) {
+  $("dlgTitle").textContent = title;
+  $("dlgBody").innerHTML = html;
+  const d = $("dlg");
+  if (!d.open) d.showModal();
+  return $("dlgBody");
+}
+function closeDialog() { const d = $("dlg"); if (d.open) d.close(); }
+
+/* ============================================================
+ * Fassungen und Zuordnung
+ * ============================================================ */
+async function openVersions(id, title) {
+  const r = await api("/versions/" + encodeURIComponent(id));
+  if (!r.ok) { toast("Fassungen konnten nicht geladen werden.", "error"); return; }
+  const items = r.data.items || [];
+  const body = openDialog("Ältere Fassungen: " + (title || id), items.length ? `
+    <p class="muted">Die aktuelle Fassung wird beim Wiederherstellen selbst als ältere Fassung aufgehoben.</p>
+    <table class="dlg-table"><tr><th>Ersetzt am</th><th>Titel</th><th>Größe</th><th></th></tr>
+    ${items.map((v, i) => `<tr><td>${formatDate(v.replaced_at, true)}</td><td>${escapeHtml(v.title || "")}</td>
+      <td>${formatBytes(v.size)}</td><td class="dlg-actions"><button data-i="${i}">Wiederherstellen</button></td></tr>`).join("")}
+    </table>` : '<p class="muted">Keine älteren Fassungen.</p>');
+  body.querySelectorAll("button[data-i]").forEach(b => b.onclick = async () => {
+    if (!confirm("Diese Fassung wiederherstellen?")) return;
+    const v = items[+b.dataset.i];
+    const res = await post("/versions/restore", { id, stamp: v.stamp });
+    if (!res.ok) { toast((res.data && res.data.error) || "Fehlgeschlagen.", "error"); return; }
+    toast("Fassung wiederhergestellt.", "success");
+    closeDialog();
+    refreshList();
+  });
+}
+
+async function assignTour(tp) {
+  const cur = tp.owner ? tp.owner.name : "";
+  const name = prompt("Konto, dem diese Tour gehört (z. B. QuietMarmot-42).\nLeer lassen = eigene Tour ohne Konto.", cur);
+  if (name === null) return;
+  const r = await post("/assign", { id: tp.id, name: name.trim() });
+  if (!r.ok) { toast((r.data && r.data.error) || "Zuordnen fehlgeschlagen.", "error"); return; }
+  toast(r.data.name ? "Zugeordnet: " + r.data.name : "Zuordnung entfernt.", "success");
+  refreshList();
+}
+
+/* ============================================================
+ * Konten
+ * ============================================================ */
+async function refreshAccounts() {
+  const r = await api("/accounts");
+  if (!r.ok || !r.data) {
+    if (r.status === 401) { show("viewLogin"); return; }
+    $("accountsSub").textContent = (r.data && r.data.error) || "Kontodienst nicht erreichbar.";
+    return;
+  }
+  state.accounts = r.data.accounts || [];
+  state.establishedAfter = r.data.established_after;
+  renderAccounts();
+}
+
+function renderAccounts() {
+  const all = state.accounts;
+  const q = state.accSearch.trim().toLowerCase();
+  const f = state.accFilter;
+  let list = all.filter(a => {
+    if (f === "pending" ? !a.pending : (f !== "all" && a.status !== f)) return false;
+    return !q || (a.name + " " + (a.note || "")).toLowerCase().includes(q);
+  });
+  const sorters = {
+    new: (a, b) => b.created - a.created,
+    seen: (a, b) => b.last_seen - a.last_seen,
+    name: (a, b) => a.name.localeCompare(b.name),
+    tours: (a, b) => b.published - a.published || b.tours - a.tours,
+  };
+  list.sort(sorters[state.accSort] || sorters.new);
+  const pend = all.filter(a => a.pending).length;
+  $("accountsCount").textContent = pend || "";
+  const counts = ["new", "established", "blocked"].map(st => all.filter(a => a.status === st).length);
+  $("accountsSub").textContent = `${all.length} Konten: ${counts[0]} neu, ${counts[1]} etabliert, ${counts[2]} gesperrt. ` +
+    `Etabliert wird ein Konto automatisch nach ${state.establishedAfter || 5} freigegebenen Touren.`;
+  const wrap = $("accList");
+  if (!list.length) { wrap.innerHTML = '<div class="admin-empty">Keine Konten.</div>'; return; }
+  wrap.innerHTML = "";
+  for (const a of list) {
+    const row = document.createElement("div");
+    row.className = "tp-row" + (a.status === "blocked" ? " blocked" : "");
+    row.innerHTML = `
+      <div class="tp-info">
+        <div class="tp-title">${escapeHtml(a.name)}${statusChip(a.status)}${a.pending ? ' <span class="chip update">' + a.pending + ' wartend</span>' : ""}</div>
+        <div class="tp-meta">
+          seit ${formatDate(a.created)} · zuletzt aktiv ${formatDate(a.last_seen)}
+          · ${a.published} veröffentlicht${a.tours > a.published ? " (" + a.tours + " gesamt)" : ""}
+          · ${a.devices} Gerät${a.devices === 1 ? "" : "e"}
+          ${a.note ? " · 📝 " + escapeHtml(a.note) : ""}
+        </div>
+      </div>
+      <div class="tp-actions"></div>`;
+    const actions = row.querySelector(".tp-actions");
+    const det = document.createElement("button");
+    det.textContent = "Details";
+    det.onclick = () => openAccount(a.id);
+    actions.appendChild(det);
+    const blk = document.createElement("button");
+    blk.className = a.status === "blocked" ? "" : "danger";
+    blk.textContent = a.status === "blocked" ? "Entsperren" : "Sperren";
+    blk.onclick = () => setAccountStatus(a, a.status === "blocked" ? "new" : "blocked");
+    actions.appendChild(blk);
+    wrap.appendChild(row);
+  }
+}
+
+async function setAccountStatus(a, status) {
+  const texts = {
+    blocked: `Konto ${a.name} sperren?\n\nAlle Touren werden offline genommen, wartende Uploads entfernt und alle Geräte abgemeldet.`,
+    new: `Konto ${a.name} auf „neu“ setzen?\n\nUploads brauchen dann wieder deine Freigabe.` +
+         (a.status === "blocked" ? " Die Touren gehen wieder online." : ""),
+    established: `Konto ${a.name} als etabliert markieren?\n\nUploads von Geräten außerhalb der Probezeit werden dann ohne Freigabe veröffentlicht.` +
+         (a.status === "blocked" ? " Die Touren gehen wieder online." : ""),
+  };
+  if (!confirm(texts[status])) return false;
+  const r = await post("/accounts/status", { account_id: a.id, status });
+  if (!r.ok) { toast((r.data && r.data.error) || "Fehlgeschlagen.", "error"); return false; }
+  toast("Status: " + STATUS_NAMES[status], "success");
+  refreshAccounts();
+  refreshList();
+  return true;
+}
+
+async function openAccount(id) {
+  const r = await api("/accounts/" + id);
+  if (!r.ok || !r.data) { toast((r.data && r.data.error) || "Konto nicht gefunden.", "error"); return; }
+  const a = r.data;
+  const whereName = t => t.where === "published" ? "veröffentlicht" : t.where === "suspended" ? "offline (gesperrt)"
+    : t.pending ? "wartet auf Freigabe" : t.rejected ? "abgelehnt" : "—";
+  const now = Date.now() / 1000;
+  const body = openDialog(a.name, `
+    <div>${statusChip(a.status)} <span class="muted">angelegt ${formatDate(a.created, true)} · zuletzt aktiv ${formatDate(a.last_seen, true)}${a.no_auto ? " · wird nicht automatisch etabliert" : ""}</span></div>
+
+    <h4>Aktionen</h4>
+    <div class="dlg-actions">
+      ${a.status !== "established" ? '<button data-act="established">Etablieren</button>' : ""}
+      ${a.status !== "new" ? '<button data-act="new">' + (a.status === "blocked" ? "Entsperren" : "Auf „neu“ setzen") + "</button>" : ""}
+      ${a.status !== "blocked" ? '<button data-act="blocked" class="danger">Sperren</button>' : ""}
+      <button data-act="reset">Schlüssel ersetzen</button>
+      <button data-act="revoke">Alle Geräte abmelden</button>
+      <button data-act="delete" class="danger">Konto löschen</button>
+    </div>
+    <div id="dlgKey"></div>
+
+    <h4>Änderungen zurücknehmen</h4>
+    <p class="muted" style="margin:0 0 8px 0">Nimmt alles zurück, was dieses Konto seit dem Zeitpunkt geändert hat: neue Touren in den Papierkorb, geänderte auf die alte Fassung, gelöschte zurück, wartende Uploads weg.</p>
+    <div class="tp-toolbar"><input type="datetime-local" id="rbSince"><button type="button" id="rbBtn">Zurücknehmen</button></div>
+
+    <h4>Notiz</h4>
+    <textarea id="noteText" maxlength="500" placeholder="Nur für dich sichtbar">${escapeHtml(a.note || "")}</textarea>
+    <div class="dlg-actions" style="margin-top:6px"><button id="noteSave">Notiz speichern</button></div>
+
+    <h4>Touren (${a.tour_list.length})</h4>
+    ${a.tour_list.length ? `<table class="dlg-table"><tr><th>Titel</th><th>Zustand</th><th>Zuerst veröffentlicht</th><th>Fassungen</th></tr>
+      ${a.tour_list.map(t => `<tr><td>${t.where === "published" ? '<a href="/tourpack-viewer.html?open=' + encodeURIComponent(t.id) + '" target="_blank" rel="noopener">' + escapeHtml(t.title || t.id) + "</a>" : escapeHtml(t.title || t.id)}</td>
+        <td>${whereName(t)}</td><td>${formatDate(t.first_published)}</td><td>${t.versions || ""}</td></tr>`).join("")}
+      </table>` : '<p class="muted">Keine Touren.</p>'}
+
+    <h4>Geräte (${a.device_list.length})</h4>
+    ${a.device_list.length ? `<table class="dlg-table"><tr><th>Gerät</th><th>Anmeldung</th><th>Seit</th><th>Zuletzt</th><th>Probezeit</th></tr>
+      ${a.device_list.map(d => `<tr><td>${escapeHtml(d.label)}</td><td>${escapeHtml(VIA_NAMES[d.via] || d.via)}</td>
+        <td>${formatDate(d.created, true)}</td><td>${formatDate(d.last_seen, true)}</td>
+        <td>${d.trusted ? "—" : "bis " + formatDate(d.trusted_from)}</td></tr>`).join("")}
+      </table>` : '<p class="muted">Kein Gerät angemeldet.</p>'}
+
+    ${a.trash && a.trash.length ? `<h4>Im Papierkorb (${a.trash.length})</h4>
+      <table class="dlg-table"><tr><th>Titel</th><th>Gelöscht</th><th>Grund</th></tr>
+      ${a.trash.map(t => `<tr><td>${escapeHtml(t.title || t.id)}</td><td>${formatDate(t.deleted_at, true)}</td><td>${escapeHtml(REASON_NAMES[t.reason] || t.reason)}</td></tr>`).join("")}
+      </table>` : ""}
+  `);
+
+  const d = new Date(Date.now() - 86400000);
+  body.querySelector("#rbSince").value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+  body.querySelectorAll("button[data-act]").forEach(b => b.onclick = async () => {
+    const act = b.dataset.act;
+    if (["established", "new", "blocked"].includes(act)) {
+      if (await setAccountStatus(a, act)) openAccount(id);
+      return;
+    }
+    if (act === "reset") {
+      if (!confirm(`Neuen Schlüssel für ${a.name} erzeugen?\n\nDer alte Schlüssel gilt dann nicht mehr und alle Geräte werden abgemeldet.`)) return;
+      const res = await post("/accounts/reset-key", { account_id: a.id });
+      if (!res.ok) { toast((res.data && res.data.error) || "Fehlgeschlagen.", "error"); return; }
+      body.querySelector("#dlgKey").innerHTML = `<p class="muted" style="margin-top:12px">Neuer Schlüssel. Wird nur jetzt angezeigt:</p>
+        <div class="keybox">${escapeHtml(res.data.name)}<br>${escapeHtml(res.data.key)}</div>`;
+      return;
+    }
+    if (act === "revoke") {
+      if (!confirm("Alle Geräte dieses Kontos abmelden?")) return;
+      const res = await post("/accounts/revoke", { account_id: a.id });
+      toast(res.ok ? "Alle Geräte abgemeldet." : "Fehlgeschlagen.", res.ok ? "success" : "error");
+      if (res.ok) openAccount(id);
+      return;
+    }
+    if (act === "delete") {
+      const typed = prompt(`Konto ${a.name} samt aller Touren löschen?\n\nDie Touren bleiben 30 Tage im Papierkorb. Zur Bestätigung den Kontonamen eingeben:`);
+      if (typed === null) return;
+      if (typed.trim().toLowerCase() !== a.name.toLowerCase()) { toast("Name stimmt nicht.", "error"); return; }
+      const res = await post("/accounts/delete", { account_id: a.id });
+      if (!res.ok) { toast((res.data && res.data.error) || "Fehlgeschlagen.", "error"); return; }
+      toast("Konto gelöscht.", "success");
+      closeDialog();
+      refreshAccounts();
+      refreshList();
+    }
+  });
+
+  body.querySelector("#rbBtn").onclick = async () => {
+    const v = body.querySelector("#rbSince").value;
+    const since = v ? new Date(v).getTime() / 1000 : 0;
+    if (!since) { toast("Bitte einen Zeitpunkt wählen.", "error"); return; }
+    if (!confirm(`Alle Änderungen von ${a.name} seit ${formatDate(since, true)} zurücknehmen?`)) return;
+    const res = await post("/accounts/rollback", { account_id: a.id, since });
+    if (!res.ok) { toast((res.data && res.data.error) || "Fehlgeschlagen.", "error"); return; }
+    const rep = res.data.report || {};
+    toast(`Zurückgenommen: ${rep.removed || 0} neue Touren entfernt, ${rep.restored_versions || 0} alte Fassungen, ` +
+          `${rep.restored_deleted || 0} gelöschte zurück, ${rep.jobs || 0} Uploads entfernt.`, "success");
+    openAccount(id);
+    refreshList();
+  };
+
+  body.querySelector("#noteSave").onclick = async () => {
+    const res = await post("/accounts/note", { account_id: a.id, note: body.querySelector("#noteText").value });
+    toast(res.ok ? "Notiz gespeichert." : "Fehlgeschlagen.", res.ok ? "success" : "error");
+    if (res.ok) refreshAccounts();
+  };
+}
+
+async function checkConfirmCode() {
+  const code = $("confirmInput").value.trim();
+  const out = $("confirmResult");
+  if (!code) return;
+  const r = await post("/accounts/confirm", { code });
+  out.classList.remove("hidden");
+  if (!r.ok) { out.textContent = (r.data && r.data.error) || "Fehlgeschlagen."; return; }
+  const d = r.data;
+  if (!d.valid) { out.textContent = "❌ Code ungültig oder abgelaufen."; return; }
+  const days = Math.floor((Date.now() / 1000 - d.session_created) / 86400);
+  out.innerHTML = `✅ Gehört zu <b>${escapeHtml(d.name)}</b>. Erzeugt auf „${escapeHtml(d.label)}“, ` +
+    `dort angemeldet seit ${formatDate(d.session_created, true)} (${days} Tage)` +
+    (d.session_alive ? "." : ", <b>dieses Gerät ist inzwischen abgemeldet</b>.");
+}
+
+/* ============================================================
+ * Papierkorb
+ * ============================================================ */
+async function refreshTrash() {
+  const r = await api("/trash");
+  if (!r.ok || !r.data) { if (r.status === 401) show("viewLogin"); return; }
+  const items = r.data.items || [];
+  $("trashCount").textContent = items.length || "";
+  const wrap = $("trashList");
+  if (!items.length) { wrap.innerHTML = '<div class="admin-empty">Der Papierkorb ist leer.</div>'; return; }
+  wrap.innerHTML = "";
+  for (const it of items) {
+    const left = Math.max(0, 30 - Math.floor((Date.now() / 1000 - (it.deleted_at || 0)) / 86400));
+    const row = document.createElement("div");
+    row.className = "tp-row";
+    row.innerHTML = `
+      <div class="tp-info">
+        <div class="tp-title">${escapeHtml(it.title || it.id)}</div>
+        <div class="tp-meta">${escapeHtml(REASON_NAMES[it.reason] || it.reason || "")}
+          ${it.account_name ? " · 👤 " + escapeHtml(it.account_name) : ""}
+          · ${formatDate(it.deleted_at, true)} · ${formatBytes(it.size)} · noch ${left} Tag${left === 1 ? "" : "e"}</div>
+      </div>
+      <div class="tp-actions"></div>`;
+    const actions = row.querySelector(".tp-actions");
+    const rb = document.createElement("button");
+    rb.textContent = "Wiederherstellen";
+    rb.onclick = async () => {
+      const res = await post("/trash/restore", { name: it.name });
+      if (!res.ok) { toast((res.data && res.data.error) || "Fehlgeschlagen.", "error"); return; }
+      toast("Wiederhergestellt.", "success");
+      refreshTrash();
+      refreshList();
+    };
+    actions.appendChild(rb);
+    const pb = document.createElement("button");
+    pb.className = "danger";
+    pb.textContent = "Endgültig löschen";
+    pb.onclick = async () => {
+      if (!confirm("Endgültig löschen? Das lässt sich nicht rückgängig machen.")) return;
+      const res = await post("/trash/purge", { name: it.name });
+      toast(res.ok ? "Endgültig gelöscht." : "Fehlgeschlagen.", res.ok ? "success" : "error");
+      refreshTrash();
+    };
+    actions.appendChild(pb);
+    wrap.appendChild(row);
+  }
 }
 
 /* ============================================================
@@ -1107,6 +1650,20 @@ function bindEvents() {
   });
 
   $("logoutBtn").addEventListener("click", doLogout);
+
+  document.querySelectorAll("#adminTabs button").forEach(b => b.addEventListener("click", () => {
+    state.tab = b.dataset.tab;
+    applyTab();
+  }));
+  $("tpFilter").addEventListener("change", e => { state.listMode = e.target.value; renderList(); });
+  $("tpSort").addEventListener("change", e => { state.listSort = e.target.value; renderList(); });
+  $("accSearch").addEventListener("input", e => { state.accSearch = e.target.value; renderAccounts(); });
+  $("accFilter").addEventListener("change", e => { state.accFilter = e.target.value; renderAccounts(); });
+  $("accSort").addEventListener("change", e => { state.accSort = e.target.value; renderAccounts(); });
+  $("confirmBtn").addEventListener("click", checkConfirmCode);
+  $("confirmInput").addEventListener("keydown", e => { if (e.key === "Enter") checkConfirmCode(); });
+  $("dlgClose").addEventListener("click", closeDialog);
+  $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) closeDialog(); });
 
   // Suchfeld in der Veröffentlicht-Liste
   const searchInput = $("tpSearchInput");

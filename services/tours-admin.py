@@ -12,6 +12,13 @@ Nur für den Betreiber: Passwort + TOTP. Caddy leitet /admin/* hierher.
 - Uploads: Aufbereiten anstoßen (→ tours-sanitizer), Ergebnis im
   Viewer ansehen, veröffentlichen oder ablehnen.
 - Räumt verwaiste Dateien im Eingang und in staging/ auf.
+- Konten (über tours-account): auflisten, sperren, „etabliert“ setzen,
+  Schlüssel ersetzen, Änderungen seit einem Zeitpunkt zurücknehmen.
+- Uploads etablierter Konten werden automatisch aufbereitet und
+  veröffentlicht.
+- Nichts wird sofort endgültig gelöscht: gelöschte Touren liegen 30 Tage
+  in tours/trash/, ersetzte Fassungen in tours/versions/, Touren
+  gesperrter Konten in tours/suspended/.
 
 Veröffentlichen heißt: den Ordner aus staging/ nach
 published/.tmp-<id>/ KOPIEREN (mit sauberen Rechten, Gruppe
@@ -29,12 +36,17 @@ Sicherheit:
 - Rate-Limits auf Login und Code-Eingabe.
 - CSRF: SameSite=Strict + Pflicht-Header X-Admin-Request + Origin-Prüfung.
 
-Schreibt: Paths.published, Paths.jobs, Paths.staging, Paths.inbox.
+Nur vom Server selbst erreichbar: /internal/* für tours-account
+(Nutzer löscht Tour oder Konto).
+
+Schreibt: Paths.published, Paths.jobs, Paths.staging, Paths.inbox,
+          Paths.trash, Paths.versions, Paths.suspended.
 Liest:    CONFIG_DIR/admin.json
 """
 
 import argparse
 import base64
+import errno
 import getpass
 import hashlib
 import hmac
@@ -54,7 +66,7 @@ from urllib.parse import quote, urlparse
 
 from andromeda_lib import (
     APP_DIR, CONFIG_DIR, IMAGE_PATH_RE, MAX_IMAGE_BYTES, MAX_METADATA_BYTES,
-    MAX_TOURPACK_BYTES, ORIGIN, PORT_ADMIN, PORT_TOURS_API, ROOT_FILES,
+    MAX_TOURPACK_BYTES, ORIGIN, PORT_ACCOUNT, PORT_ADMIN, PORT_TOURS_API, ROOT_FILES,
     SAFE_FILENAME_RE, SAFE_ID_RE, BaseHandler, Paths, SlidingWindowLimiter,
     atomic_write_json, build_tourpack_zip, dir_size, http_request,
     inspect_tourpack, make_logger, read_json_file, read_tour_dir_info,
@@ -82,6 +94,8 @@ VERIFY_LIMIT = SlidingWindowLimiter(10, 900, 900)
 ORPHAN_INBOX_AGE_S = 24 * 3600      # Upload ohne Auftragszettel
 ORPHAN_STAGING_AGE_S = 24 * 3600    # aufbereiteter Ordner ohne Auftragszettel
 ORPHAN_JOB_AGE_S = 24 * 3600        # Auftragszettel ohne Datei
+TRASH_KEEP_S = 30 * 86400           # gelöschte Touren
+VERSIONS_KEEP = 5                   # ersetzte Fassungen pro Tour
 
 # Rechte im veröffentlichten Bereich (tours-api liest über die Gruppe)
 PUBLISHED_DIR_MODE = 0o750
@@ -264,6 +278,7 @@ def indexed_ids():
 def list_tourpacks():
     known = indexed_ids()
     promoted = set(load_promoted())
+    owners = account_owners()
     items = []
     for d in sorted(Paths.published.iterdir()) if Paths.published.is_dir() else []:
         if not d.is_dir() or d.name.startswith(".") or not SAFE_ID_RE.match(d.name):
@@ -287,6 +302,8 @@ def list_tourpacks():
             "tags": [str(t)[:60] for t in tags[:30] if isinstance(t, (str, int, float))],
             "indexed": True if known is None else d.name in known,
             "promoted": d.name in promoted,
+            "owner": owners.get(d.name),
+            "versions": len(list_versions(d.name)),
         })
     return items
 
@@ -332,15 +349,11 @@ def _install_published(tmp_dir, tp_id, replace=False):
     write_version_file(tmp_dir)
     _normalize_published_tree(tmp_dir)
     target = Paths.published / tp_id
-    old = None
     if target.exists():
         if not replace:
             raise FileExistsError(tp_id)
-        old = Paths.published / f".old-{tp_id}-{secrets.token_hex(4)}"
-        target.rename(old)
+        keep_version(tp_id)
     tmp_dir.rename(target)
-    if old:
-        shutil.rmtree(old, ignore_errors=True)
     signal_published_changed()
 
 
@@ -406,6 +419,11 @@ def list_quarantine():
             "title": preview.get("title"),
             "activity": preview.get("activity"),
             "file_present": size is not None,
+            "account_name": job.get("account_name"),
+            "account_id": job.get("account_id"),
+            "mode": job.get("mode"),
+            "auto": bool(job.get("auto")),
+            "tour_id": job.get("tour_id"),
         })
     return items
 
@@ -427,6 +445,12 @@ def list_pending():
             "id": p.name, "kind": "dir", "size": dir_size(p), "mtime": mtime,
             "title": info.get("title") or p.name, "activity": info.get("activity"),
             "original_name": job.get("original_name"),
+            "account_name": job.get("account_name"),
+            "account_id": job.get("account_id"),
+            "mode": job.get("mode"),
+            "auto": bool(job.get("auto")),
+            "tour_id": job.get("tour_id") or info.get("id"),
+            "uploaded_at": job.get("uploaded_at"),
         })
     return items
 
@@ -470,12 +494,340 @@ def cleanup_orphans():
                 and old(_job_path(job_id), ORPHAN_JOB_AGE_S):
             _job_path(job_id).unlink(missing_ok=True)
             removed += 1
+    cleanup_trash_versions()
     for p in Paths.published.glob(".tmp-*"):
         if old(p, 3600):
             shutil.rmtree(p, ignore_errors=True)
             removed += 1
     if removed:
         log(f"Aufgeräumt: {removed} verwaiste Einträge")
+
+
+# =============================================================================
+# KONTEN (tours-account, nur lokal)
+# =============================================================================
+def account_get(path):
+    """(status, data). status 0 = nicht erreichbar."""
+    try:
+        status, _, body = http_request(f"http://127.0.0.1:{PORT_ACCOUNT}{path}", timeout=10)
+        return status, json.loads(body or b"{}")
+    except (OSError, ValueError) as e:
+        log(f"! tours-account nicht erreichbar: {e}")
+        return 0, {"error": "Kontodienst nicht erreichbar"}
+
+
+def account_post(path, payload):
+    try:
+        status, _, body = http_request(
+            f"http://127.0.0.1:{PORT_ACCOUNT}{path}",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST", timeout=30)
+        return status, json.loads(body or b"{}")
+    except (OSError, ValueError) as e:
+        log(f"! tours-account nicht erreichbar: {e}")
+        return 0, {"error": "Kontodienst nicht erreichbar"}
+
+
+def account_owners():
+    status, data = account_get("/internal/owners")
+    return data.get("owners", {}) if status == 200 else {}
+
+
+def tour_event(tour_id, event, title=None):
+    if isinstance(tour_id, str) and tour_id:
+        account_post("/internal/tour-event", {"tour_id": tour_id, "event": event,
+                                              "title": title or ""})
+
+
+# =============================================================================
+# PAPIERKORB, VERSIONEN, GESPERRTE TOUREN
+# =============================================================================
+_files_lock = threading.RLock()
+
+
+def _stamp():
+    return f"{int(time.time())}-{secrets.token_hex(3)}"
+
+
+def _move(src, dst):
+    """Ordner verschieben. Zwischen zwei Mounts (systemd-Sandbox) geht
+    rename nicht → kopieren und löschen."""
+    try:
+        os.rename(src, dst)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        shutil.copytree(src, dst, symlinks=False)
+        shutil.rmtree(src)
+
+
+def _install_dir(src_dir, tp_id):
+    """Ordner (aus trash/versions/suspended) wird published/<id>."""
+    (src_dir / ".meta.json").unlink(missing_ok=True)
+    write_version_file(src_dir)
+    _normalize_published_tree(src_dir)
+    _move(src_dir, Paths.published / tp_id)
+    signal_published_changed()
+
+
+def list_versions(tp_id):
+    """[(zeit, pfad)] älteste zuerst. zeit = wann diese Fassung ersetzt wurde."""
+    d = Paths.versions / tp_id
+    out = []
+    if SAFE_ID_RE.match(tp_id or "") and d.is_dir():
+        for v in d.iterdir():
+            try:
+                out.append((int(v.name.split("-", 1)[0]), v))
+            except ValueError:
+                pass
+    return sorted(out)
+
+
+def keep_version(tp_id):
+    """published/<id> → versions/<id>/<zeit>/ (vor dem Ersetzen)."""
+    with _files_lock:
+        src = Paths.published / tp_id
+        if not src.is_dir():
+            return
+        d = Paths.versions / tp_id
+        d.mkdir(exist_ok=True)
+        _move(src, d / _stamp())
+        for _, old in list_versions(tp_id)[:-VERSIONS_KEEP]:
+            shutil.rmtree(old, ignore_errors=True)
+
+
+def move_to_trash(tp_id, reason, account_id=None, account_name=None):
+    """Veröffentlichte oder gesperrte Tour in den Papierkorb. True, wenn es
+    etwas zu verschieben gab."""
+    with _files_lock:
+        src = None
+        for base in (Paths.published, Paths.suspended):
+            if (base / tp_id).is_dir():
+                src = base / tp_id
+                break
+        if src is None:
+            return False
+        info = read_tour_dir_info(src) or {}
+        dst = Paths.trash / f"{tp_id}--{_stamp()}"
+        _move(src, dst)
+        atomic_write_json(dst / ".meta.json", {
+            "id": tp_id, "title": info.get("title"), "deleted_at": time.time(),
+            "reason": reason, "account_id": account_id, "account_name": account_name,
+        })
+        if src.parent == Paths.published:
+            signal_published_changed()
+            promoted = load_promoted()
+            if tp_id in promoted:
+                save_promoted([x for x in promoted if x != tp_id])
+        return True
+
+
+def list_trash():
+    items = []
+    for d in sorted(Paths.trash.iterdir()) if Paths.trash.is_dir() else []:
+        meta = read_json_file(d / ".meta.json")
+        if not d.is_dir() or not isinstance(meta, dict):
+            continue
+        items.append({"name": d.name, "id": meta.get("id"), "title": meta.get("title"),
+                      "deleted_at": meta.get("deleted_at"), "reason": meta.get("reason"),
+                      "account_id": meta.get("account_id"),
+                      "account_name": meta.get("account_name"), "size": dir_size(d)})
+    items.sort(key=lambda x: -(x["deleted_at"] or 0))
+    return items
+
+
+def restore_from_trash(name):
+    """(ok, Meldung oder id)."""
+    if not isinstance(name, str) or "/" in name or name.startswith("."):
+        return False, "Ungültiger Eintrag"
+    with _files_lock:
+        d = Paths.trash / name
+        meta = read_json_file(d / ".meta.json")
+        if not d.is_dir() or not isinstance(meta, dict):
+            return False, "Nicht gefunden"
+        tp_id = meta.get("id")
+        if not isinstance(tp_id, str) or not SAFE_ID_RE.match(tp_id):
+            return False, "Ungültige Tour"
+        if (Paths.published / tp_id).exists():
+            return False, "Eine Tour mit dieser ID ist bereits veröffentlicht."
+        _install_dir(d, tp_id)
+    if meta.get("account_name"):
+        account_post("/internal/assign-tour", {"tour_id": tp_id, "name": meta["account_name"],
+                                               "title": meta.get("title"), "published": True})
+    return True, tp_id
+
+
+def restore_version(tp_id, stamp_prefix):
+    with _files_lock:
+        match = [v for t, v in list_versions(tp_id) if v.name.startswith(str(stamp_prefix))]
+        if not match:
+            return False, "Fassung nicht gefunden"
+        if (Paths.published / tp_id).exists():
+            keep_version(tp_id)
+        _install_dir(match[0], tp_id)
+    return True, tp_id
+
+
+def suspend_tours(ids):
+    n = 0
+    with _files_lock:
+        for tp_id in ids:
+            src = Paths.published / tp_id
+            if SAFE_ID_RE.match(tp_id) and src.is_dir() and not (Paths.suspended / tp_id).exists():
+                _move(src, Paths.suspended / tp_id)
+                n += 1
+    if n:
+        signal_published_changed()
+    return n
+
+
+def unsuspend_tours(ids):
+    n = 0
+    with _files_lock:
+        for tp_id in ids:
+            src = Paths.suspended / tp_id
+            if SAFE_ID_RE.match(tp_id) and src.is_dir() and not (Paths.published / tp_id).exists():
+                _install_dir(src, tp_id)
+                n += 1
+    return n
+
+
+def remove_jobs_where(pred):
+    """Aufträge entfernen, für die pred(job) gilt. Liefert die Tour-IDs."""
+    removed = []
+    for job_path in Paths.jobs.glob("*.json"):
+        job = read_json_file(job_path)
+        if isinstance(job, dict) and isinstance(job.get("id"), str) and pred(job):
+            if job.get("status") == "processing":
+                continue
+            remove_job(job["id"])
+            removed.append(job.get("tour_id"))
+    return removed
+
+
+def cleanup_trash_versions():
+    now = time.time()
+    for d in Paths.trash.iterdir() if Paths.trash.is_dir() else []:
+        meta = read_json_file(d / ".meta.json")
+        when = meta.get("deleted_at") if isinstance(meta, dict) else None
+        if not isinstance(when, (int, float)):
+            try:
+                when = d.stat().st_mtime
+            except OSError:
+                continue
+        if now - when > TRASH_KEEP_S:
+            shutil.rmtree(d, ignore_errors=True)
+            log(f"Papierkorb: {d.name} endgültig gelöscht")
+    for d in Paths.versions.iterdir() if Paths.versions.is_dir() else []:
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+
+
+# =============================================================================
+# VERÖFFENTLICHEN (von Hand und automatisch)
+# =============================================================================
+_publish_lock = threading.Lock()
+
+
+def publish_job(job_id):
+    """(http_status, antwort)."""
+    with _publish_lock:
+        src = Paths.staging / job_id
+        if not src.is_dir():
+            return 404, {"error": "Nicht gefunden"}
+        job = load_job(job_id) or {}
+        info = read_tour_dir_info(src)
+        tp_id = (info or {}).get("id")
+        if not tp_id or not SAFE_ID_RE.match(tp_id):
+            return 400, {"error": "Kein gültiges Manifest im Ordner."}
+        if (Paths.suspended / tp_id).exists():
+            return 409, {"error": "Das Konto dieser Tour ist gesperrt."}
+        replace = job.get("mode") == "update"
+        if (Paths.published / tp_id).exists() and not replace:
+            return 409, {"error": f"Eine Tour mit der ID {tp_id} ist "
+                                  "bereits veröffentlicht. Nicht überschrieben."}
+        tmp = Paths.published / f".tmp-{tp_id}-{secrets.token_hex(4)}"
+        try:
+            _copy_tour_tree(src, tmp)
+            _install_published(tmp, tp_id, replace=replace)
+        except (OSError, FileExistsError) as e:
+            shutil.rmtree(tmp, ignore_errors=True)
+            return 500, {"error": f"Veröffentlichen fehlgeschlagen: {e}"}
+        remove_job(job_id)
+    tour_event(tp_id, "published", (info or {}).get("title"))
+    return 200, {"ok": True, "id": tp_id}
+
+
+def auto_publish():
+    """Uploads etablierter Konten: aufbereiten lassen und veröffentlichen.
+    Vor jedem Schritt fragt tours-account, ob das noch erlaubt ist (Konto
+    nicht gesperrt, Gerät nicht in der Probezeit)."""
+    for job_path in sorted(Paths.jobs.glob("*.json")):
+        job = read_json_file(job_path)
+        if not isinstance(job, dict) or not job.get("auto") or not isinstance(job.get("id"), str):
+            continue
+        status = job.get("status") or "waiting"
+        if status not in ("waiting", "done", "error"):
+            continue
+        allowed = False
+        if status != "error":
+            code, data = account_post("/internal/may-auto-publish", {
+                "account_id": job.get("account_id"), "session_id": job.get("session_id")})
+            if code == 0:
+                return                      # Kontodienst weg: später erneut
+            allowed = bool(data.get("auto"))
+        if not allowed:
+            job["auto"] = False             # ab jetzt Freigabe von Hand
+            atomic_write_json(job_path, job)
+            continue
+        if status == "waiting":
+            job.update(status="requested", error=None)
+            atomic_write_json(job_path, job)
+            log(f"auto: {job['id']} → aufbereiten")
+        elif status == "done" and (Paths.staging / job["id"]).is_dir():
+            code, resp = publish_job(job["id"])
+            if code == 200:
+                log(f"auto: {job['id']} → published/{resp['id']} ({job.get('account_name')})")
+            else:
+                job["auto"] = False
+                job["error"] = resp.get("error")
+                atomic_write_json(job_path, job)
+                log(f"auto: {job['id']} nicht veröffentlicht: {resp.get('error')}")
+
+
+def rollback_account(account_id, since):
+    """Alles, was ein Konto seit `since` geändert hat, zurücknehmen."""
+    code, acc = account_get(f"/internal/account?id={int(account_id)}")
+    if code != 200:
+        return False, acc.get("error") or "Konto nicht gefunden"
+    report = {"removed": 0, "restored_versions": 0, "restored_deleted": 0, "jobs": 0}
+    gone = remove_jobs_where(
+        lambda j: j.get("account_id") == account_id and (j.get("uploaded_at") or 0) > since)
+    for t in gone:
+        tour_event(t, "job-removed")
+    report["jobs"] = len(gone)
+    for t in acc.get("tour_list", []):
+        tp_id = t["id"]
+        first = t.get("first_published")
+        if first and first > since:
+            if move_to_trash(tp_id, "rollback", account_id, acc.get("name")):
+                report["removed"] += 1
+                tour_event(tp_id, "deleted")
+            continue
+        later = [(ts, v) for ts, v in list_versions(tp_id) if ts > since]
+        if later:
+            with _files_lock:
+                if (Paths.published / tp_id).exists():
+                    move_to_trash(tp_id, "rollback", account_id, acc.get("name"))
+                _install_dir(later[0][1], tp_id)
+            report["restored_versions"] += 1
+    for item in list_trash():
+        if item.get("account_id") == account_id and (item.get("deleted_at") or 0) > since \
+                and item.get("reason") in ("user", "account"):
+            ok, _ = restore_from_trash(item["name"])
+            report["restored_deleted"] += 1 if ok else 0
+    log(f"Rollback {acc.get('name')} seit {since}: {report}")
+    return True, report
 
 
 # =============================================================================
@@ -515,6 +867,8 @@ class Handler(BaseHandler):
     # --- GET ----------------------------------------------------------------
     def do_GET(self):
         path = urlparse(self.path).path
+        if path.startswith("/internal/"):
+            return self.send_text(404, "Nicht gefunden.")
         if path in ("/admin", "/admin/", "/admin/index.html"):
             try:
                 data = ADMIN_HTML_FILE.read_bytes()
@@ -546,6 +900,33 @@ class Handler(BaseHandler):
             return self.send_bytes(200, build_tourpack_zip(d), "application/zip", {
                 "Content-Disposition": f'inline; filename="{job_id}.tourpack"',
                 "Cache-Control": "no-store"})
+        if path == "/admin/api/accounts":
+            code, data = account_get("/internal/accounts")
+            return self.send_json(code or 502, data)
+        if path.startswith("/admin/api/accounts/"):
+            try:
+                aid = int(path[len("/admin/api/accounts/"):].strip("/"))
+            except ValueError:
+                return self.send_json(400, {"error": "Ungültige ID"})
+            code, data = account_get(f"/internal/account?id={aid}")
+            if code == 200:
+                for t in data.get("tour_list", []):
+                    t["where"] = ("published" if (Paths.published / t["id"]).is_dir()
+                                  else "suspended" if (Paths.suspended / t["id"]).is_dir()
+                                  else "none")
+                    t["versions"] = len(list_versions(t["id"]))
+                data["trash"] = [x for x in list_trash() if x.get("account_id") == aid]
+            return self.send_json(code or 502, data)
+        if path == "/admin/api/trash":
+            return self.send_json(200, {"items": list_trash()})
+        if path.startswith("/admin/api/versions/"):
+            tp_id = path[len("/admin/api/versions/"):].strip("/")
+            if not SAFE_ID_RE.match(tp_id):
+                return self.send_json(400, {"error": "Ungültige ID"})
+            return self.send_json(200, {"items": [
+                {"replaced_at": ts, "stamp": v.name, "size": dir_size(v),
+                 "title": (read_tour_dir_info(v) or {}).get("title")}
+                for ts, v in reversed(list_versions(tp_id))]})
         if path.startswith("/admin/api/download/"):
             tp_id = path[len("/admin/api/download/"):].strip("/")
             d = published_dir(tp_id)
@@ -559,6 +940,11 @@ class Handler(BaseHandler):
 
     # --- POST ---------------------------------------------------------------
     def do_POST(self):
+        path = urlparse(self.path).path
+        if path.startswith("/internal/"):
+            if not self.is_direct_local():
+                return self.send_text(404, "Nicht gefunden.")
+            return self.internal_post(path)
         origin = self.headers.get("Origin")
         if origin and origin != ORIGIN:
             self.rlog(f"BLOCK — falsche Origin: {origin[:80]}")
@@ -583,6 +969,17 @@ class Handler(BaseHandler):
             "/admin/api/quarantine/delete": self.handle_quarantine_delete,
             "/admin/api/pending/publish": self.handle_publish,
             "/admin/api/pending/reject": self.handle_reject,
+            "/admin/api/assign": self.handle_assign,
+            "/admin/api/trash/restore": self.handle_trash_restore,
+            "/admin/api/trash/purge": self.handle_trash_purge,
+            "/admin/api/versions/restore": self.handle_version_restore,
+            "/admin/api/accounts/status": self.handle_account_status,
+            "/admin/api/accounts/note": self.handle_account_note,
+            "/admin/api/accounts/reset-key": self.handle_account_reset_key,
+            "/admin/api/accounts/revoke": self.handle_account_revoke,
+            "/admin/api/accounts/delete": self.handle_account_delete,
+            "/admin/api/accounts/rollback": self.handle_account_rollback,
+            "/admin/api/accounts/confirm": self.handle_account_confirm,
         }
         fn = routes.get(path)
         if not fn:
@@ -667,21 +1064,17 @@ class Handler(BaseHandler):
         tp_id, _ = self.body_id()
         if not tp_id:
             return
-        d = published_dir(tp_id)
-        if not d:
+        if not published_dir(tp_id):
             return self.send_json(404, {"error": "Nicht gefunden"})
-        trash = Paths.published / f".old-{tp_id}-{secrets.token_hex(4)}"
+        owner = account_owners().get(tp_id) or {}
         try:
-            d.rename(trash)
+            move_to_trash(tp_id, "admin", owner.get("account_id"), owner.get("name"))
         except OSError as e:
             self.rlog(f"! Löschen fehlgeschlagen: {e}")
             return self.send_json(500, {"error": "Konnte Ordner nicht löschen"})
-        shutil.rmtree(trash, ignore_errors=True)
-        promoted = load_promoted()
-        if tp_id in promoted:
-            save_promoted([x for x in promoted if x != tp_id])
-        signal_published_changed()
-        self.rlog(f"delete {tp_id}")
+        if owner:
+            tour_event(tp_id, "deleted")
+        self.rlog(f"delete {tp_id} → Papierkorb")
         self.send_json(200, {"ok": True})
 
     def handle_promote(self):
@@ -721,7 +1114,9 @@ class Handler(BaseHandler):
         job_id, _ = self.body_id()
         if not job_id:
             return
+        job = load_job(job_id) or {}
         remove_job(job_id)
+        tour_event(job.get("tour_id"), "rejected")
         self.rlog(f"quarantine delete: {job_id}")
         self.send_json(200, {"ok": True})
 
@@ -729,34 +1124,150 @@ class Handler(BaseHandler):
         job_id, _ = self.body_id()
         if not job_id:
             return
-        src = Paths.staging / job_id
-        if not src.is_dir():
-            return self.send_json(404, {"error": "Nicht gefunden"})
-        info = read_tour_dir_info(src)
-        tp_id = (info or {}).get("id")
-        if not tp_id or not SAFE_ID_RE.match(tp_id):
-            return self.send_json(400, {"error": "Kein gültiges Manifest im Ordner."})
-        if (Paths.published / tp_id).exists():
-            return self.send_json(409, {"error": f"Eine Tour mit der ID {tp_id} ist "
-                                                 "bereits veröffentlicht. Nicht überschrieben."})
-        tmp = Paths.published / f".tmp-{tp_id}-{secrets.token_hex(4)}"
-        try:
-            _copy_tour_tree(src, tmp)
-            _install_published(tmp, tp_id)
-        except (OSError, FileExistsError) as e:
-            shutil.rmtree(tmp, ignore_errors=True)
-            return self.send_json(500, {"error": f"Veröffentlichen fehlgeschlagen: {e}"})
-        remove_job(job_id)
-        self.rlog(f"publish: {job_id} → published/{tp_id}")
-        self.send_json(200, {"ok": True, "id": tp_id})
+        status, resp = publish_job(job_id)
+        if status == 200:
+            self.rlog(f"publish: {job_id} → published/{resp['id']}")
+        self.send_json(status, resp)
 
     def handle_reject(self):
         job_id, _ = self.body_id()
         if not job_id:
             return
+        job = load_job(job_id) or {}
         remove_job(job_id)
+        tour_event(job.get("tour_id"), "rejected")
         self.rlog(f"reject: {job_id}")
         self.send_json(200, {"ok": True})
+
+    # --- Konten -------------------------------------------------------------
+    def account_body(self):
+        body = self.read_json() or {}
+        aid = body.get("account_id")
+        if not isinstance(aid, int):
+            self.send_json(400, {"error": "Ungültige Konto-ID"})
+            return None
+        return body
+
+    def relay(self, path, payload):
+        code, data = account_post(path, payload)
+        self.send_json(code or 502, data)
+        return code, data
+
+    def handle_account_status(self):
+        body = self.account_body()
+        if body is None:
+            return
+        status = body.get("status")
+        code, data = account_post("/internal/set-status", {"account_id": body["account_id"],
+                                                            "status": status})
+        if code == 200:
+            ids = data.get("tour_ids") or []
+            if status == "blocked":
+                data["suspended"] = suspend_tours(ids)
+                gone = remove_jobs_where(lambda j: j.get("account_id") == body["account_id"])
+                for t in gone:
+                    tour_event(t, "job-removed")
+                data["jobs_removed"] = len(gone)
+            elif data.get("previous") == "blocked":
+                data["restored"] = unsuspend_tours(ids)
+            self.rlog(f"Konto {body['account_id']}: Status {status}")
+        self.send_json(code or 502, data)
+
+    def handle_account_note(self):
+        body = self.account_body()
+        if body is not None:
+            self.relay("/internal/set-note", body)
+
+    def handle_account_reset_key(self):
+        body = self.account_body()
+        if body is not None:
+            self.relay("/internal/reset-key", {"account_id": body["account_id"]})
+
+    def handle_account_revoke(self):
+        body = self.account_body()
+        if body is not None:
+            self.relay("/internal/revoke-sessions", {"account_id": body["account_id"]})
+
+    def handle_account_delete(self):
+        body = self.account_body()
+        if body is not None:
+            self.relay("/internal/delete-account", {"account_id": body["account_id"]})
+
+    def handle_account_rollback(self):
+        body = self.account_body()
+        if body is None:
+            return
+        since = body.get("since")
+        if not isinstance(since, (int, float)) or since <= 0:
+            return self.send_json(400, {"error": "Ungültiger Zeitpunkt"})
+        ok, result = rollback_account(body["account_id"], float(since))
+        if not ok:
+            return self.send_json(400, {"error": result})
+        self.send_json(200, {"ok": True, "report": result})
+
+    def handle_account_confirm(self):
+        body = self.read_json() or {}
+        self.relay("/internal/check-confirm", {"code": body.get("code")})
+
+    def handle_assign(self):
+        tp_id, body = self.body_id()
+        if not tp_id:
+            return
+        d = published_dir(tp_id)
+        if not d:
+            return self.send_json(404, {"error": "Nicht gefunden"})
+        info = read_tour_dir_info(d) or {}
+        self.relay("/internal/assign-tour", {"tour_id": tp_id, "name": body.get("name") or "",
+                                             "title": info.get("title"), "published": True})
+
+    def handle_trash_restore(self):
+        body = self.read_json() or {}
+        ok, msg = restore_from_trash(body.get("name"))
+        if not ok:
+            return self.send_json(400, {"error": msg})
+        self.rlog(f"Papierkorb → published/{msg}")
+        self.send_json(200, {"ok": True, "id": msg})
+
+    def handle_trash_purge(self):
+        body = self.read_json() or {}
+        name = body.get("name")
+        if not isinstance(name, str) or "/" in name or name.startswith(".") \
+                or not (Paths.trash / name).is_dir():
+            return self.send_json(404, {"error": "Nicht gefunden"})
+        shutil.rmtree(Paths.trash / name, ignore_errors=True)
+        self.rlog(f"Papierkorb: {name} endgültig gelöscht")
+        self.send_json(200, {"ok": True})
+
+    def handle_version_restore(self):
+        tp_id, body = self.body_id()
+        if not tp_id:
+            return
+        ok, msg = restore_version(tp_id, str(body.get("stamp") or "x"))
+        if not ok:
+            return self.send_json(400, {"error": msg})
+        self.rlog(f"Fassung wiederhergestellt: {tp_id}")
+        self.send_json(200, {"ok": True})
+
+    # --- intern (tours-account) ---------------------------------------------
+    def internal_post(self, path):
+        body = self.read_json() or {}
+        aid, name = body.get("account_id"), body.get("account_name")
+        if path == "/internal/user-delete":
+            tp_id = body.get("tour_id")
+            if not isinstance(tp_id, str) or not SAFE_ID_RE.match(tp_id):
+                return self.send_json(400, {"error": "Ungültige Tour"})
+            remove_jobs_where(lambda j: j.get("tour_id") == tp_id)
+            moved = move_to_trash(tp_id, "user", aid, name)
+            self.log(f"Nutzer {name} löscht {tp_id} ({'Papierkorb' if moved else 'nur Auftrag'})")
+            return self.send_json(200, {"ok": True})
+        if path == "/internal/account-deleted":
+            ids = [t for t in body.get("tour_ids") or [] if isinstance(t, str)
+                   and SAFE_ID_RE.match(t)]
+            remove_jobs_where(lambda j: j.get("account_id") == aid)
+            n = sum(1 for t in ids if move_to_trash(t, "account", aid, name))
+            self.log(f"Konto {name} gelöscht: {n} Touren im Papierkorb")
+            return self.send_json(200, {"ok": True, "trashed": n})
+        self.send_text(404, "Nicht gefunden.")
 
 
 # =============================================================================
@@ -844,6 +1355,10 @@ def main():
     os.umask(0o007)
     run_forever(cleanup_auth, 60, log, "auth-cleanup")
     run_forever(cleanup_orphans, 3600, log, "orphan-cleanup")
+    run_forever(auto_publish, 5, log, "auto-publish")
+    for d in (Paths.trash, Paths.versions, Paths.suspended):
+        if not d.is_dir():
+            log(f"!! Ordner fehlt: {d} (deploy/setup.sh ausführen)")
     cs = config_status()
     serve(Handler, PORT_ADMIN, log=log, banner_lines=[
         f"Konfiguration: {CONFIG_FILE} "

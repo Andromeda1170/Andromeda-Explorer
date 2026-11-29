@@ -1,0 +1,52 @@
+[Unit]
+Description=Andromeda map-packager (Offline-Kartenpakete für die App)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=andromeda-maps
+Group=andromeda-maps
+# Gruppe brouter: lookups.dat aus profiles2 lesen (für die App)
+SupplementaryGroups=brouter
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/andromeda/andromeda.env
+ExecStart=/usr/bin/python3 /opt/andromeda/app/services/map-packager.py run
+UMask=0022
+# Lädt Ausschnitte von build.protomaps.com und download.mapterhorn.com,
+# alle 90 Tage Länderauszüge von download.geofabrik.de (nur kurz zum Filtern).
+# Liest die BRouter-Segmente (öffentlich lesbar), schreibt nur maps/.
+# Die Wege-Ebene wird lokal aus den Segmenten berechnet (Java).
+ReadWritePaths=/var/lib/andromeda/maps
+# Schonend: niedrige Priorität, gebremst
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=50%
+# Wege-Ebene: Java mit ANDROMEDA_TRAILS_HEAP (Standard 768m) + Overhead.
+# Kein MemoryDenyWriteExecute: Javas JIT-Compiler braucht ausführbaren Speicher.
+MemoryMax=2G
+TimeoutStartSec=12h
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# --- Härtung ---------------------------------------------------------
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged

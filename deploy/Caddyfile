@@ -24,12 +24,20 @@ andromeda-explorer.com {
 	}
 
 	# --- tours-api: Suche, Vorschaubilder, Tour-Dateien und -Seiten ---
-	@tours path /search /thumbnail/* /tourpack/* /touren /touren/* /sitemap.xml
+	@tours path /search /lines /thumbnail/* /tourpack/* /touren /touren/* /sitemap.xml
 	handle @tours {
 		reverse_proxy 127.0.0.1:8081
 	}
 
-	# --- tours-upload: öffentlicher Upload ---------------------------
+	# --- tours-account: Konten für den Upload ------------------------
+	handle /account/api/* {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy 127.0.0.1:8086
+	}
+
+	# --- tours-upload: Upload (nur mit Konto) ------------------------
 	handle /upload {
 		request_body {
 			max_size 31MB
@@ -43,6 +51,33 @@ andromeda-explorer.com {
 			max_size 106MB
 		}
 		reverse_proxy 127.0.0.1:8082
+	}
+
+	# --- Schutz vor Massen-Downloads der Kartenpakete (map-guard) -----
+	# Vor jeder Anfrage auf /maps/* fragt Caddy map-guard; der zählt je
+	# Client Datenmenge (24 h) und Anfragen (10 min) und antwortet bei
+	# Überschreitung mit 429 + Retry-After. Läuft vor handle/handle_path,
+	# sieht also den vollen Pfad.
+	@maps path /maps/*
+	forward_auth @maps 127.0.0.1:8085 {
+		uri /check
+	}
+
+	# --- Offline-Kartenpakete für die App (map-packager) --------------
+	# Öffentliche Dateien; Range-Requests (Fortsetzen, PMTiles) gehen.
+	handle_path /maps/segments4/* {
+		header Access-Control-Allow-Origin "*"
+		root * /var/lib/andromeda/brouter/segments4
+		file_server
+	}
+	handle /maps/* {
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Headers "Range"
+		header Access-Control-Expose-Headers "Content-Length, Content-Range, ETag"
+		root * /var/lib/andromeda
+		file_server {
+			hide .*
+		}
 	}
 
 	# --- statische Website --------------------------------------------

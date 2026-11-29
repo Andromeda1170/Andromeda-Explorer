@@ -62,6 +62,8 @@ PORT_TOURS_API = 8081
 PORT_ADMIN = 8082
 PORT_UPLOAD = 8083
 PORT_BROUTER_UPDATER = 8084
+PORT_MAP_GUARD = 8085
+PORT_ACCOUNT = 8086
 BROUTER_URL = "http://127.0.0.1:17777"
 
 
@@ -76,6 +78,11 @@ class Paths:
     published = tours / "published"    # nur tours-admin schreibt; tours-api liest
     promoted_file = published / ".promoted.json"
     changed_file = published / ".changed"   # Signal admin → api
+    trash = tours / "trash"            # nur tours-admin: gelöschte Touren (30 Tage)
+    versions = tours / "versions"      # nur tours-admin: ersetzte Fassungen
+    suspended = tours / "suspended"    # nur tours-admin: Touren gesperrter Accounts
+
+    accounts = DATA_DIR / "accounts"   # nur tours-account (SQLite)
 
     api = DATA_DIR / "tours-api"       # nur tours-api
     api_index = api / "index"
@@ -91,6 +98,10 @@ class Paths:
     restart_request = brouter / "restart-request"
     profiles = brouter / "profiles2"           # geo-gateway schreibt Profile
     profiles_src = APP_DIR / "profiles"        # Vorlagen (Teil des Codes)
+
+    maps = DATA_DIR / "maps"                    # map-packager (öffentlich über /maps/)
+    maps_state = maps / ".state.json"
+    map_inbox = DATA_DIR / "map-inbox"          # Upload vom Kartenbau-Rechner (map-builder.py)
 
 
 # =============================================================================

@@ -302,6 +302,95 @@ def _get_version(dir_path):
         return 0
 
 # =============================================================================
+# VORSCHAU-LINIEN (für die Kartenansicht der App: GET /lines)
+# =============================================================================
+PREVIEW_TOL_LO = 0.0008      # ≈ 60–90 m: für kleine Zoomstufen
+PREVIEW_TOL_HI = 0.00015     # ≈ 12–17 m: ab Zoom 12
+PREVIEW_MAX_PTS = 600
+LINES_MAX_TOURS = 200
+LINES_MAX_SPAN_DEG = 8.0
+
+
+def _rdp(pts, tol):
+    """Douglas-Peucker (iterativ), Längengrad nach Breite gestaucht."""
+    n = len(pts)
+    if n < 3:
+        return pts[:]
+    k = math.cos(math.radians(pts[0][1]))
+    keep = [False] * n
+    keep[0] = keep[-1] = True
+    stack = [(0, n - 1)]
+    tol2 = tol * tol
+    while stack:
+        a, b = stack.pop()
+        ax, ay = pts[a][0] * k, pts[a][1]
+        bx, by = pts[b][0] * k, pts[b][1]
+        dx, dy = bx - ax, by - ay
+        L2 = dx * dx + dy * dy
+        best, idx = -1.0, -1
+        for i in range(a + 1, b):
+            px, py = pts[i][0] * k, pts[i][1]
+            if L2 == 0:
+                d2 = (px - ax) ** 2 + (py - ay) ** 2
+            else:
+                t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+                d2 = (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2
+            if d2 > best:
+                best, idx = d2, i
+        if best > tol2:
+            keep[idx] = True
+            stack.append((a, idx))
+            stack.append((idx, b))
+    return [p for p, f in zip(pts, keep) if f]
+
+
+def _extract_lines(dir_path):
+    """Alle Linien der Geometrie als [[lon, lat], …]-Listen."""
+    geom = read_json_file(dir_path / "geometry.geojson")
+    lines = []
+    if not isinstance(geom, dict):
+        return lines
+    for feat in geom.get("features") or []:
+        g = feat.get("geometry") if isinstance(feat, dict) else None
+        if not isinstance(g, dict):
+            continue
+        parts = ([g.get("coordinates")] if g.get("type") == "LineString"
+                 else g.get("coordinates") if g.get("type") == "MultiLineString" else [])
+        for part in parts or []:
+            pts = []
+            for c in part or []:
+                try:
+                    lon, lat = float(c[0]), float(c[1])
+                except (TypeError, ValueError, IndexError):
+                    continue
+                if -180 <= lon <= 180 and -90 <= lat <= 90:
+                    pts.append((lon, lat))
+            if len(pts) >= 2:
+                lines.append(pts)
+    return lines
+
+
+def _make_preview(dir_path):
+    lines = _extract_lines(dir_path)
+    if not lines:
+        return None
+    allp = [p for ln in lines for p in ln]
+    bbox = [round(min(p[0] for p in allp), 5), round(min(p[1] for p in allp), 5),
+            round(max(p[0] for p in allp), 5), round(max(p[1] for p in allp), 5)]
+
+    def simplify(tol):
+        out = []
+        for ln in lines:
+            sp = _rdp(ln, tol)
+            while len(sp) > PREVIEW_MAX_PTS:
+                tol *= 1.6
+                sp = _rdp(ln, tol)
+            out.append([[round(x, 5), round(y, 5)] for x, y in sp])
+        return out
+    return {"bbox": bbox, "lo": simplify(PREVIEW_TOL_LO), "hi": simplify(PREVIEW_TOL_HI)}
+
+
+# =============================================================================
 # RUNDTOUR-ERKENNUNG
 # =============================================================================
 def _extract_start_coord(dir_path):
@@ -541,6 +630,11 @@ def _index_from_dir(tp_id, dir_path, version):
         tp_id, dir_path, manifest, route, thumb_ext, version, is_roundtrip,
         start_coord
     )
+    try:
+        entry["preview"] = _make_preview(dir_path)
+    except Exception as e:  # noqa: BLE001
+        log(f"  ! {tp_id}: Vorschau-Linie fehlgeschlagen: {e}")
+        entry["preview"] = None
     return entry, manifest, route
 
 
@@ -818,7 +912,7 @@ def _scan_published():
         version = _get_version(dir_path)
         with _index_lock:
             existing = _index.get(tp_id)
-        if existing and existing.get("version") == version \
+        if existing and existing.get("version") == version and "preview" in existing \
                 and (Paths.api_pages / f"{tp_id}.html").is_file():
             seen.add(tp_id)
             continue
@@ -941,12 +1035,24 @@ def _entry_to_response(e):
         "stats":    e.get("stats") or {},
         "difficulty": e.get("difficulty") or {},
         "center_coord": e.get("center_coord"),
+        "start_coord": e.get("start_coord"),
         "thumbnail_url": thumb,
         "waypoint_count": e.get("waypoint_count", 0),
         "image_count":    e.get("image_count", 0),
         "is_roundtrip":   bool(e.get("is_roundtrip")),
         "roadbike":       bool(e.get("roadbike", False)),
     }
+
+
+def _start_place(ent):
+    """Ort am Start (für die Liste in der App)."""
+    loc = ent.get("location") or {}
+    st = loc.get("start") if isinstance(loc.get("start"), dict) else loc
+    for k in ("place", "municipality", "region"):
+        v = (st or {}).get(k)
+        if isinstance(v, str) and v:
+            return v[:80]
+    return ""
 
 
 def _has_meaningful_filter(params):
@@ -1092,26 +1198,24 @@ def do_search(params):
 
         sort_distance = None
         if near is not None:
-            c = e.get("center_coord")
-            if not c:
-                continue
-            lon2, lat2 = c
-            lat_n, lon_n, radius_m = near
-            distance_m = _haversine_m(lat_n, lon_n, lat2, lon2)
-            if distance_m > radius_m:
-                continue
-            # Filter läuft über den Mittelpunkt (bestehendes Verhalten),
-            # Sortierung aber über den Startpunkt der Tour. Touren ohne
+            # Umkreis und Sortierung über den Startpunkt der Tour; Touren ohne
             # start_coord fallen auf center_coord zurück.
+            lat_n, lon_n, radius_m = near
+            c = None
             sc = e.get("start_coord")
             if sc and isinstance(sc, (list, tuple)) and len(sc) >= 2:
                 try:
-                    lon_s, lat_s = float(sc[0]), float(sc[1])
-                    sort_distance = _haversine_m(lat_n, lon_n, lat_s, lon_s)
+                    c = (float(sc[0]), float(sc[1]))
                 except (TypeError, ValueError):
-                    sort_distance = distance_m
-            else:
-                sort_distance = distance_m
+                    c = None
+            if c is None:
+                cc = e.get("center_coord")
+                if not cc:
+                    continue
+                c = (cc[0], cc[1])
+            sort_distance = _haversine_m(lat_n, lon_n, c[1], c[0])
+            if sort_distance > radius_m:
+                continue
 
         matched.append((e, sort_distance))
 
@@ -1164,6 +1268,8 @@ class Handler(BaseHandler):
 
         if path == "/search":
             return self.handle_search(parsed)
+        if path == "/lines":
+            return self.handle_lines(parsed)
         if path == "/internal/ids":
             # nur für tours-admin (direkt, nicht über Caddy)
             if not self.is_direct_local():
@@ -1229,6 +1335,56 @@ class Handler(BaseHandler):
         self.send_json(200, {"total": total, "limit": limit, "offset": offset,
                              "truncated": truncated, "requires_filter": False,
                              "results": results})
+
+    def handle_lines(self, parsed):  # noqa: C901
+        """Vereinfachte Linien aller Touren in einem Kartenausschnitt.
+        bbox=W,S,O,N  z=Zoom  activity, roundtrip, min_km, max_km wie /search."""
+        qs = parse_qs(parsed.query)
+        try:
+            w, so, e, n = (float(x) for x in (qs.get("bbox", [""])[0]).split(","))
+        except ValueError:
+            return self.send_json(400, {"error": "bbox=W,S,O,N fehlt."})
+        if not (-180 <= w < e <= 180 and -90 <= so < n <= 90):
+            return self.send_json(400, {"error": "Ungültige bbox."})
+        if e - w > LINES_MAX_SPAN_DEG or n - so > LINES_MAX_SPAN_DEG:
+            return self.send_json(200, {"too_large": True, "tours": [], "total": 0})
+        z = _parse_float(qs, "z", 12.0, 0.0, 22.0)
+        level = "hi" if z >= 12 else "lo"
+        activity = (qs.get("activity", [""])[0] or "").strip().lower()
+        roundtrip = (qs.get("roundtrip", [""])[0] or "") in ("1", "true", "yes")
+        min_km = _parse_float(qs, "min_km", None, 0.0, MAX_TOUR_LENGTH_KM)
+        max_km = _parse_float(qs, "max_km", None, 0.0, MAX_TOUR_LENGTH_KM)
+        with _index_lock:
+            entries = list(_index.values())
+        hits = []
+        for ent in entries:
+            pv = ent.get("preview")
+            if not pv:
+                continue
+            bw, bs, be, bn = pv["bbox"]
+            if be < w or bw > e or bn < so or bs > n:
+                continue
+            if activity and ent.get("activity") != activity:
+                continue
+            if roundtrip and not ent.get("is_roundtrip"):
+                continue
+            km = ((ent.get("stats") or {}).get("distance_m") or 0) / 1000
+            if (min_km is not None and km < min_km) or (max_km is not None and km > max_km):
+                continue
+            hits.append(ent)
+        hits.sort(key=lambda x: -x.get("indexed_at", 0))
+        total = len(hits)
+        tours = [{
+            "id": ent["id"], "v": ent.get("version", 0), "t": ent.get("title") or "",
+            "a": ent.get("activity") or "", "km": round(((ent.get("stats") or {}).get("distance_m") or 0) / 1000, 1),
+            "up": round((ent.get("stats") or {}).get("ascent_m") or 0),
+            "rt": bool(ent.get("is_roundtrip")), "l": ent["preview"][level],
+            "th": (f"/thumbnail/{ent['id']}?v={ent.get('version', 0)}" if ent.get("thumbnail_ext") else None),
+            "loc": _start_place(ent),
+        } for ent in hits[:LINES_MAX_TOURS]]
+        self.send_json(200, {"tours": tours, "total": total,
+                             "truncated": total > LINES_MAX_TOURS},
+                       {"Cache-Control": "public, max-age=60"})
 
     def handle_thumbnail(self, tp_id):
         if not SAFE_ID_RE.match(tp_id):

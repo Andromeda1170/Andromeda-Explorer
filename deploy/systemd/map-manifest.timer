@@ -1,0 +1,10 @@
+[Unit]
+Description=Manifest täglich prüfen (Reserve zur .path-Unit)
+
+[Timer]
+OnCalendar=*-*-* 05:23
+Persistent=true
+Unit=map-manifest.service
+
+[Install]
+WantedBy=timers.target

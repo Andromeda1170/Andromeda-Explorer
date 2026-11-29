@@ -1,0 +1,10 @@
+[Unit]
+Description=Kartenpakete-Eingang täglich prüfen (Reserve zur .path-Unit, räumt alte Reste auf)
+
+[Timer]
+OnCalendar=*-*-* 04:17
+Persistent=true
+Unit=map-import.service
+
+[Install]
+WantedBy=timers.target

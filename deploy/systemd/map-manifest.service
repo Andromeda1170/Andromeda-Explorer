@@ -1,0 +1,45 @@
+[Unit]
+Description=Andromeda map-manifest (manifest.json nach neuen BRouter-Segmenten)
+
+[Service]
+Type=oneshot
+User=andromeda-maps
+Group=andromeda-maps
+# Gruppe brouter: lookups.dat aus profiles2 lesen (für das Manifest)
+SupplementaryGroups=brouter
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/andromeda/andromeda.env
+ExecStart=/usr/bin/python3 /opt/andromeda/app/services/map-packager.py manifest
+UMask=0022
+# Liest Segmente und Pakete, berechnet neue Prüfsummen, schreibt nur maps/
+ReadWritePaths=/var/lib/andromeda/maps
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=512M
+TimeoutStartSec=1h
+PrivateNetwork=yes
+# --- Härtung ---------------------------------------------------------
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged

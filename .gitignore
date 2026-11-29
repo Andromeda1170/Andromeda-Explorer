@@ -1,5 +1,5 @@
-# Geheimnisse und Serverdaten gehören NIE ins Repo.
-# (Auf dem Server liegen sie außerhalb: /etc/andromeda und /var/lib/andromeda.)
+# Secrets and server data NEVER belong in the repository.
+# (On the server they live outside it: /etc/andromeda and /var/lib/andromeda.)
 admin.json
 admin-config.json
 *.env
@@ -11,7 +11,7 @@ admin-config.json
 *.pem
 *.key
 
-# Impressum mit persönlichen Daten (Vorlage: www/impressum.example.html)
+# Imprint with personal data (template: www/impressum.example.html)
 www/impressum.html
 
 # Python
@@ -26,6 +26,33 @@ venv/
 .idea/
 .vscode/
 
-# lokale Testdaten
+# local test data
 /testdata/
 /tmp/
+
+# Android app: generated and local files
+app/node_modules/
+app/dist/
+# app/android is checked in (F-Droid builds from it); ignore only generated files
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/capacitor-cordova-android-plugins/
+app/android/app/src/main/assets/public/
+app/android/app/src/main/assets/capacitor.config.json
+app/android/app/src/main/assets/capacitor.plugins.json
+app/android/app/src/main/res/xml/config.xml
+app/android/.idea/
+app/android/*.iml
+app/android/app/*.iml
+app/android/app/release/
+app/android/app/debug/
+app/public/*
+!app/public/logo.svg
+app/plugins/andromeda-native/android/build/
+app/plugins/andromeda-native/android/.gradle/
+local.properties
+*.jks
+*.keystore
+*.apk
+*.aab

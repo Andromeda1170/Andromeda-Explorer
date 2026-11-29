@@ -9,7 +9,7 @@
  * veralteten Routen- oder Suchantworten ausliefern.
  */
 
-const CACHE_NAME = "tourpack-nav-shell-v99";
+const CACHE_NAME = "tourpack-nav-shell-v101";
 
 // Diese Dateien werden beim Install des Service Workers vorab geladen.
 // Sie sind danach offline verfügbar, ohne dass der Nutzer die Seite
@@ -43,6 +43,7 @@ const PRECACHE_URLS = [
   "./scripts/modal.js",
   "./scripts/andromap.js",
   "./scripts/mapkit.js",
+  "./scripts/markerstack.js",
   "./scripts/elevation.js",
   "./scripts/waystats.js",
   "./scripts/lightbox.js",
