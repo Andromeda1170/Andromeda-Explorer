@@ -252,6 +252,15 @@ export function isBikeOnly(p) {
 export const POI_LAYERS = ["poi"];
 
 const num = k => ["coalesce", ["get", k], 0];
+/* Wege mit access=no|private: Protomaps legt sie erst ab Zoom 15 in die Karte,
+ * unsere Grundkarte endet bei 14 → kommen aus der Wege-Ebene (prv=1). Gezeichnet
+ * wie die öffentlichen Gegenstücke, Straßen etwas grauer. */
+const PRV = ["all", ["==", num("prv"), 1], ["!=", num("acc"), 1]];
+const PRV_PATHS = ["path", "footway", "bridleway", "steps", "cycleway"];
+const hwIn = list => ["in", ["get", "hw"], ["literal", list]];
+const PRV_ROAD = ["all", PRV, ["!", hwIn([...PRV_PATHS, "track"])]];
+const PRV_TRACK = ["all", PRV, hwIn(["track"])];
+const PRV_PATH = ["all", PRV, hwIn(PRV_PATHS)];
 
 /* Farbe der Wander-/Radwege: nach Bedeutung (Netz) oder nach Markierung
  * (Hauptfarbe des Wegzeichens osmc:symbol, z. B. red:white:red_bar → rot;
@@ -337,6 +346,7 @@ function overlayLayers(s) {
   return {
     // unter allen Beschriftungen
     lines: [
+      ...privateWayLayers(T),
       {
         // Forstweg in schlechtem Zustand (tracktype grade4/5, smoothness very_bad
         // und schlechter): ohne braunen Rand — deckt die Grundkarte genau ab
@@ -645,6 +655,26 @@ const RD_CYCLE = ["cycleway"];
 const WILD_TRACK = ["any", [">=", ["coalesce", ["get", "sm"], 0], 3],
   ["all", [">=", ["coalesce", ["get", "tt"], 0], 5], ["==", ["get", "surf"], "mud"]]];
 const TRACK_CASING_W = [12, 1, 14, 1.9, 16, 3.3, 18, 6.4];
+function privateWayLayers(T) {
+  const round = { "line-cap": "round", "line-join": "round" };
+  const zw = stops => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops];
+  return [
+    { id: "prv-road-casing", type: "line", ...T, minzoom: 13, filter: PRV_ROAD, layout: round,
+      paint: { "line-color": "#d3cec6", "line-width": zw([13, 1.4, 15, 3.2, 18, 9]) } },
+    { id: "prv-road", type: "line", ...T, minzoom: 13, filter: PRV_ROAD, layout: round,
+      paint: { "line-color": "#f5f3ef", "line-width": zw([13, 0.7, 15, 2.2, 18, 7.4]) } },
+    { id: "prv-track-casing", type: "line", ...T, minzoom: 13, filter: PRV_TRACK, layout: round,
+      paint: { "line-color": "#cdbf9f", "line-width": zw(TRACK_CASING_W) } },
+    { id: "prv-track", type: "line", ...T, minzoom: 13, filter: PRV_TRACK, layout: round,
+      paint: { "line-color": "#fbf8ef", "line-width": zw([12, 0.4, 14, 1, 16, 2.2, 18, 4.6]) } },
+    { id: "prv-path-base", type: "line", ...T, minzoom: 13, filter: PRV_PATH, layout: round,
+      paint: { "line-color": "#ffffff", "line-opacity": 0.9, "line-width": zw([13, 1.2, 15, 2, 18, 3.8]) } },
+    { id: "prv-path", type: "line", ...T, minzoom: 13, filter: PRV_PATH, layout: { "line-join": "round" },
+      paint: { "line-color": ["match", ["get", "hw"], "cycleway", "#6d9bd3", "#dc8ea2"],
+        "line-width": zw([13, 0.8, 15, 1.3, 18, 2.4]), "line-dasharray": [2.5, 1.6] } },
+  ];
+}
+
 const detailIn = list => ["in", ["get", "kind_detail"], ["literal", list]];
 function trackPathLayers() {
   const R = { type: "line", source: "protomaps", "source-layer": "roads" };
@@ -755,6 +785,22 @@ function adjustNature(basemap) {
   return out;
 }
 
+/* Ids aller Ebenen, die aus buildStyle stammen (Grundkarte, Wege-Ebene …);
+ * alles andere sind später hinzugefügte Ebenen (Routen, Markierungen) */
+const BASE_IDS = new Set();
+
+/* Erste Beschriftung über allen Linien und Flächen der Grundkarte: davor
+ * kommen Routenlinien, damit Orts-, Straßen- und Wegnamen lesbar bleiben */
+function labelAnchor(map) {
+  const layers = (map.getStyle() || {}).layers || [];
+  let last = -1;
+  layers.forEach((l, i) => { if (BASE_IDS.has(l.id) && l.type !== "symbol") last = i; });
+  for (let i = last + 1; i < layers.length; i++) {
+    if (layers[i].type === "symbol" && BASE_IDS.has(layers[i].id)) return layers[i].id;
+  }
+  return undefined;
+}
+
 export function buildStyle({ overlays = true } = {}) {
   const s = getSettings();
   const base = assetBase();
@@ -837,9 +883,11 @@ export function buildStyle({ overlays = true } = {}) {
 /* ---------- Karte anlegen ---------- */
 export function createMap(container, opts = {}) {
   addProtocols();
+  const style = buildStyle({ overlays: opts.overlays !== false });
+  for (const l of style.layers) BASE_IDS.add(l.id);
   const map = new maplibregl.Map({
     container,
-    style: buildStyle({ overlays: opts.overlays !== false }),
+    style,
     center: opts.center || [14.5, 47.5],
     zoom: opts.zoom ?? 6,
     attributionControl: false,
@@ -849,6 +897,16 @@ export function createMap(container, opts = {}) {
     touchPitch: false,
   });
   if (opts.rotate === false) map.touchZoomRotate.disableRotation();
+  // Linien, die später dazukommen (Planung, Navigation, Touren, Aufnahmen …),
+  // unter die Beschriftungen legen, außer es ist ausdrücklich eine Ebene angegeben
+  const addLayer = map.addLayer.bind(map);
+  map.addLayer = (layer, before) => {
+    if (before === undefined && layer && layer.type === "line" && !BASE_IDS.has(layer.id)) {
+      const anchor = labelAnchor(map);
+      if (anchor && map.getLayer(anchor)) return addLayer(layer, anchor);
+    }
+    return addLayer(layer, before);
+  };
   map.once("load", () => { map.__aeReady = true; });
   // Markierungszeichen und Nummernschilder erst bei Bedarf zeichnen
   map.on("styleimagemissing", e => {

@@ -88,7 +88,7 @@ BROUTER_JAR = os.environ.get("ANDROMEDA_BROUTER_JAR", "/opt/andromeda/brouter/br
 TRAILS_JAR = os.environ.get("ANDROMEDA_TRAILS_JAR", "/opt/andromeda/lib/andromeda-trails.jar")
 TRAILS_HEAP = os.environ.get("ANDROMEDA_TRAILS_HEAP", "1g")      # mit Hausnummern etwas mehr
 SEARCH_HEAP = os.environ.get("ANDROMEDA_SEARCH_HEAP", "1536m")   # Suchdatei mit Hausnummern
-TRAILS_FORMAT = 5                     # erhöhen, wenn sich die Ausgabe ändert → alles neu
+TRAILS_FORMAT = 6                     # erhöhen, wenn sich die Ausgabe ändert → alles neu
 TRAILS_TIMEOUT_S = 3600
 
 KINDS = ("map", "terrain", "trails", "search", "addr")

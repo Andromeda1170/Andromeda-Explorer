@@ -1,7 +1,7 @@
 /* Antippen auf der Karte: zeigt einen POI (Hütte, Gipfel, Trinkwasser …),
  * Routen (Name, Nummer, Markierung) und Wegeigenschaften (SAC-Skala,
  * Sichtbarkeit, Belag) an dieser Stelle. */
-import { openSheet, closeSheet, escapeHtml } from "../core/ui.js";
+import { openSheet, closeSheet, escapeHtml, toast } from "../core/ui.js";
 import { hitsDiscLine } from "./discmap.js";
 import { ROUTE_LAYERS, TRAIL_LAYERS, POI_LAYERS, COLORS, setRouteFocus, setRouteFocusLines, isBikeOnly } from "../core/offlinemap.js";
 import { routeLines } from "../core/routechain.js";
@@ -286,7 +286,13 @@ export function goActions(ctx, lonlat, name, pl = {}) {
     ? { label: "✎ Bearbeiten", onClick: () => editSheet(pl.savedId) }
     : { label: "⭐ Speichern", onClick: () => saveSheet({ ...pl, name: pl.name || name, lon: lonlat[0], lat: lonlat[1] }) };
   if (ctx.nav && ctx.nav.isActive()) {
-    return [save, { label: "Dorthin navigieren (Abstecher)", primary: true, onClick: () => { closeSheet(); ctx.nav.detourTo(lonlat, name); } }];
+    const on = ctx.nav.hasAlert && ctx.nav.hasAlert(lonlat);
+    const alert = { label: on ? "🔕 Hinweis entfernen" : "🔔 Bei Annäherung melden", onClick: () => {
+      closeSheet();
+      const now = ctx.nav.toggleAlert(lonlat, pl.name || name, placeInfo(pl.kind).label);
+      toast(now ? "Hinweis bei Annäherung gesetzt" : "Hinweis entfernt");
+    } };
+    return [save, alert, { label: "Dorthin navigieren (Abstecher)", primary: true, onClick: () => { closeSheet(); ctx.nav.detourTo(lonlat, name); } }];
   }
   // in den Planer wechseln, dort „Zur Route hinzufügen“ für diesen Punkt
   const going = ctx.plan.hasRoute();

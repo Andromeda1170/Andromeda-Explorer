@@ -49,7 +49,7 @@ const HELP_DE = `
 
 <h3 id="h-de-search">Suche</h3>
 <p>Das Suchfeld am oberen Bildschirmrand durchsucht Orte, Gipfel, Hütten, Straßen und Adressen in den installierten Offline-Karten. Unterhalb der Suchleiste stehen Kategorien für die Umgebungssuche zur Verfügung, beispielsweise Trinkwasser, Hütten oder Gasthäuser, außerdem markierte Wander- und Radwege in der Nähe.</p>
-<p>Auch Anfragen aus mehreren Wörtern werden ausgewertet, etwa „Hütten in der Nähe“ oder „Trinkwasser entlang der Route“. Der Knopf „Online suchen“ richtet die Anfrage an Nominatim, den Suchdienst von OpenStreetMap.</p>
+<p>Auch Anfragen aus mehreren Wörtern werden ausgewertet, etwa „Hütten in der Nähe“ oder „Trinkwasser entlang der Route“. Ist eine Route geplant, eine Tour geöffnet oder eine Navigation aktiv, schaltet der Umschalter „Entlang der Route“ die Kategorien und Suchanfragen auf den Bereich entlang dieser Route um. Der Knopf „Online suchen“ richtet die Anfrage an Nominatim, den Suchdienst von OpenStreetMap.</p>
 
 <h3 id="h-de-plan">Planen</h3>
 <ul>
@@ -65,7 +65,7 @@ const HELP_DE = `
 
 <h3 id="h-de-nav">Navigation</h3>
 <p>„Navigieren“ startet die Navigation entlang einer geplanten Route, einer gespeicherten Route oder einer Tour. Die App kündigt Abbiegungen und Wegpunkte an, warnt beim Verlassen der Route und berechnet auf Wunsch ab dem aktuellen Standort eine neue Route. Bei Touren führt die Neuberechnung zur Tour zurück.</p>
-<p>Während der Navigation lässt sich ein Ort als Abstecher ansteuern (langes Drücken → „Dorthin navigieren“); dabei wird der laufenden Navigation eine zweite überlagert. Die Einstellungen der Navigation (Ansagen, Warnton, Bildschirm, Stromsparen, Kartendrehung, Neuberechnung) werden je Fortbewegungsart gespeichert. Die Navigation läuft auch bei ausgeschaltetem Bildschirm weiter.</p>
+<p>Während der Navigation lässt sich ein Ort als Abstecher ansteuern (langes Drücken → „Dorthin navigieren“); dabei wird der laufenden Navigation eine zweite überlagert. Mit „Bei Annäherung melden“ im selben Menü und bei Suchtreffern kündigen Warnton und Sprachansage einen Ort an, sobald er näher als 150 m (Laufen 200 m, Rad 300 m) liegt; auf der Karte ist er mit einer Glocke markiert. Die Einstellungen der Navigation (Ansagen, Warnton, Bildschirm, Stromsparen, Kartendrehung, Neuberechnung) werden je Fortbewegungsart gespeichert. Die Navigation läuft auch bei ausgeschaltetem Bildschirm weiter.</p>
 
 <h3 id="h-de-rec">Aufnahmen</h3>
 <p>Der Knopf „Aufzeichnen“ auf der Karte startet eine Aufnahme. Diese läuft im Hintergrund und bei ausgeschaltetem Bildschirm weiter; die Benachrichtigung zeigt dabei Zeit und Strecke an. Pausieren und Beenden erfolgen über denselben Knopf.</p>
@@ -139,7 +139,7 @@ const HELP_EN = `
 
 <h3 id="h-en-search">Search</h3>
 <p>The search field at the top of the screen searches places, peaks, huts, streets and addresses in the installed offline maps. Below the search bar, categories for the nearby search are available, such as drinking water, huts or inns, as well as waymarked hiking and cycle routes nearby.</p>
-<p>Queries consisting of several words are evaluated as well, in English and German, for example “huts along the route”, “nearest pharmacy” or “peaks above 2000 m near Schladming”. The “Search online” button sends the query to Nominatim, the search service of OpenStreetMap.</p>
+<p>Queries consisting of several words are evaluated as well, in English and German, for example “huts along the route”, “nearest pharmacy” or “peaks above 2000 m near Schladming”. When a route is planned, a tour is open or navigation is active, the “Along the route” switch applies the categories and queries to the area along that route. The “Search online” button sends the query to Nominatim, the search service of OpenStreetMap.</p>
 
 <h3 id="h-en-plan">Planning</h3>
 <ul>
@@ -155,7 +155,7 @@ const HELP_EN = `
 
 <h3 id="h-en-nav">Navigation</h3>
 <p>“Navigate” starts navigation along a planned route, a saved route or a tour. The app announces turns and waypoints, warns when leaving the route and, if desired, calculates a new route from the current location. For tours, the recalculation leads back to the tour.</p>
-<p>During navigation, a place can be visited as a detour (long press → “Navigate there”); a second navigation is then overlaid on the current one. The navigation settings (announcements, warning tone, screen, power saving, map rotation, recalculation) are stored per activity. Navigation continues with the screen switched off.</p>
+<p>During navigation, a place can be visited as a detour (long press → “Navigate there”); a second navigation is then overlaid on the current one. With “Notify when nearby” in the same menu and on search results, a warning tone and voice announcement signal a place as soon as it is closer than 150 m (running 200 m, cycling 300 m); it is marked on the map with a bell. The navigation settings (announcements, warning tone, screen, power saving, map rotation, recalculation) are stored per activity. Navigation continues with the screen switched off.</p>
 
 <h3 id="h-en-rec">Recordings</h3>
 <p>The “Record” button on the map starts a recording. It continues in the background and with the screen switched off; the notification shows time and distance. Pausing and stopping use the same button.</p>

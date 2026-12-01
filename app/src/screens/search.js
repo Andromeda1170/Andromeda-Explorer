@@ -25,6 +25,8 @@ function open() {
   document.body.classList.add("searching");
   unregisterBack = ctx.pushBack(close);
   preloadSearch();                      // während der Eingabe laden (einige MB)
+  if (!hasRoute()) scope = "near";
+  updatePlaceholder();
   render();
   setTimeout(() => $("searchInput").focus(), 50);
 }
@@ -67,6 +69,7 @@ function row(it, idx) {
 }
 
 let current = [];     // angezeigte Treffer (für Antippen)
+let scope = "near";   // "near" | "route": Kategorien und Suchfragen entlang der Route
 let placePick = null; // { q, place, alts }: anderer Ort gleichen Namens
 
 function renderList(items, offset = 0) {
@@ -81,8 +84,23 @@ function noIndexNote() {
     : "Für die Offline-Suche zuerst eine Offline-Karte laden (Mehr → Offline-Karten)."}</p>`;
 }
 
+function hasRoute() {
+  try { return !!env(center()).route; } catch { return false; }
+}
+function updatePlaceholder() {
+  $("searchInput").placeholder = scope === "route" ? "Entlang der Route suchen …" : "Orte, Gipfel, Hütten, Straßen …";
+}
+function scopeSwitch() {
+  if (!hasRoute()) { scope = "near"; updatePlaceholder(); return ""; }
+  return `<div class="seg search-scope">
+      <button type="button" data-scope="near" class="${scope === "near" ? "active" : ""}">In der Nähe</button>
+      <button type="button" data-scope="route" class="${scope === "route" ? "active" : ""}">Entlang der Route</button>
+    </div>`;
+}
+
 function renderHome() {
   current = [];
+  const sw = scopeSwitch();
   const groups = Object.entries(POI_GROUPS).map(([gid, g]) => {
     const cats = Object.entries(POI_CATS).filter(([, c]) => c.group === gid);
     return `<h3 class="cat-head" style="color:${g.color}">${escapeHtml(g.label)}</h3>
@@ -92,7 +110,9 @@ function renderHome() {
   const routes = `<h3 class="cat-head" style="color:#2f6f3e">Wander- und Radwege</h3>
       <div class="cat-grid">${Object.entries(ROUTE_CATS).map(([id, c]) =>
         `<button type="button" class="cat-btn" data-rcat="${id}"><span>${c.emoji}</span>${escapeHtml(c.label)}</button>`).join("")}</div>`;
-  $("searchBody").innerHTML = `${noIndexNote()}<h2 class="search-sec">In der Nähe</h2>${routes}${groups}`;
+  $("searchBody").innerHTML = scope === "route"
+    ? `${sw}${noIndexNote()}<h2 class="search-sec">Entlang der Route</h2>${groups}`
+    : `${sw}${noIndexNote()}<h2 class="search-sec">In der Nähe</h2>${routes}${groups}`;
 }
 
 function render() {
@@ -107,7 +127,12 @@ async function runQuery(q) {
   const c = center();
   $("searchBody").innerHTML = `<p class="muted"><span class="spinner"></span> Suche …</p>`;
   let offline = [], smart = null;
-  const pq = parseQuery(q);
+  let pq = parseQuery(q);
+  // „Entlang der Route“ gewählt: Kategorien („Trinkwasser“) wie „Trinkwasser entlang der Route“
+  if (scope === "route" && hasRoute() && !(pq && pq.anchor && pq.anchor.type !== "route" && pq.anchor.type !== "center" && pq.anchor.type !== "me")) {
+    const p2 = parseQuery(`${q} entlang der Route`);
+    if (p2 && p2.cats.length && p2.anchor && p2.anchor.type === "route") pq = p2;
+  }
   // anderer Ort gleichen Namens gewählt („Aspang“ → „Aspang-Markt“)
   if (pq && pq.anchor && pq.anchor.type === "place" && placePick && placePick.q === q) {
     pq.anchor.pick = placePick.place;
@@ -225,6 +250,30 @@ async function runNearby(cat) {
   current = items;
   $("searchBody").innerHTML = `
     ${nearbyHead(`${info.emoji} ${escapeHtml(info.label)} in der Nähe`, items.length ? `${items.length} im Umkreis von ${Math.round(radius)} km` : "nichts im Umkreis von 15 km")}
+    ${items.length ? `<button type="button" class="btn primary block" id="nearbyMap">Auf der Karte zeigen</button>${renderList(items)}` : ""}`;
+  $("nearbyBack").addEventListener("click", renderHome);
+  const m = $("nearbyMap");
+  if (m) m.addEventListener("click", () => { showOnMap(items, `${info.emoji} ${items.length} × ${info.label}`); close(); });
+}
+
+/* Kategorie entlang der Route (Navigation, offene Tour oder Planung) */
+async function runAlong(cat) {
+  const my = ++seq;
+  const info = poiInfo(cat);
+  const c = center();
+  $("searchBody").innerHTML = `<p class="muted"><span class="spinner"></span> ${escapeHtml(info.label)} entlang der Route …</p>`;
+  if (!searchTiles().length) { $("searchBody").innerHTML = noIndexNote(); return; }
+  const pq = { cats: [cat], words: [], anchor: { type: "route" }, mode: "near", radius: null, eleMin: null, eleMax: null,
+    nearest: false, name: "", label: info.label, emoji: info.emoji };
+  let r = null;
+  try { r = await searchSmart(pq, env(c)); } catch (e) { console.warn("Suche entlang der Route", e); }
+  if (my !== seq) return;
+  const items = r ? r.items : [];
+  current = items;
+  const where = r && r.anchor && r.anchor.name === "Tour" ? "Tour" : "Route";
+  const sub = r ? `${items.length || "Keine"} Treffer bis ${fmtDist(r.radius)} neben der ${where}${r.total ? ` (${fmtDist(r.total)} lang)` : ""}` : "";
+  $("searchBody").innerHTML = `
+    ${nearbyHead(`${info.emoji} ${escapeHtml(info.label)} entlang der ${where}`, escapeHtml(sub))}
     ${items.length ? `<button type="button" class="btn primary block" id="nearbyMap">Auf der Karte zeigen</button>${renderList(items)}` : ""}`;
   $("nearbyBack").addEventListener("click", renderHome);
   const m = $("nearbyMap");
@@ -397,8 +446,10 @@ export function initSearch(c) {
   $("searchBody").addEventListener("click", e => {
     const li = e.target.closest("li[data-idx]");
     if (li) { pick(+li.dataset.idx); return; }
+    const sc = e.target.closest("[data-scope]");
+    if (sc) { scope = sc.dataset.scope; updatePlaceholder(); render(); return; }
     const cb = e.target.closest("[data-cat]");
-    if (cb) runNearby(cb.dataset.cat);
+    if (cb) { if (scope === "route" && hasRoute()) runAlong(cb.dataset.cat); else runNearby(cb.dataset.cat); }
     const rb = e.target.closest("[data-rcat]");
     if (rb) runRoutesNear(rb.dataset.rcat);
   });

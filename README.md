@@ -1,10 +1,10 @@
 # Andromeda-Explorer
 
-**Find, plan and navigate hiking, cycling and running tours: on the web and offline on Android.**
+Tour library, route planner and navigation for hiking, cycling and running,
+as a website and as an offline app for Android. Public instance:
+[andromeda-explorer.com](https://andromeda-explorer.com).
 
-Live at **[andromeda-explorer.com](https://andromeda-explorer.com)**
-
-Andromeda-Explorer is a self-hosted outdoor platform built on
+Andromeda-Explorer is a self-hosted platform built on
 [OpenStreetMap](https://www.openstreetmap.org) and [BRouter](https://brouter.de).
 The project consists of three parts:
 
@@ -13,7 +13,7 @@ The project consists of three parts:
 2. **Android app** (`app/`): offline vector maps, offline search, route
    planning with BRouter on the phone, navigation with voice announcements,
    recordings, TourPacks and tour discovery. Built with Capacitor and MapLibre.
-3. **Server** (`services/`, `deploy/`): a handful of small Python services
+3. **Server** (`services/`, `deploy/`): several Python services
    (standard library plus Pillow), a local BRouter instance and Caddy, plus the
    tooling that builds and distributes the offline map packages.
 
@@ -63,8 +63,8 @@ stay in the language they were written in.
 - Directions to the start, GPX and TourPack download, print view.
 
 ### Route planner (`routing.html`)
-- Activities hiking, running, trekking bike and road bike, each backed by a
-  tuned BRouter profile (`services/profiles/*.brf`).
+- Activities hiking, running, trekking bike and road bike, each with its own
+  BRouter profile (`services/profiles/*.brf`).
 - Start, via and off-grid points; parameters for pace, maximum and preferred
   SAC grade and route preferences.
 - GPX re-planning: a recorded track is snapped to the path network, with
@@ -82,7 +82,7 @@ stay in the language they were written in.
 - Uploading requires an account (`konto.html`, `upload.html`), see
   [Accounts](#accounts).
 
-### Under the hood
+### Implementation
 - **AndroMap** (`www/scripts/andromap.js`): a small map engine with a
   Leaflet-compatible API, map rotation and offline tile fallback.
 - Raster tiles are loaded by the browser directly from the providers.
@@ -154,10 +154,15 @@ The app downloads its maps in tiles of 5 × 5 degrees. One tile consists of:
 | `E15_N45.trails.pmtiles` | trails layer: SAC scale and path attributes, waymarked routes, points of interest |
 | `E15_N45.search.tsv.gz`, `E15_N45.addr.bin` | offline search index and addresses |
 
-The packages are built on a separate machine with `services/map-builder.py`
-from Geofabrik extracts and uploaded via a restricted rsync account; the
-server checks size and SHA-256 and publishes them together with a manifest.
-See [docs/MAP-BUILDER.md](docs/MAP-BUILDER.md).
+For a server, the packages are built on a separate machine with
+`services/map-builder.py` from Geofabrik extracts and uploaded via a
+restricted rsync account; the server checks size and SHA-256 and publishes
+them together with a manifest. See [docs/MAP-BUILDER.md](docs/MAP-BUILDER.md).
+
+For areas that no server offers, `services/map-local.py` builds the packages
+of selected tiles on your own computer (tiles chosen by name, coordinates or
+on a map); the files are then added in the app under
+*More → Settings → Advanced → Custom map segments*. See [docs/MAP-LOCAL.md](docs/MAP-LOCAL.md).
 
 ---
 
@@ -241,14 +246,15 @@ services/                 server-side Python services (stdlib + Pillow)
   tours-upload.py         upload endpoint (account required)
   tours-sanitizer.py      rewrites uploaded TourPacks (no network access)
   tours-admin.py          admin backend (password + TOTP), admin.html
-  map-builder.py          builds offline map packages on a separate machine
+  map-builder.py          builds offline map packages on a separate machine and uploads them
+  map-local.py            builds map packages for chosen tiles locally (no server needed)
   map-packager.py         imports packages, writes the manifest
   map-guard.py            protects /maps/* against bulk downloads
   trails/                 Java tool for the trails layer
   profiles/               BRouter profiles (wandern, laufen, trekking, rennrad)
 
 deploy/                   setup.sh, admin-init.sh, Caddyfile, systemd units, env template
-docs/                     SERVER-SETUP.md, MAP-BUILDER.md
+docs/                     SERVER-SETUP.md, MAP-BUILDER.md, MAP-LOCAL.md
 ```
 
 ---
@@ -347,8 +353,9 @@ If you deploy your own instance, set your own contact address
 ## Running it yourself
 
 See **[docs/SERVER-SETUP.md](docs/SERVER-SETUP.md)** for a step-by-step guide
-(Ubuntu 24.04) and **[docs/MAP-BUILDER.md](docs/MAP-BUILDER.md)** for building
-the offline map packages.
+(Ubuntu 24.04), **[docs/MAP-BUILDER.md](docs/MAP-BUILDER.md)** for building
+the offline map packages for a server and **[docs/MAP-LOCAL.md](docs/MAP-LOCAL.md)**
+for building single tiles for your own phone.
 
 Short version:
 
@@ -365,7 +372,7 @@ sudo systemctl enable --now brouter brouter-restart.path geo-gateway brouter-upd
 ```
 
 **Requirements:** Ubuntu 24.04 or another systemd distribution with
-Python ≥ 3.10, Pillow and OpenJDK 17 or newer; about 4 GB RAM for BRouter with
+Python ≥ 3.10, Pillow and OpenJDK 21; about 4 GB RAM for BRouter with
 three threads; disk space for routing segments and map packages; a domain.
 
 The Android app is built with Node.js, Capacitor and Android Studio; see

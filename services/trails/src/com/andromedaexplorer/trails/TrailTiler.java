@@ -44,7 +44,8 @@ import java.util.TreeMap;
  *
  * trails (Zahlen, fehlend = 0):
  *   sac 1–6 (T1–T6), mtbs 1–7 (MTB-Skala + 1), vis 1–6 (Sichtbarkeit 1 sehr gut … 6 keine),
- *   tt 1–5 (tracktype), fer 1 (Klettersteig), hw / surf (highway / surface als Text)
+ *   tt 1–5 (tracktype), fer 1 (Klettersteig), hw / surf (highway / surface als Text),
+ *   prv 1 (access=no|private, fehlt sonst in der Grundkarte; ab Zoom 13)
  * pois (mit --pois): Punkte der Umgebungssuche (Kategorien wie auf der Website)
  *   cat (Kategorie-ID), name, ele (Höhe in m), pr (Wichtigkeit, kleiner = wichtiger),
  *   mz (ab Zoom sichtbar)
@@ -64,7 +65,7 @@ public final class TrailTiler {
 
     // ------------------------------------------------------------------ Merkmale
     static final class Attr {
-        int sac, hike, bike, mtb, mtbs, vis, tt, fer, acc, sm, bk, ow;
+        int sac, hike, bike, mtb, mtbs, vis, tt, fer, acc, sm, bk, ow, prv;
         String hw = "", surf = "", access = "", foot = "", bicycle = "", oneway = "", onewayBike = "";
     }
 
@@ -196,8 +197,12 @@ public final class TrailTiler {
             }
         }
         boolean walkway = pathLike || a.hw.equals("track");
+        // access=no|private: die Protomaps-Grundkarte enthält solche Wege erst ab Zoom 15,
+        // unsere Grundkarte reicht aber nur bis 14 → sie fehlen ganz. Daher hier mitnehmen.
+        if (accNo && !a.hw.isEmpty() && a.acc == 0 && !a.hw.equals("proposed")
+                && !a.hw.equals("construction") && !a.hw.equals("platform")) a.prv = 1;
         if (a.sac == 0 && a.hike == 0 && a.bike == 0 && a.mtb == 0 && a.mtbs == 0 && a.fer == 0
-                && !(a.acc == 1 && walkway) && !poorTrack(a)) return null;
+                && !(a.acc == 1 && walkway) && !poorTrack(a) && a.prv == 0) return null;
         return a;
     }
 
@@ -233,11 +238,12 @@ public final class TrailTiler {
     /** Merkmalsgruppen eines Segment-Wegs: trails und (ohne OSM) routes */
     int[] featsFor(Attr a) {
         List<Integer> out = new ArrayList<>(2);
-        if (a.sac > 0 || a.mtbs > 0 || a.fer > 0 || a.acc > 0 || poorTrack(a)) {
+        if (a.sac > 0 || a.mtbs > 0 || a.fer > 0 || a.acc > 0 || poorTrack(a) || a.prv > 0) {
             Feat f = new Feat();
             f.layer = "trails";
             f.props = props(a);
-            f.minzoom = 11;
+            // nur privat: erst ab Zoom 13 (sehr viele Zufahrten, kleine Kacheln bleiben klein)
+            f.minzoom = (a.sac > 0 || a.mtbs > 0 || a.fer > 0 || a.acc > 0 || poorTrack(a)) ? 11 : 13;
             out.add(intern(f));
         }
         if (!osmRoutes) {
@@ -849,6 +855,7 @@ public final class TrailTiler {
         if (a.fer > 0) { p.add("fer"); p.add(a.fer); }
         if (a.acc > 0) { p.add("acc"); p.add(a.acc); p.add("bk"); p.add(a.bk); }
         if (a.ow != 0) { p.add("ow"); p.add(a.ow); }
+        if (a.prv > 0) { p.add("prv"); p.add(a.prv); }
         // Belag-Zustand nur bei Forstwegen (Pfade mit smoothness=impassable sind oft gute Steige)
         if (a.sm > 0 && a.hw.equals("track")) { p.add("sm"); p.add(a.sm); }
         if (!a.hw.isEmpty()) { p.add("hw"); p.add(a.hw); }

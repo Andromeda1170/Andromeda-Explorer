@@ -76,6 +76,58 @@ export function routeCoords() {
 export function navigatedTour() { return N && N.src.tourData ? N.src.tourData : null; }
 export function navigatedPlan() { return !!N && N.src.kind === "plan"; }
 
+/* ---------- Hinweise bei Annäherung (Suchtreffer, Orte) ---------- */
+const ALERT_RADIUS = { hiking: 150, running: 200, cycling: 300 };
+const ALERT_SAME_M = 8;
+function alertAt(lon, lat) {
+  return N ? N.alerts.find(a => H(a.lat, a.lon, lat, lon) < ALERT_SAME_M) : null;
+}
+export function hasAlert(lonlat) { return !!alertAt(lonlat[0], lonlat[1]); }
+export function toggleAlert(lonlat, name, fallback = "") {
+  if (!N) return false;
+  const a = alertAt(lonlat[0], lonlat[1]);
+  if (a) N.alerts = N.alerts.filter(x => x !== a);
+  else N.alerts.push({ id: `${N.sid}:${N.alerts.length}:${lonlat[0].toFixed(5)},${lonlat[1].toFixed(5)}`,
+    lon: lonlat[0], lat: lonlat[1], name: name || trv(fallback || "Markierter Ort"), done: false });
+  drawAlerts();
+  pushGuidance();
+  return !a;
+}
+function alertRadius() { return ALERT_RADIUS[N.src.group] || 150; }
+function alertSpoken(a, d) {
+  return voiceEn() ? `Note: ${a.name} in ${voiceDist(d)}.` : `Hinweis: ${a.name} in ${voiceDist(d)}.`;
+}
+/* ohne Navigationsdienst (z. B. im Browser) prüft die App selbst */
+function checkAlerts(pos) {
+  if (!N.alerts.length) return;
+  const r = alertRadius();
+  for (const a of N.alerts) {
+    if (a.done) continue;
+    const d = H(pos.lat, pos.lon, a.lat, a.lon);
+    if (d > r) continue;
+    a.done = true;
+    if (N.guided) continue;                 // sagt der Navigationsdienst an
+    beep();
+    say(alertSpoken(a, d), false);
+  }
+}
+const ALERT_SRC = "nav-alerts";
+function drawAlerts() {
+  const map = ctx.map;
+  const data = { type: "FeatureCollection", features: (N ? N.alerts : []).map(a => ({
+    type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [a.lon, a.lat] } })) };
+  if (!map.getSource(ALERT_SRC)) {
+    if (!N || !N.alerts.length) return;
+    map.addSource(ALERT_SRC, { type: "geojson", data });
+    map.addLayer({ id: ALERT_SRC, type: "circle", source: ALERT_SRC,
+      paint: { "circle-radius": 13, "circle-color": "rgba(240,140,0,0.18)", "circle-stroke-color": "#f08c00", "circle-stroke-width": 2 } });
+    map.addLayer({ id: ALERT_SRC + "-icon", type: "symbol", source: ALERT_SRC,
+      layout: { "text-field": "🔔", "text-size": 13, "text-allow-overlap": true, "text-ignore-placement": true, "text-offset": [0, -1.6], "text-font": ["Noto Sans Regular"] } });
+    return;
+  }
+  map.getSource(ALERT_SRC).setData(data);
+}
+
 /* ---------- Formatierung ---------- */
 const nf1 = v => v.toFixed(1).replace(".", ",");
 function fmtDist(m) {
@@ -295,6 +347,11 @@ function pushGuidance() {
     finalText: A ? (A.mode === "point" ? trv(`Ziel erreicht: ${A.target.name || "Abstecher"}.`) : "") : trv("Ziel erreicht."),
     lang: voiceEn() ? "en" : "de",
     finalDone: !A && !!N.finished,
+    aId: N.alerts.filter(a => !a.done).map(a => a.id),
+    aLat: N.alerts.filter(a => !a.done).map(a => a.lat),
+    aLon: N.alerts.filter(a => !a.done).map(a => a.lon),
+    aName: N.alerts.filter(a => !a.done).map(a => a.name),
+    aRad: alertRadius(),
   }).then(() => { if (N) N.guided = true; }).catch(e => { console.warn("Führung", e); if (N) N.guided = false; });
 }
 
@@ -402,6 +459,9 @@ function onLocation(loc) {
       say(`Wegpunkt: ${w.name || "Wegpunkt"}.`);
     }
   }
+
+  // markierte Orte (Hinweis bei Annäherung)
+  checkAlerts(pos);
 
   // Ziel der Route
   if (!N.approach && N.res && !N.finished && N.res.distance < E.OFF_ROUTE_M && N.main.total - N.res.cumDist < 30 && N.traveled > 50) {
@@ -849,6 +909,7 @@ export async function startNav(src) {
     follow: true, zoomed: false, waypoints, voiced: new Map(), turnState: {}, off: { since: null, warnedAt: null, warnedDist: null },
     offered: false, offerOpen: false, finished: false, busy: null, returnTab: ctx.activeTab(),
     vias: [], lastOnRouteCum: null, lastReroute: 0,
+    alerts: [], sid: String(Date.now()),
   };
   N.vias = (src.vias || []).filter(v => isFinite(v[0]) && isFinite(v[1])).map(v => {
     const r = E.project(main, v[1], v[0], probe, null); probe.lastCum = null;
@@ -889,6 +950,7 @@ export function stopNav(silent = false) {
   if (N.unComp) N.unComp();
   if (NATIVE_GUIDE) Nav.setGuidance({}).catch(() => {});
   N = null;
+  try { drawAlerts(); } catch {}
   ctx.map.easeTo({ bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 });
   clearInterval(clockTimer);
   releaseGps("nav");

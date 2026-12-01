@@ -1346,5 +1346,13 @@ window.AndromedaI18n.addPhrases("en", {
  "Wird für die Abbiegehinweise automatisch nachgeplant": "Automatically re-planned for turn instructions",
  "Etwa aus einer anderen App oder von einer Website": "For example from another app or a website",
  "Durchgehend asphaltiert, ohne Schotter- oder grobe Waldwege": "Paved throughout, without gravel or rough forest tracks",
- "Setzt das Ziel auf den Ausgangspunkt, sodass die Route dort endet, wo sie beginnt": "Sets the destination to the starting point so that the route ends where it begins"
+ "Setzt das Ziel auf den Ausgangspunkt, sodass die Route dort endet, wo sie beginnt": "Sets the destination to the starting point so that the route ends where it begins",
+ "Entlang der Route": "Along the route",
+ "Entlang der Route suchen …": "Search along the route …",
+ "{0:t} entlang der Route …": "{0} along the route …",
+ "🔔 Bei Annäherung melden": "🔔 Notify when nearby",
+ "🔕 Hinweis entfernen": "🔕 Remove notification",
+ "Hinweis bei Annäherung gesetzt": "Notification when nearby set",
+ "Hinweis entfernt": "Notification removed",
+ "Markierter Ort": "Marked place"
 });

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-# install-builder.sh — Kartenbau-Rechner einrichten (Laptop daheim)
+# install-builder.sh — Kartenbau-Rechner einrichten
 # =============================================================================
 # Als normaler Benutzer ausführen (NICHT mit sudo), aus dem entpackten
 # Projektordner heraus:
 #
 #     ./deploy/install-builder.sh
+#     ./deploy/install-builder.sh --tools-only   (nur Werkzeuge für map-local.py)
 #
 # Fragt einmal nach dem sudo-Passwort für Systempakete und dafür, dass der
 # Benutzerdienst auch ohne Anmeldung läuft (loginctl enable-linger).
@@ -25,6 +26,12 @@
 # Neu bauen erzwingen: REBUILD_BASEMAP=1
 # =============================================================================
 set -euo pipefail
+
+# --tools-only: nur die Werkzeuge (Java, osmium, pmtiles, BRouter, Planetiler,
+# Wege-Ebene) für services/map-local.py; kein Upload-Schlüssel, keine
+# Einstellungen, kein Benutzerdienst
+TOOLS_ONLY=0
+[[ ${1:-} == --tools-only ]] && TOOLS_ONLY=1
 
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 H=${ANDROMEDA_BUILDER_HOME:-$HOME/andromeda-builder}
@@ -49,7 +56,7 @@ command -v pyosmium-up-to-date >/dev/null || \
   warn "pyosmium-up-to-date fehlt — dann: pip install --user --break-system-packages osmium"
 
 # Benutzerdienst auch ohne Anmeldung (unbeaufsichtigt, nach Neustart)
-if [[ $(loginctl show-user "$USER" -p Linger --value 2>/dev/null) != yes ]]; then
+if ((!TOOLS_ONLY)) && [[ $(loginctl show-user "$USER" -p Linger --value 2>/dev/null) != yes ]]; then
   sudo loginctl enable-linger "$USER"
 fi
 
@@ -97,6 +104,18 @@ echo "   Stand $(cat "$H/lib/protomaps-basemap.version" 2>/dev/null || echo ?)"
 say "pmtiles: $H/bin/pmtiles"
 # -----------------------------------------------------------------------------
 [[ -x $H/bin/pmtiles ]] || PMTILES_DEST="$H/bin/pmtiles" "$SRC/deploy/install-pmtiles.sh"
+
+if ((TOOLS_ONLY)); then
+  cat <<EOF
+
+Done. Tools are installed in $H.
+Build map packages for any area, for example:
+    python3 $SRC/services/map-local.py pick
+    python3 $SRC/services/map-local.py build --at 40.71,-74.01
+See docs/MAP-LOCAL.md.
+EOF
+  exit 0
+fi
 
 # -----------------------------------------------------------------------------
 say "Upload-Schlüssel: $H/keys/map-upload"
