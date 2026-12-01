@@ -13,6 +13,8 @@ your own computer, in the same format as the official packages:
     E15_N45.trails.pmtiles   trails layer (SAC scale, routes, POIs, house numbers)
     E15_N45.search.tsv.gz    offline search
     E15_N45.addr.bin         house numbers for the search
+    lookups.dat              BRouter tag table (the app includes it; only needed if brouter.de
+                             changes to a newer version)
 
 The OSM data comes from the smallest Geofabrik extracts that cover each tile.
 Downloads are cached and reused for a week.
@@ -279,6 +281,8 @@ def build(tiles, out_dir, terrain=True, assume_yes=False):
         sys.exit("lookups.dat not found on brouter.de")
     out_dir.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(parents=True, exist_ok=True)
+    # the app ships a lookups.dat; this copy is only needed if brouter.de switches to a newer version
+    shutil.copy2(Paths.profiles / "lookups.dat", out_dir / "lookups.dat")
     done, failed = [], []
     for i, t in enumerate(todo, 1):
         t0 = time.monotonic()

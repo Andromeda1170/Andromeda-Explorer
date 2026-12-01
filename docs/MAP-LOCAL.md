@@ -107,6 +107,7 @@ The result is one folder per tile:
 
 ```
 andromeda-tiles/
+  lookups.dat            BRouter tag table (usually not needed, see below)
   W75_N40/
     W75_N40.rd5
     W75_N40.map.pmtiles
@@ -152,9 +153,11 @@ app recognises the tile and the type from the name.
 Each part can be added on its own: the `.rd5` file alone is enough for
 planning and navigation, the `.map.pmtiles` file for the map display.
 
-When the first routing file is added, the app fetches the small BRouter
-table `lookups.dat` from the map catalogue. This needs an internet connection
-once; afterwards everything works offline.
+No internet connection is needed: the app includes the BRouter table
+`lookups.dat` that the routing files require. The output folder contains a
+copy as well. Add it the same way only if planning fails with a message about
+`lookups.dat` or the lookup version, which happens only when brouter.de
+switches to a new segment format.
 
 After adding, the tile behaves like a downloaded one: map, search, planning
 and navigation work offline. The copied files in the `Download` folder can be

@@ -11,5 +11,7 @@ for m in brouter-util brouter-codec brouter-expressions brouter-mapaccess broute
   cp -r "$tmp/src/$m/src/main/java" "$here/$m/src/main/"
 done
 cp "$tmp/src/LICENSE" "$here/LICENSE"
+mkdir -p "$here/misc/profiles2"
+cp "$tmp/src/misc/profiles2/lookups.dat" "$here/misc/profiles2/lookups.dat"
 commit=$(git -C "$tmp/src" rev-parse --short HEAD)
 echo "BRouter $tag ($commit) übernommen. Version in README.md nachtragen."

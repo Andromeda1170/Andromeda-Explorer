@@ -126,7 +126,7 @@ repository. After a dependency change use `npm install` and commit
 
 The version is only set in `package.json` (plus `APP_VERSION` in
 `src/screens/more.js`). `versionCode` follows from it:
-major × 1 000 000 + minor × 1 000 + patch, so 0.11.85 → 11085.
+major × 1 000 000 + minor × 1 000 + patch, so 0.11.86 → 11086.
 
 Without the Android Studio interface: `npm run android` (asks for the device).
 

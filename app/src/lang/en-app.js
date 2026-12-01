@@ -674,7 +674,7 @@ window.AndromedaI18n.addPhrases("en", {
  "Noch keine eigenen Kartensegmente.": "No custom map segments yet.",
  "Datei hinzufügen …": "Add file …",
  "Geht nur in der App am Handy.": "Only works in the app on the phone.",
- "„{0}“: Der Name muss wie ein Feld lauten, z. B. E15_N45.rd5 oder E15_N45.map.pmtiles.": "“{0}”: The name must match a tile, e.g. E15_N45.rd5 or E15_N45.map.pmtiles.",
+ "„{0}“: Der Name muss wie ein Feld lauten, z. B. E15_N45.rd5 oder E15_N45.map.pmtiles, oder lookups.dat sein.": "“{0}”: The name must match a tile, e.g. E15_N45.rd5 or E15_N45.map.pmtiles, or be lookups.dat.",
  "Die Datei ist zu klein.": "The file is too small.",
  "Übernehmen fehlgeschlagen: {0}": "Applying failed: {0}",
  "Für dieses Feld ist diese Datei schon von andromeda-explorer.com installiert. Die eigene Datei ersetzt sie bis zur nächsten Aktualisierung des Pakets.": "This file is already installed for this tile from andromeda-explorer.com. The own file replaces it until the next update of the package.",
@@ -709,7 +709,7 @@ window.AndromedaI18n.addPhrases("en", {
  "Profil gelöscht": "Profile deleted",
  "Eigene Kartensegmente": "Custom map segments",
  "Selbst gebaute Kartensegmente im Format von andromeda-explorer.com, z. B. für Gebiete, die es dort noch nicht gibt. Jede Datei gehört zu einem 5°-Feld und trägt dessen Namen:": "Self-built map segments in the andromeda-explorer.com format, e.g. for areas that are not available there yet. Each file belongs to a 5° tile and carries its name:",
- "Teile lassen sich einzeln hinzufügen; Routing braucht nur die .rd5-Datei.": "Parts can be added individually; routing only needs the .rd5 file.",
+ "Teile lassen sich einzeln hinzufügen; Routing braucht nur die .rd5-Datei. Die Datei lookups.dat ist nur nötig, wenn die Segmente eine neuere Fassung verlangen als die in der App enthaltene.": "Parts can be added individually; routing only needs the .rd5 file. The file lookups.dat is only needed if the segments require a newer version than the one included in the app.",
  "hinzugefügt am {0}": "added on {0}",
  "Mehr …": "More …",
  "Erstellt": "Created",
@@ -1354,5 +1354,6 @@ window.AndromedaI18n.addPhrases("en", {
  "🔕 Hinweis entfernen": "🔕 Remove notification",
  "Hinweis bei Annäherung gesetzt": "Notification when nearby set",
  "Hinweis entfernt": "Notification removed",
- "Markierter Ort": "Marked place"
+ "Markierter Ort": "Marked place",
+ "lookups.dat übernommen": "lookups.dat added"
 });

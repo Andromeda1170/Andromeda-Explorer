@@ -95,7 +95,7 @@ export function openSegments() {
     title: "Eigene Kartensegmente",
     html: `<p class="muted">Selbst gebaute Kartensegmente im Format von andromeda-explorer.com, z. B. für Gebiete, die es dort noch nicht gibt. Jede Datei gehört zu einem 5°-Feld und trägt dessen Namen:</p>
       <ul class="seg-files">${Object.values(SEG_KINDS).map(k => `<li><b>E15_N45${k.suffix}</b>: ${k.label}</li>`).join("")}</ul>
-      <p class="muted">Teile lassen sich einzeln hinzufügen; Routing braucht nur die .rd5-Datei.</p>
+      <p class="muted">Teile lassen sich einzeln hinzufügen; Routing braucht nur die .rd5-Datei. Die Datei lookups.dat ist nur nötig, wenn die Segmente eine neuere Fassung verlangen als die in der App enthaltene.</p>
       ${list.length ? `<div class="menu-list">${list.map(s => `<button type="button" class="menu-item" data-seg="${s.name}">
         <span class="grow">${s.name}<small>${escapeHtml(kindList(s))} · ${fmtMB(s.size || 0)} · hinzugefügt am ${new Date(s.added).toLocaleDateString(uiLocale())}</small></span></button>`).join("")}</div>`
         : `<p class="muted">Noch keine eigenen Kartensegmente.</p>`}`,
@@ -118,17 +118,24 @@ async function importSegment() {
     if (off) off.remove();
     if (!r.name || !r.kind) {
       await Tiles.discardSegment();
-      toast(`„${r.fileName || "Datei"}“: Der Name muss wie ein Feld lauten, z. B. E15_N45.rd5 oder E15_N45.map.pmtiles.`, "error");
+      toast(`„${r.fileName || "Datei"}“: Der Name muss wie ein Feld lauten, z. B. E15_N45.rd5 oder E15_N45.map.pmtiles, oder lookups.dat sein.`, "error");
       return;
     }
     if (r.size < 1000) { await Tiles.discardSegment(); toast("Die Datei ist zu klein.", "error"); return; }
+    if (r.kind === "lookups") {                 // BRouter-Tabelle, gilt für alle Felder
+      await Tiles.finishSegment({ name: "lookups", kind: "lookups" });
+      try { localStorage.removeItem("ae.lookups"); } catch {}
+      toast("lookups.dat übernommen");
+      openSegments();
+      return;
+    }
     const label = (SEG_KINDS[r.kind] || { label: r.kind }).label;
     const finish = async () => {
       closeSheet();
       try {
         const f = await Tiles.finishSegment({ name: r.name, kind: r.kind });
         markCustomSegment(r.name, f.size || r.size, r.kind);
-        if (r.kind === "routing") { try { await ensureLookups(); } catch { /* lookups.dat kommt mit dem ersten geladenen Paket */ } }
+        if (r.kind === "routing") { try { await ensureLookups(); } catch { /* offline: die App bringt lookups.dat selbst mit */ } }
         packagesChanged();
         toast(`${label} für ${r.name} hinzugefügt`);
         openSegments();

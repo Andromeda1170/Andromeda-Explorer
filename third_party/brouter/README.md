@@ -9,6 +9,9 @@ Brenschede and contributors, MIT licence (see `LICENSE`).
   `brouter-core` (app and server) and `brouter-server` (server only).
   The map creator (`brouter-map-creator`) and BRouter's own Android app are
   not included.
+- `misc/profiles2/lookups.dat`: the tag table that the routing segments need
+  (lookup version 11). The app ships it as a fallback, so that self-built
+  tiles work without ever downloading it.
 - Taken over **unchanged**; our own changes do not belong here.
 
 Usage:
