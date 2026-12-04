@@ -204,32 +204,40 @@ final class OsmRoutes {
 
     /**
      * POIs aus einer OPL-Datei (osmium add-locations-to-ways): Knoten mit
-     * Tags als Punkt, Wege (Flächen) mit ihrem Mittelpunkt.
+     * Tags als Punkt, Wege (Flächen) mit ihrem Mittelpunkt, Multipolygone
+     * (Relationen) mit dem Mittel ihrer Wege. Skilifte (Linien) stehen an
+     * der Talstation: Lifte werden in OSM bergauf gezeichnet, also erster Punkt.
+     * Danach werden Punkte derselben Art zusammengefasst, wo die Kategorie
+     * das verlangt (mehrere Tennisplätze eines Vereins → einer).
      */
     void readPois(File f, double w, double s, double e, double n, java.util.function.Consumer<Poi> out) throws IOException {
+        List<Poi> all = new ArrayList<>();
+        Map<Long, double[]> wayCenter = new HashMap<>();     // für Relationen
         try (BufferedReader r = open(f)) {
             String line;
             while ((line = r.readLine()) != null) {
                 if (line.isEmpty()) continue;
                 char type = line.charAt(0);
-                if (type != 'n' && type != 'w') continue;
+                if (type != 'n' && type != 'w' && type != 'r') continue;
                 Map<String, String> tags = null;
                 double x = Double.NaN, y = Double.NaN;
-                String nodes = null;
+                String nodes = null, members = null;
+                long id = -1;
                 for (String p : line.split(" ")) {
                     if (p.isEmpty()) continue;
                     switch (p.charAt(0)) {
+                        case 'n': case 'w': case 'r': if (id < 0) id = parseLong(p.substring(1)); break;
                         case 'T': tags = parseTags(p.substring(1)); break;
                         case 'x': if (type == 'n') x = parseDouble(p.substring(1)); break;
                         case 'y': if (type == 'n') y = parseDouble(p.substring(1)); break;
                         case 'N': nodes = p.substring(1); break;
+                        case 'M': members = p.substring(1); break;
                         default: break;
                     }
                 }
-                if (tags == null || tags.isEmpty()) continue;
                 if (type == 'w') {
                     if (nodes == null) continue;
-                    double sx = 0, sy = 0;
+                    double sx = 0, sy = 0, fx = Double.NaN, fy = Double.NaN;
                     int k = 0;
                     String[] refs = nodes.split(",");
                     for (int i = 0; i < refs.length; i++) {
@@ -239,6 +247,7 @@ final class OsmRoutes {
                         if (xi < 0 || yi < xi + 1 || yi == ref.length() - 1) continue;
                         double px = parseDouble(ref.substring(xi + 1, yi)), py = parseDouble(ref.substring(yi + 1));
                         if (Double.isNaN(px) || Double.isNaN(py)) continue;
+                        if (k == 0) { fx = px; fy = py; }
                         sx += px;
                         sy += py;
                         k++;
@@ -246,15 +255,37 @@ final class OsmRoutes {
                     if (k == 0) continue;
                     x = sx / k;
                     y = sy / k;
+                    if (id >= 0) wayCenter.put(id, new double[] { x, y });
+                    if (tags != null && PoiCategories.isLift(tags)) { x = fx; y = fy; }
+                } else if (type == 'r') {
+                    if (members == null || tags == null || tags.isEmpty()) continue;
+                    double sx = 0, sy = 0;
+                    int k = 0;
+                    for (String m : members.split(",")) {
+                        if (!m.startsWith("w")) continue;
+                        int at = m.indexOf('@');
+                        String role = at < 0 ? "" : m.substring(at + 1);
+                        if (role.equals("inner")) continue;
+                        double[] c = wayCenter.get(parseLong(at < 0 ? m.substring(1) : m.substring(1, at)));
+                        if (c == null) continue;
+                        sx += c[0];
+                        sy += c[1];
+                        k++;
+                    }
+                    if (k == 0) continue;
+                    x = sx / k;
+                    y = sy / k;
                 }
+                if (tags == null || tags.isEmpty()) continue;
                 if (Double.isNaN(x) || Double.isNaN(y) || x < w || x > e || y < s || y > n) continue;
                 Poi p = new Poi();
                 p.lon = x;
                 p.lat = y;
                 p.tags = tags;
-                out.accept(p);
+                all.add(p);
             }
         }
+        for (Poi p : PoiCategories.mergeNearby(all)) out.accept(p);
     }
 
     static double parseDouble(String s) {

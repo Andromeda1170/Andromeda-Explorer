@@ -4,11 +4,19 @@
  * (Schlüssel „c_<id>“ in ACTIVITIES). Routen damit lassen sich speichern und
  * als GPX weitergeben; ein Link zur Website geht nicht (die kennt das Profil nicht).
  * ============================================================ */
+import { isSafeId, safeId, safeText, safeEmoji } from "./safe.js";
+
 const KEY = "ae.profiles";
 const listeners = new Set();
 
+/* nur bereinigte Einträge weitergeben (auch ältere Speicherstände) */
+const clean = p => ({ ...p, name: safeText(p.name, 60) || "Profil", note: safeText(p.note, 500), emoji: safeEmoji(p.emoji, "🧩"),
+  kind: p.kind === "bike" ? "bike" : "foot", fileName: safeText(p.fileName, 120) });
 function read() {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || "[]");
+    return Array.isArray(v) ? v.filter(p => p && isSafeId(p.id) && typeof p.text === "string").map(clean) : [];
+  } catch { return []; }
 }
 function write(list) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); }
@@ -35,10 +43,10 @@ export function checkBrf(text) {
 
 export function saveProfile(p) {
   const list = read();
-  if (!p.id) p.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  if (!isSafeId(p.id)) p.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const i = list.findIndex(x => x.id === p.id);
-  const entry = { id: p.id, name: p.name, note: p.note || "", emoji: p.emoji || "🧩", kind: p.kind === "bike" ? "bike" : "foot",
-    text: p.text, fileName: p.fileName || "", updated: Date.now() };
+  const entry = clean({ id: p.id, name: p.name, note: p.note || "", emoji: p.emoji, kind: p.kind,
+    text: p.text, fileName: p.fileName || "", updated: Date.now() });
   if (i >= 0) list[i] = entry; else list.push(entry);
   write(list);
   return entry;
@@ -51,9 +59,10 @@ export function importProfiles(entries) {
   const list = read();
   let added = 0, skipped = 0;
   for (const p of entries || []) {
-    if (!p || !p.id || typeof p.text !== "string") continue;
+    if (!p || typeof p.text !== "string" || checkBrf(p.text)) continue;
     if (list.some(x => x.id === p.id || x.text === p.text)) { skipped++; continue; }
-    list.push(p); added++;
+    list.push(clean({ id: safeId(p.id, "p"), name: p.name, note: p.note, emoji: p.emoji, kind: p.kind,
+      text: p.text, fileName: p.fileName, updated: +p.updated || Date.now() })); added++;
   }
   write(list);
   return { added, skipped };

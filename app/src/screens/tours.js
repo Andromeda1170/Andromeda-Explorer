@@ -70,6 +70,13 @@ async function openBytes(bytes, name) {
 let lastUri = { url: "", at: 0 };
 async function openUri(url) {
   if (!/^(content|file):\/\//i.test(url || "")) return;
+  // file://: nur geteilter Speicher, nie die eigenen App-Daten (ein fremdes
+  // „Öffnen mit“ könnte sonst Dateien der App selbst einlesen lassen)
+  if (/^file:/i.test(url)) {
+    let p = "";
+    try { p = decodeURIComponent(new URL(url).pathname); } catch { return; }
+    if (p.includes("..") || !/^\/(storage|sdcard|mnt\/sdcard)\//.test(p) || /\/Android\/data\//i.test(p)) return;
+  }
   // beim Kaltstart kommt dieselbe Datei zweimal (Start-Adresse und Ereignis)
   if (url === lastUri.url && Date.now() - lastUri.at < 10000) return;
   lastUri = { url, at: Date.now() };

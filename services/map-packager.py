@@ -88,7 +88,7 @@ BROUTER_JAR = os.environ.get("ANDROMEDA_BROUTER_JAR", "/opt/andromeda/brouter/br
 TRAILS_JAR = os.environ.get("ANDROMEDA_TRAILS_JAR", "/opt/andromeda/lib/andromeda-trails.jar")
 TRAILS_HEAP = os.environ.get("ANDROMEDA_TRAILS_HEAP", "1g")      # mit Hausnummern etwas mehr
 SEARCH_HEAP = os.environ.get("ANDROMEDA_SEARCH_HEAP", "1536m")   # Suchdatei mit Hausnummern
-TRAILS_FORMAT = 6                     # erhöhen, wenn sich die Ausgabe ändert → alles neu
+TRAILS_FORMAT = 7                     # erhöhen, wenn sich die Ausgabe ändert → alles neu
 TRAILS_TIMEOUT_S = 3600
 
 KINDS = ("map", "terrain", "trails", "search", "addr")
@@ -129,21 +129,24 @@ OSM_REFRESH_DAYS = int(os.environ.get("ANDROMEDA_OSM_REFRESH_DAYS", "30"))
 POI_FILTER = [
     "nwr/amenity=drinking_water,water_point,fountain,restaurant,pub,biergarten,bar,cafe,ice_cream,"
     "fast_food,shelter,toilets,pharmacy,doctors,clinic,hospital,bus_station,parking,"
-    "bicycle_repair_station,charging_station,atm,bank,public_bath,bbq,bench,fuel,police,place_of_worship",
+    "bicycle_repair_station,charging_station,atm,bank,public_bath,bbq,bench,fuel,police,place_of_worship,"
+    "school,kindergarten,university,college,library,townhall,post_office,fire_station,theatre,cinema,grave_yard",
     "nwr/man_made=water_tap,water_well,cross,tower",
     "nwr/natural=spring,peak,volcano,waterfall,cave_entrance",
     "nwr/waterway=waterfall",
     "nwr/shop=supermarket,convenience,general,bakery,pastry,farm,chemist,bicycle,ice_cream",
     "nwr/tourism=alpine_hut,wilderness_hut,camp_site,caravan_site,hotel,motel,guest_house,"
-    "hostel,chalet,apartment,viewpoint,picnic_site,museum,attraction",
-    "nwr/leisure=picnic_table,firepit,swimming_area,bathing_place,beach_resort,playground",
+    "hostel,chalet,apartment,viewpoint,picnic_site,museum,attraction,zoo,theme_park",
+    "nwr/leisure=picnic_table,firepit,swimming_area,bathing_place,beach_resort,playground,"
+    "water_park,sports_centre,stadium,swimming_pool,golf_course,pitch,miniature_golf",
+    "nwr/landuse=cemetery",
     "nwr/historic=castle,fort,ruins,wayside_cross,wayside_shrine",
     "nwr/healthcare=pharmacy,doctor,clinic,hospital",
     "nwr/emergency=defibrillator,phone",
     "nwr/railway=station,halt,tram_stop",
     "nwr/public_transport=station",
     "nwr/highway=bus_stop",
-    "nwr/aerialway=station",
+    "nwr/aerialway=station,chair_lift,drag_lift,t-bar,j-bar,platter,rope_tow,magic_carpet,mixed_lift",
 ]
 # osmium-Filter für die Suchdatei (Orte, Gewässer, Täler, Pässe) — Gipfel kommen über die POIs
 SEARCH_FILTER = [

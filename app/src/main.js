@@ -28,7 +28,7 @@ import "../../www/scripts/tourdata.js";
 import { App } from "@capacitor/app";
 import { $, closeSheet, spinTo } from "./core/ui.js";
 import { initKeyboard } from "./core/keyboard.js";
-import { createMap, applyMapSettings, onMapReady } from "./core/offlinemap.js";
+import { createMap, applyMapSettings, onMapReady, migratePoiOff } from "./core/offlinemap.js";
 import { attachTo, startLocation } from "./core/location.js";
 import { getManifest, refreshManifest, installedNames } from "./core/packages.js";
 import { tileBounds } from "./core/tilemath.js";
@@ -68,6 +68,7 @@ function initialView() {
   return b ? { center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: 8 } : { center: [14.5, 47.5], zoom: 6 };
 }
 
+migratePoiOff();
 const map = createMap($("map"), initialView());
 onMapReady(map, () => applyMapSettings(map));        // z. B. Wegfarben nach Markierung
 map.on("moveend", () => {

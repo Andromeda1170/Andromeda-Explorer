@@ -29,7 +29,7 @@ function render() {
     const a = ACTIVITIES[r.activity] || ACTIVITIES.hiking;
     const st = r.stats || {};
     const sub = [a.label, st.distance ? fmtKm(st.distance) : "", st.ascent != null ? `↑ ${Math.round(st.ascent)} m` : ""].filter(Boolean).join(" · ") + folderTag(data, row);
-    return `<li data-id="${r.id}"><span class="ri-icon">${a.icon}</span>
+    return `<li data-id="${escapeHtml(r.id)}"><span class="ri-icon">${escapeHtml(a.icon)}</span>
       <span class="grow"><b>${escapeHtml(r.name)}</b><small>${escapeHtml(sub)}</small></span>${moreBtn(data, r.id)}</li>`;
   }).join("") + emptyRowHtml("routes", data);
 }

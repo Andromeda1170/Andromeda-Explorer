@@ -53,7 +53,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 0 16px; color: var(--muted); font-size: 15px; text-align: left; z-index: 2;
 }
 .searchbar[hidden] { display: none; }
-body[data-tab="plan"] .searchbar { right: 70px; }
 .searchbar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; flex-shrink: 0; }
 .fab-col { position: absolute; right: 12px; bottom: 86px; display: flex; flex-direction: column; gap: 10px; z-index: 2; }
 .fab {
@@ -104,15 +103,15 @@ body:not(.on-map) .banner { display: none; }
 .stats span { font-size: 11.5px; color: var(--muted); }
 .plan-actions { display: grid; grid-template-columns: 1fr 1fr 48px; gap: 8px; }
 /* Planer: Optionen · Mehr … · Mistkübel (rechts), darunter Navigieren über die ganze Breite */
-#planPanel .plan-actions { grid-template-columns: calc(50% - 3px) 1fr 44px; gap: 6px; }   /* Optionen so breit wie Höhenprofil */
+#planPanel .plan-actions { grid-template-columns: repeat(3, 1fr); gap: 8px; }   /* in einer Flucht mit den Kennzahlen */
 #planPanel .stats { gap: 8px; }
 #planPanel .stats > div { padding: 6px 10px; }
 #planPanel .stats b { font-size: 15px; }
-#planPanel .plan-info { padding-bottom: 4px; }
+#planPanel .plan-info { padding: 4px 0; }
 #planPanel .extra-btns { margin: 4px 0 0; gap: 6px; }
 #planPanel .extra-btns .btn { height: 34px; }
-/* Trennlinie vor Optionen · Mehr … · Mistkübel */
-#planPanel .plan-actions { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+/* Parameter · Route … · Mistkübel: ohne Trennlinie, knapp unter den Kennzahlen */
+#planPanel .plan-actions { margin-top: 6px; padding-top: 0; }
 #planPanel.collapsed .plan-actions { display: none; }
 #planPanel .plan-actions .btn { padding-top: 7px; padding-bottom: 7px; }
 #planPanel .plan-actions .btn.primary { padding-top: 10px; padding-bottom: 10px; }
@@ -324,7 +323,7 @@ body[data-tab="plan"] .plan-chip { display: none; }
 .disclosure::after { content: "▾"; color: var(--muted); transition: transform .15s; }
 .disclosure.open::after { transform: rotate(180deg); }
 .elev-wrap { position: relative; height: 140px; }
-.elev-wrap canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.elev-wrap canvas { width: 100%; height: 100%; display: block; touch-action: none; --elev-bg: var(--bg); }
 .elev-tip { position: absolute; pointer-events: none; background: rgba(33,37,41,.88); color: #fff; font-size: 12px; padding: 3px 7px; border-radius: 6px; opacity: 0; white-space: nowrap; }
 .elev-tip.show { opacity: 1; }
 .slope-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--muted); margin: 6px 0 4px; }
@@ -374,10 +373,16 @@ body[data-tab="plan"] .plan-chip { display: none; }
 .route-chip[hidden] { display: none; }
 .route-chip .sw { width: 14px; height: 5px; border-radius: 3px; flex: none; }
 
-/* Planen eingeklappt: Fortbewegungsart klein anzeigen */
-.plan-mode { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--primary);
-  background: var(--primary-soft); border-radius: 12px; padding: 2px 9px; margin: 0 0 6px; }
-.panel:not(.collapsed) .plan-mode { display: none; }
+/* Planen: Bewegungsart links, Kartenebenen und ganze Route rechts, knapp über dem Panel */
+.plan-chrome { position: absolute; left: 12px; right: 12px; bottom: calc(var(--plan-h, 160px) + 12px); z-index: 3;
+  display: none; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+body[data-tab="plan"] .plan-chrome { display: flex; }
+.plan-chrome > * { pointer-events: auto; }
+.plan-fabs { display: flex; flex-direction: column; gap: 10px; }
+.plan-profile { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px 0 12px; border: 0; border-radius: 20px;
+  background: var(--bg); color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,.2); font-size: 14px; max-width: 60vw; }
+.plan-profile b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-profile svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Touren: Listen ---------- */
 .pane-actions { padding: 8px 16px; display: flex; justify-content: center; }
@@ -455,7 +460,7 @@ body.hide-plan-markers .wp-marker { display: none; }
 
 /* Ganze Route/Tour zeigen */
 .fit-fab { position: absolute; top: calc(12px + var(--safe-top)); right: 12px; z-index: 3; display: none; }
-body[data-tab="plan"] .fit-fab, body[data-tab="tour"] .fit-fab { display: flex; }
+body[data-tab="tour"] .fit-fab { display: flex; }
 
 
 /* ---------- Navigation ---------- */
@@ -535,6 +540,7 @@ body.night .banner { background: #3a3020; border-color: #5c4a28; color: var(--te
 body.night .poi-ico, body.night .cat-btn, body.night .search-chip { background: var(--bg2); color: var(--text); }
 body.night #tourNote .note.warn-box { background: #3a3020; }
 body.night input, body.night select, body.night textarea { background: var(--bg2); color: var(--text); border-color: var(--line); }
+body.night .search-head input { background: transparent; }   /* Suchzeile: keine eigene Fläche */
 body.night .tour-marker, body.night .wp-marker { box-shadow: 0 1px 4px rgba(0,0,0,.7); }
 body.night .nav-banner { box-shadow: 0 4px 16px rgba(0,0,0,.5); }
 body.night .me-dot { box-shadow: 0 0 0 2px #1b2026; }
@@ -838,7 +844,7 @@ body.night .tp-busy { background: rgba(20,24,30,.85); }
 .stat-trash svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* noch nichts geplant: keine leere Fläche über den Knöpfen */
 #planPanel:not(.collapsed) .plan-info.empty { display: none; }
-#planPanel:not(.collapsed) .plan-info.empty + .extra-btns[hidden] + .panel-sub[hidden] { display: none; }
+#planPanel:not(.collapsed) .plan-info.empty + .panel-sub[hidden] { display: none; }
 
 /* Knöpfe mit Symbol, breite Knöpfe im Blatt */
 #sheetActions .btn.wide { flex-basis: 100%; }
@@ -952,3 +958,7 @@ html[lang="en"] [data-lang-block="de"] { display: none !important; }
 .help-toc { margin: 6px 0 4px; padding-left: 22px; }
 .help-toc li { margin: 4px 0; }
 .help-toc a { color: var(--primary); text-decoration: none; }
+.search-scope button { font-size: 13px; padding: 8px 4px; }
+.along-dist { margin: 0 16px 6px; font-size: 12.5px; }
+.along-dist .seg { margin: 4px 0 0; }
+.along-dist .seg button { font-size: 13px; padding: 6px 2px; }

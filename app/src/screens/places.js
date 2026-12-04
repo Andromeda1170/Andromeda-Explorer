@@ -11,7 +11,7 @@ import {
 } from "../core/placestore.js";
 import { getSettings, onSettingChange } from "../core/settings.js";
 import { onMapReady } from "../core/offlinemap.js";
-import { drawEmojiIcon } from "../core/poicats.js";
+import { drawEmojiIcon, registerIconMaker } from "../core/poicats.js";
 import { imageData } from "../core/osmc.js";
 import { lastPosition } from "../core/location.js";
 import { tx } from "../core/tx.js";
@@ -24,7 +24,10 @@ const EMOJIS = ["⭐", "❤️", "🏠", "🏕️", "⛰️", "💧", "🍽️",
 /* ---------- Karte ---------- */
 function iconId(emoji) {
   const id = `sp:${emoji}`;
-  if (!ctx.map.hasImage(id)) ctx.map.addImage(id, imageData(drawEmojiIcon(emoji, COLOR, 44)), { pixelRatio: 2 });
+  if (!ctx.map.hasImage(id)) {
+    ctx.map.addImage(id, imageData(drawEmojiIcon(emoji, COLOR, 44)), { pixelRatio: 2 });
+    registerIconMaker("sp:", sid => drawEmojiIcon(sid.slice(3), COLOR, 44));
+  }
   return id;
 }
 function updateLayer() {
@@ -60,7 +63,7 @@ export function placeForSheet(p) {
 
 /* ---------- Speichern / Bearbeiten ---------- */
 function catOptions(sel) {
-  return listCats().map(c => `<option value="${c.id}"${c.id === sel ? " selected" : ""}>${c.emoji} ${escapeHtml(c.name)}</option>`).join("")
+  return listCats().map(c => `<option value="${escapeHtml(c.id)}"${c.id === sel ? " selected" : ""}>${escapeHtml(c.emoji)} ${escapeHtml(c.name)}</option>`).join("")
     + `<option value="__new">＋ Neue Kategorie …</option>`;
 }
 
@@ -163,15 +166,15 @@ function renderList() {
   const cats = listCats();
   if (showCat && !cats.some(c => c.id === showCat)) showCat = null;
   $("placesCats").innerHTML = `<button type="button" data-cat="" class="${showCat ? "" : "active"}">Alle</button>`
-    + cats.map(c => `<button type="button" data-cat="${c.id}" class="${showCat === c.id ? "active" : ""}">${c.emoji} ${escapeHtml(c.name)}</button>`).join("")
+    + cats.map(c => `<button type="button" data-cat="${escapeHtml(c.id)}" class="${showCat === c.id ? "active" : ""}">${escapeHtml(c.emoji)} ${escapeHtml(c.name)}</button>`).join("")
     + `<button type="button" data-manage="1">⚙ Kategorien</button>`;
   const items = listPlaces(showCat);
   $("placesEmpty").hidden = items.length > 0;
   $("placesList").innerHTML = items.map(p => {
     const c = getCat(p.cat);
     const sub = [showCat ? "" : c.name, p.ctx, fmtKm(distKm(p))].filter(Boolean).join(" · ");
-    return `<li data-id="${p.id}"><span class="pl-ico">${c.emoji}</span><span class="grow"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(sub)}</small></span>
-      <button type="button" class="pl-more" data-edit="${p.id}" aria-label="Bearbeiten">⋯</button></li>`;
+    return `<li data-id="${escapeHtml(p.id)}"><span class="pl-ico">${escapeHtml(c.emoji)}</span><span class="grow"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(sub)}</small></span>
+      <button type="button" class="pl-more" data-edit="${escapeHtml(p.id)}" aria-label="Bearbeiten">⋯</button></li>`;
   }).join("");
 }
 

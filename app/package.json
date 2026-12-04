@@ -1,6 +1,6 @@
 {
   "name": "andromeda-explorer-app",
-  "version": "0.11.86",
+  "version": "0.11.97",
   "private": true,
   "description": "Andromeda-Explorer for Android: offline route planning and navigation with BRouter",
   "license": "GPL-3.0-or-later",

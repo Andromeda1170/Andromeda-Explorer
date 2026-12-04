@@ -2,6 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<!-- Grundschutz: keine Plugins, kein <base>, keine Formular-Ziele, keine Frames.
+     Skripte werden nicht eingeschränkt, weil Capacitor auf Android seine
+     Brücke als Inline-Skript einfügt; Schutz davor leistet das Escapen. -->
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#ffffff">
 <title>Andromeda-Explorer</title>
@@ -40,6 +44,19 @@
       <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
     </button>
 
+    <!-- Planer: Bewegungsart links, Kartenebenen und ganze Route rechts, über dem Panel -->
+    <div id="planChrome" class="plan-chrome">
+      <button id="planProfile" class="plan-profile" type="button" aria-label="Bewegungsart wählen"></button>
+      <div class="plan-fabs">
+        <button class="fab" id="planLayers" type="button" title="Kartenebenen" aria-label="Kartenebenen">
+          <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+        </button>
+        <button class="fab" id="planFit" type="button" title="Ganze Route zeigen" aria-label="Ganze Route zeigen">
+          <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
+        </button>
+      </div>
+    </div>
+
     <!-- Planer (Bereich „Planen“) -->
     <!-- Suche (über der Karte) -->
     <section id="searchScreen" class="search-screen" hidden>
@@ -72,14 +89,9 @@
     <section id="planPanel" class="panel" hidden>
       <div class="panel-head" id="planHead">
         <button id="planToggle" class="grabber" type="button" aria-label="Ein-/ausklappen"></button>
-        <div id="planActivities" class="seg-scroll"></div>
       </div>
       <div class="panel-body" id="planBody">
         <div id="planInfo" class="plan-info"></div>
-        <div id="planExtras" class="extra-btns" hidden>
-          <button class="btn" id="planElevToggle" type="button">Höhenprofil</button>
-          <button class="btn" id="planWaysToggle" type="button">Wege &amp; Untergrund</button>
-        </div>
         <!-- Höhenprofil bzw. Wege & Untergrund allein im Panel, Pfeil zurück -->
         <div id="planSub" class="panel-sub" hidden>
           <div class="sub-head"><button id="planSubBack" class="icon-btn" type="button" aria-label="Zurück">
@@ -100,7 +112,7 @@
       </div>
       <div class="plan-actions">
         <button class="btn" id="planOptions" type="button">Parameter</button>
-        <button class="btn" id="planMore" type="button">Mehr …</button>
+        <button class="btn" id="planMore" type="button">Route …</button>
         <button class="btn ico" id="planClear" type="button" aria-label="Route löschen" title="Route löschen">
           <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
         <button class="btn primary" id="planNav" type="button">Navigieren</button>
@@ -224,7 +236,7 @@
         <div id="routesEmpty" class="empty">
           <div class="empty-icon">📌</div>
           <h2>Noch keine geplanten Routen</h2>
-          <p>Speichern im Planer unter „Mehr …“ → „Route speichern“.</p>
+          <p>Speichern im Planer unter „Route …“ → „Route speichern“.</p>
         </div>
       </div>
       <div id="toursPane-discover" hidden>
@@ -367,7 +379,7 @@
           <h2 class="set-h">Erweitert</h2>
           <div class="set-group">
             <button class="set-row" id="moreSegments" type="button"><span class="set-text">Eigene Kartensegmente<small>Einbindung selbst erstellter Kartensegmente</small></span><span class="chev">›</span></button>
-            <label class="set-row"><span class="set-text">Automatische Zwischenpunkte zeigen<small>Anzeige der beim Nachplanen und beim Planen entlang markierter Wege gesetzten Punkte; im Planer unter „Mehr …“ für jede Route einzeln umschaltbar</small></span><input type="checkbox" class="switch" id="setPlanShowAuto"></label>
+            <label class="set-row"><span class="set-text">Automatische Zwischenpunkte zeigen<small>Anzeige der beim Nachplanen und beim Planen entlang markierter Wege gesetzten Punkte; im Planer unter „Route …“ für jede Route einzeln umschaltbar</small></span><input type="checkbox" class="switch" id="setPlanShowAuto"></label>
             <button class="set-row" id="setProfiles" type="button"><span class="set-text">Eigene BRouter-Profile<small>Einbindung eigener .brf-Profile in den Planer</small></span><span class="chev">›</span></button>
             <button class="set-row" id="setTourhosts" type="button"><span class="set-text">Tourhoster<small>Server, an den TourPacks hochgeladen werden</small></span><span class="chev">›</span></button>
             <div class="set-row set-col">

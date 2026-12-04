@@ -17,12 +17,16 @@ import java.util.Map;
  *          "*" = Tag muss vorhanden sein, "~x" = Wert enthält x (ohne Groß/klein)
  * exclude: Tags, die ein Objekt ausschließen
  * minzoom: ab welcher Zoomstufe der Punkt in der Karte steht
+ * merge:   Punkte dieser Art im Umkreis (Meter) zu einem zusammenfassen,
+ *          wenn einer keinen Namen hat oder beide gleich heißen
+ *          (mehrere Plätze eines Tennisvereins, Gebäude einer Schule)
  */
 final class PoiCategories {
 
     static final class Cat {
         final String id;
         final int minzoom, priority;
+        int mergeM = 0;
         final List<Map<String, String>> match = new ArrayList<>();
         final Map<String, String> exclude = new HashMap<>();
 
@@ -43,9 +47,16 @@ final class PoiCategories {
             for (int i = 0; i + 1 < kv.length; i += 2) exclude.put(kv[i], kv[i + 1]);
             return this;
         }
+
+        Cat merge(int meters) {
+            mergeM = meters;
+            return this;
+        }
     }
 
     static final String NOT_PUBLIC = "private|no";
+    /** Skilifte (Linien): als Punkt an der Talstation, siehe OsmRoutes.readPois */
+    static final String LIFTS = "chair_lift|drag_lift|t-bar|j-bar|platter|rope_tow|magic_carpet|mixed_lift";
     static final List<Cat> ALL = new ArrayList<>();
 
     private static Cat c(String id, int minzoom, int priority) {
@@ -126,6 +137,69 @@ final class PoiCategories {
         c("charging", 14, 70).m("amenity", "charging_station", "bicycle", "yes").x("access", NOT_PUBLIC);
         c("atm", 14, 75).m("amenity", "atm").m("amenity", "bank", "atm", "yes");
         c("fuel", 14, 65).m("amenity", "fuel");
+        // --- Sport & Freizeit (nicht in der Website-Umgebungssuche) ---
+        // Schwimmbad: benannte Becken, Bäder und Sportanlagen mit Schwimmen;
+        // unbenannte swimming_pool sind fast immer private Gartenpools
+        c("pool", 14, 45).m("leisure", "water_park").m("leisure", "sports_centre", "sport", "~swimming")
+                .m("leisure", "swimming_pool", "name", "*").x("access", "private|no|customers").merge(200);
+        c("golf", 13, 40).m("leisure", "golf_course").x("access", NOT_PUBLIC).merge(300);
+        c("ski_lift", 13, 35).m("aerialway", LIFTS);
+        c("zoo", 13, 40).m("tourism", "zoo");
+        c("theme_park", 13, 40).m("tourism", "theme_park");
+        c("football", 14, 65).m("leisure", "pitch", "sport", "soccer|~soccer;|~;soccer").x("access", NOT_PUBLIC).merge(150);
+        c("tennis", 14, 70).m("leisure", "pitch", "sport", "tennis").x("access", NOT_PUBLIC).merge(150);
+        c("sports_centre", 14, 60).m("leisure", "sports_centre|stadium").x("access", NOT_PUBLIC).merge(150);
+        c("minigolf", 14, 70).m("leisure", "miniature_golf").x("access", NOT_PUBLIC);
+        // --- Öffentliches ---
+        c("cemetery", 14, 55).m("landuse", "cemetery").m("amenity", "grave_yard").merge(150);
+        c("school", 14, 55).m("amenity", "school").merge(150);
+        c("kindergarten", 14, 70).m("amenity", "kindergarten").merge(100);
+        c("university", 13, 45).m("amenity", "university|college").merge(300);
+        c("library", 14, 60).m("amenity", "library");
+        c("townhall", 14, 55).m("amenity", "townhall");
+        c("post_office", 14, 65).m("amenity", "post_office");
+        c("fire_station", 14, 70).m("amenity", "fire_station");
+        c("theatre", 14, 55).m("amenity", "theatre");
+        c("cinema", 14, 55).m("amenity", "cinema");
+    }
+
+    static boolean isLift(Map<String, String> tags) {
+        return valueMatches(LIFTS, tags.get("aerialway"));
+    }
+
+    /** Einzelnes Becken (auch mit Name wie „Sportbecken“): gehört meist zu einem Bad daneben */
+    static boolean isPart(Map<String, String> tags) {
+        return "swimming_pool".equals(tags.get("leisure"));
+    }
+
+    /** Punkte derselben Art nahe beieinander zusammenfassen (Kategorien mit merge).
+     *  Benannte zuerst, damit der Name bleibt; ein weiterer mit anderem Namen bleibt eigenständig. */
+    static List<OsmRoutes.Poi> mergeNearby(List<OsmRoutes.Poi> in) {
+        List<OsmRoutes.Poi> out = new ArrayList<>(in.size());
+        Map<String, List<double[]>> kept = new HashMap<>();      // Kategorie → [lon, lat, Namens-Hash]
+        // Reihenfolge: benannte Anlagen, dann benannte Becken in Bädern, dann unbenannte
+        List<OsmRoutes.Poi> weak = new ArrayList<>(), later = new ArrayList<>();
+        for (int pass = 0; pass < 3; pass++) {
+            for (OsmRoutes.Poi p : pass == 0 ? in : pass == 1 ? weak : later) {
+                Cat c = classify(p.tags);
+                if (c == null || c.mergeM <= 0) { if (pass == 0) out.add(p); continue; }
+                String name = p.tags.getOrDefault("name", "");
+                if (pass == 0 && name.isEmpty()) { later.add(p); continue; }
+                if (pass == 0 && isPart(p.tags)) { weak.add(p); continue; }
+                List<double[]> l = kept.computeIfAbsent(c.id, k -> new ArrayList<>());
+                double cos = Math.cos(Math.toRadians(p.lat)), r = c.mergeM / 111320.0;
+                boolean any = name.isEmpty() || pass == 1;     // Teil einer Anlage: jeder Nachbar zählt
+                boolean dup = false;
+                for (double[] q : l) {
+                    double dx = (q[0] - p.lon) * cos, dy = q[1] - p.lat;
+                    if (dx * dx + dy * dy < r * r && (any || q[2] == name.hashCode())) { dup = true; break; }
+                }
+                if (dup) continue;
+                l.add(new double[] { p.lon, p.lat, name.hashCode() });
+                out.add(p);
+            }
+        }
+        return out;
     }
 
     static boolean valueMatches(String want, String have) {

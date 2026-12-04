@@ -40,10 +40,19 @@ export const KIND_INFO = {
 };
 
 /* Kleinschreibung, Akzente weg, ß → ss, ae/oe/ue → a/o/u, Satzzeichen → Leerzeichen */
+const NON_ASCII = /[^\x00-\x7f]/;
 export function fold(s) {
-  return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/ß/g, "ss").replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u")
+  let t = String(s || "").toLowerCase();
+  // reines ASCII (die meisten Namen): Normalisieren und ß fallen weg
+  if (NON_ASCII.test(t)) t = t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss");
+  return t.replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u")
     .replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/* Suche entlang der Route: eingestellter Abstand (50 m bis 1 km) */
+export function alongKm() {
+  const v = +getSettings().alongKm;
+  return isFinite(v) && v > 0 ? Math.min(1, Math.max(0.05, v)) : 0.4;
 }
 
 /* ---------- Laden ---------- */
@@ -75,50 +84,102 @@ async function gunzipText(bytes) {
   return await new Response(stream).text();
 }
 
-function parse(text) {
-  const lines = text.split("\n");
-  const n = lines.length;
-  const ix = {
-    n: 0,
-    name: new Array(n), alt: new Array(n), kind: new Array(n), ctx: new Array(n),
-    fname: new Array(n), fctx: new Array(n), addr: new Array(n), tile: "",
-    lon: new Float64Array(n), lat: new Float64Array(n), ele: new Int16Array(n), rank: new Uint8Array(n),
-  };
-  const kinds = new Map(), ctxs = new Map();
-  const intern = (m, s) => { let v = m.get(s); if (v === undefined) { v = s; m.set(s, s); } return v; };
-  const fctxCache = new Map();
-  let k = 0;
-  for (let i = 0; i < n; i++) {
-    const line = lines[i];
-    if (!line || line.charCodeAt(0) === 35) continue;     // "#"
-    const f = line.split("\t");
-    if (f.length < 8) continue;
-    ix.name[k] = f[0];
-    ix.alt[k] = f[1];
-    ix.kind[k] = intern(kinds, f[2]);
-    ix.lon[k] = +f[3];
-    ix.lat[k] = +f[4];
-    ix.ele[k] = f[5] === "" ? -32768 : Math.max(-32767, Math.min(32767, +f[5]));
-    ix.ctx[k] = intern(ctxs, f[6]);
-    ix.rank[k] = +f[7] || 0;
-    if (f.length > 8 && f[8]) ix.addr[k] = f[8];
-    ix.fname[k] = f[0] ? " " + fold(f[1] ? f[0] + " " + f[1].replace(/\|/g, " ") : f[0]) : "";
-    let fc = fctxCache.get(f[6]);
-    if (fc === undefined) { fc = f[6] ? " " + fold(f[6]) : ""; fctxCache.set(f[6], fc); }
-    ix.fctx[k] = fc;
-    k++;
-  }
-  ix.n = k;
+/* Dem Browser zwischendurch Zeit für Eingaben und Zeichnen lassen.
+ * Eine Suchdatei hat leicht eine Million Zeilen; in einem Stück
+ * verarbeitet, hängt die Oberfläche am Handy mehrere Sekunden. */
+const SLICE_MS = 12;
+// setTimeout statt scheduler.yield: dazwischen kommt auch das Zeichnen dran
+const pause = () => new Promise(r => setTimeout(r, 0));
+
+function newIndex() {
+  return { n: 0, name: [], alt: [], kind: [], ctx: [], fname: [], fctx: [], addr: [], tile: "",
+    lon: [], lat: [], ele: [], rank: [], _kinds: new Map(), _ctxs: new Map(), _fctx: new Map() };
+}
+function addLine(ix, line) {
+  if (!line || line.charCodeAt(0) === 35) return;     // "#"
+  const f = line.split("\t");
+  if (f.length < 8) return;
+  const k = ix.n;
+  const intern = (m, v) => { const o = m.get(v); if (o !== undefined) return o; m.set(v, v); return v; };
+  ix.name[k] = f[0];
+  ix.alt[k] = f[1];
+  ix.kind[k] = intern(ix._kinds, f[2]);
+  ix.lon[k] = +f[3];
+  ix.lat[k] = +f[4];
+  ix.ele[k] = f[5] === "" ? -32768 : Math.max(-32767, Math.min(32767, +f[5]));
+  ix.ctx[k] = intern(ix._ctxs, f[6]);
+  ix.rank[k] = +f[7] || 0;
+  ix.addr[k] = f.length > 8 && f[8] ? f[8] : undefined;
+  ix.fname[k] = f[0] ? " " + fold(f[1] ? f[0] + " " + f[1].replace(/\|/g, " ") : f[0]) : "";
+  let fc = ix._fctx.get(f[6]);
+  if (fc === undefined) { fc = f[6] ? " " + fold(f[6]) : ""; ix._fctx.set(f[6], fc); }
+  ix.fctx[k] = fc;
+  ix.n = k + 1;
+}
+function finishIndex(ix) {
+  ix.lon = Float64Array.from(ix.lon); ix.lat = Float64Array.from(ix.lat);
+  ix.ele = Int16Array.from(ix.ele); ix.rank = Uint8Array.from(ix.rank);
+  delete ix._kinds; delete ix._ctxs; delete ix._fctx;
   return ix;
+}
+
+/* Text (ganz oder in Stücken aus einem Strom) zeilenweise einlesen, mit Pausen */
+async function parseStream(chunks) {
+  const ix = newIndex();
+  let rest = "", t0 = performance.now();
+  for await (const chunk of chunks) {
+    const text = rest + chunk;
+    let pos = 0;
+    for (;;) {
+      const nl = text.indexOf("\n", pos);
+      if (nl < 0) break;
+      addLine(ix, text.slice(pos, nl));
+      pos = nl + 1;
+      if (((ix.n & 1023) === 0) && performance.now() - t0 > SLICE_MS) { await pause(); t0 = performance.now(); }
+    }
+    rest = text.slice(pos);
+  }
+  if (rest) addLine(ix, rest);
+  return finishIndex(ix);
+}
+async function* streamChunks(stream) {
+  const rd = stream.getReader();
+  for (;;) { const { done, value } = await rd.read(); if (done) return; yield value; }
+}
+
+/* Datei direkt über den lokalen Server des WebViews lesen: kein base64
+ * über die Brücke, Entpacken und Dekodieren laufen nebenher */
+let rootDir = null;
+async function openStream(path) {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    if (rootDir == null) rootDir = (await Tiles.getInfo()).root || "";
+    if (!rootDir) return null;
+    const r = await fetch(Capacitor.convertFileSrc("file://" + rootDir + "/" + path));
+    if (!r.ok || !r.body) return null;
+    return r.body;
+  } catch { return null; }
+}
+
+async function readIndex(name) {
+  const path = pathFor(name, "search");
+  const body = await openStream(path);
+  if (body) {
+    try {
+      return await parseStream(streamChunks(body.pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream())));
+    } catch (e) { console.warn("Suchdatei direkt lesen", name, e); }
+  }
+  const bytes = await readWhole(path);
+  if (!bytes) return null;
+  return parseStream([await gunzipText(bytes)]);
 }
 
 function loadIndex(name) {
   let p = indexes.get(name);
   if (!p) {
     p = (async () => {
-      const bytes = await readWhole(pathFor(name, "search"));
-      if (!bytes) return null;
-      const ix = parse(await gunzipText(bytes));
+      const ix = await readIndex(name);
+      if (!ix) return null;
       ix.tile = name;
       return ix;
     })().catch(e => { console.warn("Suchdatei", name, e); indexes.delete(name); return null; });
@@ -279,6 +340,23 @@ export async function searchNearby(cats, center, wanted = 20) {
   while (radius < NEARBY_MAX_KM && found.filter(f => f.d <= radius).length < wanted) radius = Math.min(NEARBY_MAX_KM, radius * 1.6);
   const out = found.filter(f => f.d <= radius).slice(0, NEARBY_MAX).map(f => item(f.ix, f.i, center));
   return { items: out, radius };
+}
+
+/* Kategorien im sichtbaren Kartenausschnitt (w, s, e, n), nach Abstand zur Kartenmitte */
+export async function searchInBounds(cats, bounds, center) {
+  const set = new Set(cats);
+  const [w, sLat, e, n] = bounds;
+  const found = [];
+  for (const ix of await allIndexes()) {
+    for (let i = 0; i < ix.n; i++) {
+      if (!set.has(ix.kind[i])) continue;
+      const lon = ix.lon[i], lat = ix.lat[i];
+      if (lon < w || lon > e || lat < sLat || lat > n) continue;
+      found.push({ ix, i, d: distKm(center[0], center[1], lon, lat) });
+    }
+  }
+  found.sort((a, b) => a.d - b.d);
+  return { items: found.slice(0, NEARBY_MAX).map(f => item(f.ix, f.i, center)), total: found.length };
 }
 
 /* ---------- Online (über den eigenen Server) ---------- */
@@ -474,7 +552,7 @@ export async function searchSmart(pq, env, wanted = 20) {
     const coords = env.route.coords;
     const cum = [0];
     for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + distKm(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
-    const corridor = pq.radius != null ? Math.min(5, pq.radius) : 0.3;
+    const corridor = pq.radius != null ? Math.min(5, pq.radius) : alongKm();
     let w = 180, s = 90, e = -180, n = -90;
     for (const c of coords) { w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]); }
     const m = corridor / 111 * 1.6;

@@ -1,6 +1,6 @@
 /* Karte (Startbildschirm): Position, Long-Press-Menü, Hinweis auf
  * fehlende Offline-Karte, Platzhalter für Suche und Aufnahme. */
-import { $, openSheet, closeSheet, comingSoon } from "../core/ui.js";
+import { $, openSheet, closeSheet, comingSoon, escapeHtml } from "../core/ui.js";
 import { showPlace } from "./mapinfo.js";
 import { locate, lastPosition } from "../core/location.js";
 import { tileNameFor } from "../core/tilemath.js";
@@ -105,8 +105,8 @@ export function updateBanner() {
     const sha = mapUpdateSha(name);
     if (!sha || getSettings().mapUpdateHint === false || isUpdateDismissed(name, sha)) { el.hidden = true; return; }
     const label = getManifest()?.tiles[name]?.label?.[uiLang()] || name;
-    el.innerHTML = `<span>Für <b>${label}</b> gibt es eine neuere Karte.</span><button data-tile="${name}">Aktualisieren</button>`
-      + `<button class="banner-x" data-dismiss="${name}" data-sha="${sha}" aria-label="Hinweis schließen">✕</button>`;
+    el.innerHTML = `<span>Für <b>${escapeHtml(label)}</b> gibt es eine neuere Karte.</span><button data-tile="${escapeHtml(name)}">Aktualisieren</button>`
+      + `<button class="banner-x" data-dismiss="${escapeHtml(name)}" data-sha="${escapeHtml(sha)}" aria-label="Hinweis schließen">✕</button>`;
     el.hidden = false;
     return;
   }
@@ -114,13 +114,13 @@ export function updateBanner() {
   const m = getManifest();
   const label = m?.tiles[name]?.label?.[uiLang()] || name;
   if (st === "available") {
-    el.innerHTML = `<span>Hier ist keine Offline-Karte installiert.</span><button data-tile="${name}">Herunterladen</button>`;
+    el.innerHTML = `<span>Hier ist keine Offline-Karte installiert.</span><button data-tile="${escapeHtml(name)}">Herunterladen</button>`;
   } else if (st === "downloading") {
-    el.innerHTML = `<span>Karte <b>${label}</b> wird geladen …</span><button data-tile="${name}">Ansehen</button>`;
+    el.innerHTML = `<span>Karte <b>${escapeHtml(label)}</b> wird geladen …</span><button data-tile="${escapeHtml(name)}">Ansehen</button>`;
   } else {
     el.innerHTML = m
       ? `<span>Für diesen Bereich gibt es noch keine Offline-Karte.</span>`
-      : `<span>Kartenkatalog noch nicht geladen.</span><button data-tile="${name}">Karten</button>`;
+      : `<span>Kartenkatalog noch nicht geladen.</span><button data-tile="${escapeHtml(name)}">Karten</button>`;
   }
   el.hidden = false;
 }

@@ -1,9 +1,11 @@
 /* Gespeicherte Planungen („Meine Routen“), lokal im Gerät */
+import { isSafeId, safeId, safeText } from "./safe.js";
+
 const KEY = "ae.routes";
 const listeners = new Set();
 
 function load() {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+  try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v.filter(r => r && isSafeId(r.id)) : []; } catch { return []; }
 }
 function save(list) {
   localStorage.setItem(KEY, JSON.stringify(list));
@@ -50,6 +52,11 @@ export function onRoutesChange(fn) { listeners.add(fn); return () => listeners.d
 export function addRoutes(entries) {
   const list = load();
   const ids = new Set(list.map(r => r.id));
-  for (const e of entries) if (e && e.id && !ids.has(e.id)) { list.push(e); ids.add(e.id); }
+  for (const e of entries) {
+    if (!e || !Array.isArray(e.points) || ids.has(e.id)) continue;
+    const id = safeId(e.id, "r");
+    list.push({ ...e, id, name: safeText(e.name, 80), activity: /^[A-Za-z0-9_]{1,40}$/.test(e.activity || "") ? e.activity : "hiking" });
+    ids.add(id);
+  }
   save(list);
 }

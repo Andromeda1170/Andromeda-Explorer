@@ -1098,7 +1098,7 @@ export function navigateTo(lonlat, name = "") {
   if (!me) { toast("Noch keine Position. Bitte kurz warten oder den Standort einschalten."); return; }
   if (N) { detourTo(lonlat, name); return; }
   const acts = Object.entries(ACTIVITIES).map(([id, a]) =>
-    `<button type="button" class="menu-item" data-act="${id}"><span>${a.icon}</span>${escapeHtml(a.label)}</button>`).join("");
+    `<button type="button" class="menu-item" data-act="${escapeHtml(id)}"><span>${escapeHtml(a.icon)}</span>${escapeHtml(a.label)}</button>`).join("");
   openSheet({ title: name ? `Zu „${name}“ navigieren` : "Hierher navigieren", html: `<div class="menu-list">${acts}</div>` });
   $("sheetBody").querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", async () => {
     closeSheet();

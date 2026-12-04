@@ -30,7 +30,7 @@ export function planDefaultsSheet(onChange) {
     const f = $("pdFitness");
     if (f) draft.fitness = parseFloat(f.value) || draft.fitness;
   };
-  const chips = () => ARTS().map(k => `<button type="button" data-art="${k}" class="${k === art ? "active" : ""}">${ACTIVITIES[k].icon} ${escapeHtml(ACTIVITIES[k].label)}</button>`).join("");
+  const chips = () => ARTS().map(k => `<button type="button" data-art="${escapeHtml(k)}" class="${k === art ? "active" : ""}">${escapeHtml(ACTIVITIES[k].icon)} ${escapeHtml(ACTIVITIES[k].label)}</button>`).join("");
 
   openSheet({
     title: "Standard-Planungsparameter",

@@ -1,4 +1,6 @@
 /* Gespeicherte Orte mit eigenen Kategorien (im Gerät, localStorage). */
+import { isSafeId, safeId, safeText, safeEmoji } from "./safe.js";
+
 const KEY = "ae.places";
 const DEFAULT_CATS = [{ id: "fav", name: "Favoriten", emoji: "⭐" }];
 const listeners = new Set();
@@ -6,7 +8,13 @@ const listeners = new Set();
 function load() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (v && Array.isArray(v.items) && Array.isArray(v.cats) && v.cats.length) return v;
+    if (v && Array.isArray(v.items) && Array.isArray(v.cats)) {
+      // bereinigen (auch ältere oder aus Sicherungen übernommene Stände)
+      const cats = v.cats.filter(c => c && isSafeId(c.id)).map(c => ({ ...c, name: safeText(c.name, 60) || "Kategorie", emoji: safeEmoji(c.emoji) }));
+      const items = v.items.filter(p => p && isSafeId(p.id) && isFinite(p.lat) && isFinite(p.lon))
+        .map(p => ({ ...p, name: safeText(p.name, 120), note: safeText(p.note, 1000), ctx: safeText(p.ctx, 120), kind: safeText(p.kind, 40) }));
+      if (cats.length) return { ...v, cats, items };
+    }
   } catch {}
   return { cats: DEFAULT_CATS.map(c => ({ ...c })), items: [] };
 }
@@ -90,9 +98,10 @@ export function importPlaces(src) {
   const catMap = new Map();
   for (const c of (src && src.cats) || []) {
     if (!c || !c.id) continue;
-    const same = data.cats.find(x => x.id === c.id) || data.cats.find(x => x.name === c.name);
+    const name = safeText(c.name, 60) || "Kategorie";
+    const same = data.cats.find(x => x.id === c.id) || data.cats.find(x => x.name === name);
     if (same) catMap.set(c.id, same.id);
-    else { const n = { id: c.id, name: String(c.name || "Kategorie").slice(0, 60), emoji: c.emoji || "📍" }; data.cats.push(n); catMap.set(c.id, n.id); }
+    else { const n = { id: safeId(c.id, "c"), name, emoji: safeEmoji(c.emoji) }; data.cats.push(n); catMap.set(c.id, n.id); }
   }
   let added = 0, skipped = 0;
   for (const p of (src && src.items) || []) {
@@ -100,7 +109,8 @@ export function importPlaces(src) {
     const dup = data.items.find(x => x.id === p.id) ||
       data.items.find(x => Math.abs(x.lat - p.lat) < 0.0001 && Math.abs(x.lon - p.lon) < 0.00015 && x.name === p.name);
     if (dup) { skipped++; continue; }
-    data.items.push({ ...p, lat: +p.lat, lon: +p.lon, cat: catMap.get(p.cat) || data.cats[0].id });
+    data.items.push({ ...p, id: safeId(p.id, "p"), name: safeText(p.name, 120), note: safeText(p.note, 1000), ctx: safeText(p.ctx, 120),
+      kind: safeText(p.kind, 40), lat: +p.lat, lon: +p.lon, cat: catMap.get(p.cat) || data.cats[0].id });
     added++;
   }
   save();

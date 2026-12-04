@@ -300,7 +300,7 @@ export function pickFromList({ title, items, placeholder = "Suchen …", onPick,
     }).join("") : "";
     const up = cur ? `<button type="button" class="menu-item" data-pup><span>‹</span><span class="grow"><b>📁 ${escapeHtml(cur.name)}</b><small>Zurück zu allen</small></span></button>` : "";
     $("ltPickList").innerHTML = up + fRows + (list.length
-      ? list.slice(0, 200).map(it => `<button type="button" class="menu-item" data-pid="${escapeHtml(it.id)}">${it.icon ? `<span>${it.icon}</span>` : ""}<span class="grow">${escapeHtml(it.title)}<small>${escapeHtml(it.sub || "")}</small></span></button>`).join("")
+      ? list.slice(0, 200).map(it => `<button type="button" class="menu-item" data-pid="${escapeHtml(it.id)}">${it.icon ? `<span>${escapeHtml(it.icon)}</span>` : ""}<span class="grow">${escapeHtml(it.title)}<small>${escapeHtml(it.sub || "")}</small></span></button>`).join("")
       : fRows ? "" : `<p class="muted">Nichts gefunden.</p>`);
     const fe = $("ltPickF");
     if (fe) fe.querySelectorAll("[data-pflt]").forEach(b => b.classList.toggle("active", b.dataset.pflt === st.f));

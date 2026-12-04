@@ -1,5 +1,14 @@
-/* Auf der Karte standardmäßig aus (sehr viele Punkte); in der Suche immer da */
-export const POI_DEFAULT_OFF = ["bench", "playground", "wayside"];
+/* Auf der Karte standardmäßig aus (sehr viele Punkte oder selten gesucht);
+ * in der Suche immer da */
+export const POI_DEFAULT_OFF = ["bench", "playground", "wayside",
+  "zoo", "theme_park", "sports_centre", "minigolf", "kindergarten", "townhall", "post_office", "fire_station", "theatre", "cinema"];
+
+/* Kategorien, die mit einem App-Update dazugekommen sind: wer schon eine
+ * eigene Auswahl gespeichert hat, bekommt die mit Standard „aus“ dazu
+ * (siehe offlinemap.js, hiddenPois). Neue Kategorien hier anhängen. */
+export const POI_ADDED = { 2: ["pool", "golf", "ski_lift", "zoo", "theme_park", "football", "tennis", "sports_centre", "minigolf",
+  "cemetery", "school", "kindergarten", "university", "library", "townhall", "post_office", "fire_station", "theatre", "cinema"] };
+export const POI_CATS_VERSION = 2;
 
 /* POI-Kategorien zur Anzeige — gleiche IDs, Symbole und Gruppenfarben wie
  * die Umgebungssuche der Website (www/scripts/nav/constants.js); die App hat
@@ -15,6 +24,9 @@ export const POI_GROUPS = {
   sights: { label: "Sehenswertes", color: "#8d5524" },
   health: { label: "Gesundheit & Notfall", color: "#c0392b" },
   transport: { label: "Verkehr & Service", color: "#455a64" },
+  // ohne Kachel in der Suche („tiles: false“): nur Textsuche und Kartenebenen
+  sport: { label: "Sport & Freizeit", color: "#00897b", tiles: false },
+  public: { label: "Öffentliches", color: "#5c6bc0", tiles: false },
 };
 
 export const POI_CATS = {
@@ -68,6 +80,25 @@ export const POI_CATS = {
   charging: { group: "transport", emoji: "🔌", label: "E-Bike laden" },
   atm: { group: "transport", emoji: "🏧", label: "Bankomat" },
   fuel: { group: "transport", emoji: "⛽", label: "Tankstelle" },
+  pool: { group: "sport", emoji: "🏊", label: "Schwimmbad" },
+  golf: { group: "sport", emoji: "⛳", label: "Golfplatz" },
+  ski_lift: { group: "sport", emoji: "🎿", label: "Skilift" },
+  football: { group: "sport", emoji: "⚽", label: "Fußballplatz" },
+  tennis: { group: "sport", emoji: "🎾", label: "Tennisplatz" },
+  sports_centre: { group: "sport", emoji: "🏟️", label: "Sportanlage" },
+  minigolf: { group: "sport", emoji: "🏌️", label: "Minigolf" },
+  zoo: { group: "sport", emoji: "🦁", label: "Zoo & Tierpark" },
+  theme_park: { group: "sport", emoji: "🎢", label: "Freizeitpark" },
+  cemetery: { group: "public", emoji: "🪦", label: "Friedhof" },
+  school: { group: "public", emoji: "🏫", label: "Schule" },
+  kindergarten: { group: "public", emoji: "🧸", label: "Kindergarten" },
+  university: { group: "public", emoji: "🎓", label: "Uni & Hochschule" },
+  library: { group: "public", emoji: "📚", label: "Bibliothek" },
+  townhall: { group: "public", emoji: "🏢", label: "Gemeindeamt" },
+  post_office: { group: "public", emoji: "📮", label: "Post" },
+  fire_station: { group: "public", emoji: "🚒", label: "Feuerwehr" },
+  theatre: { group: "public", emoji: "🎭", label: "Theater" },
+  cinema: { group: "public", emoji: "🎬", label: "Kino" },
 };
 
 export function poiInfo(cat) {
@@ -86,6 +117,63 @@ export function drawPoiIcon(cat, S = 44) {
   return drawEmojiIcon(emoji, color, S);
 }
 
+/* ---------- Nachtmodus ----------
+ * Die Karte wird nachts per CSS-Filter umgekehrt (styles.css:
+ * invert(.9) hue-rotate(180deg) brightness(.95) contrast(.92) saturate(.85)).
+ * Der weiße Kreis soll dabei dunkel werden, das Emoji aber aussehen wie
+ * sonst. Darum wird nur das Emoji vorab mit der Umkehrung dieses Filters
+ * gezeichnet; der Filter macht daraus wieder die ursprünglichen Farben
+ * (so weit der Filter sie erreichen kann). */
+const NIGHT_FILTER = (() => {
+  const mul = (A, B) => A.map((row, i) => [0, 1, 2].map(j => row[0] * B[0][j] + row[1] * B[1][j] + row[2] * B[2][j]));
+  const mv = (A, v) => A.map(row => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+  const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const sc = k => I.map(r => r.map(x => x * k));
+  // Schritte als affine Abbildungen c → A·c + b, in der Reihenfolge des Filters
+  const hue = deg => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180); return [
+    [0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928],
+    [0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283],
+    [0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072]]; };
+  const sat = s => [
+    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]];
+  const steps = [
+    [sc(1 - 2 * 0.9), [0.9, 0.9, 0.9]],               // invert(.9)
+    [hue(180), [0, 0, 0]],                            // hue-rotate(180deg)
+    [sc(0.95), [0, 0, 0]],                            // brightness(.95)
+    [sc(0.92), [0.04, 0.04, 0.04]],                   // contrast(.92): (c - .5)·.92 + .5
+    [sat(0.85), [0, 0, 0]],                           // saturate(.85)
+  ];
+  let A = I, b = [0, 0, 0];
+  for (const [M, t] of steps) { b = mv(M, b).map((x, i) => x + t[i]); A = mul(M, A); }
+  // Umkehrung von A (3×3)
+  const [[a, bb, c], [d, e, f], [g, h, k]] = A;
+  const det = a * (e * k - f * h) - bb * (d * k - f * g) + c * (d * h - e * g);
+  const inv = [
+    [(e * k - f * h) / det, (c * h - bb * k) / det, (bb * f - c * e) / det],
+    [(f * g - d * k) / det, (a * k - c * g) / det, (c * d - a * f) / det],
+    [(d * h - e * g) / det, (bb * g - a * h) / det, (a * e - bb * d) / det]];
+  return { inv, b };
+})();
+
+const isNightMap = () => typeof document !== "undefined" && !!document.body && document.body.classList.contains("night");
+
+/* Pixel so umrechnen, dass sie nach dem Nachtfilter wieder stimmen */
+function precompensate(g, w, h) {
+  const img = g.getImageData(0, 0, w, h), d = img.data;
+  const { inv, b } = NIGHT_FILTER;
+  const cl = x => (x < 0 ? 0 : x > 255 ? 255 : Math.round(x));
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const r = d[i] / 255 - b[0], gg = d[i + 1] / 255 - b[1], bl = d[i + 2] / 255 - b[2];
+    d[i] = cl((inv[0][0] * r + inv[0][1] * gg + inv[0][2] * bl) * 255);
+    d[i + 1] = cl((inv[1][0] * r + inv[1][1] * gg + inv[1][2] * bl) * 255);
+    d[i + 2] = cl((inv[2][0] * r + inv[2][1] * gg + inv[2][2] * bl) * 255);
+  }
+  g.putImageData(img, 0, 0);
+}
+
 export function drawEmojiIcon(emoji, color, S = 44) {
   const cv = canvas(S, S);
   const g = cv.getContext("2d");
@@ -97,9 +185,19 @@ export function drawEmojiIcon(emoji, color, S = 44) {
   g.lineWidth = S * 0.08;
   g.strokeStyle = color;
   g.stroke();
-  g.font = `${Math.round(S * 0.5)}px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(emoji, S / 2, S / 2 + S * 0.03);
+  // Emoji auf eigener Fläche, nachts vorab umgerechnet (siehe oben)
+  const ev = canvas(S, S);
+  const eg = ev.getContext("2d");
+  eg.font = `${Math.round(S * 0.5)}px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  eg.textAlign = "center";
+  eg.textBaseline = "middle";
+  eg.fillText(emoji, S / 2, S / 2 + S * 0.03);
+  if (isNightMap()) precompensate(eg, S, S);
+  g.drawImage(ev, 0, 0);
   return cv;
 }
+
+/* Emoji-Symbole auf der Karte (Präfix → Zeichenfunktion), damit sie beim
+ * Wechsel zwischen Tag und Nacht neu gezeichnet werden können */
+export const ICON_MAKERS = new Map([["poi:", id => drawPoiIcon(id.slice(4), 44)]]);
+export function registerIconMaker(prefix, fn) { ICON_MAKERS.set(prefix, fn); }

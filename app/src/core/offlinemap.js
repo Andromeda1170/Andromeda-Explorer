@@ -19,11 +19,11 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 import { Tiles } from "andromeda-native";
 import { availableNames as installedNames, pathFor, onPackagesChange, hasKind } from "./packages.js";
 import { tileBounds, xyzBounds, boundsIntersect } from "./tilemath.js";
-import { getSettings } from "./settings.js";
+import { getSettings, setSetting } from "./settings.js";
 import { toast } from "./ui.js";
 import { contourTile, decodeTerrarium, CONTOUR_MINZOOM, CONTOUR_MAXZOOM } from "./contours.js";
 import { drawOsmc, drawRefShield, imageData } from "./osmc.js";
-import { drawPoiIcon, POI_DEFAULT_OFF } from "./poicats.js";
+import { drawPoiIcon, POI_DEFAULT_OFF, ICON_MAKERS, POI_ADDED, POI_CATS_VERSION } from "./poicats.js";
 import { mergeTiles } from "./mvtmerge.js";
 
 /* ---------- PMTiles über das native Plugin ---------- */
@@ -301,6 +301,21 @@ function cliffPattern() {
 /* Punkte, deren Namen erst ganz nah stehen */
 const MINOR_POIS = ["parking", "bus_stop", "tram_stop", "bench", "toilets", "wayside", "playground", "atm", "charging",
   "drinking_water", "picnic", "bbq", "shelter", "defibrillator", "emergency_phone", "bicycle", "fuel"];
+
+/* Eigene Auswahl von früher: neu dazugekommene Kategorien mit Standard „aus“
+ * ebenfalls ausblenden (sonst wären sie bei diesen Nutzern alle an) */
+export function migratePoiOff() {
+  const s = getSettings();
+  const v = +s.poiCatsV || 1;
+  if (v >= POI_CATS_VERSION) return;
+  if (Array.isArray(s.poiOff)) {
+    const off = new Set(s.poiOff);
+    for (let k = v + 1; k <= POI_CATS_VERSION; k++)
+      for (const id of POI_ADDED[k] || []) if (POI_DEFAULT_OFF.includes(id)) off.add(id);
+    setSetting("poiOff", [...off]);
+  }
+  setSetting("poiCatsV", POI_CATS_VERSION);
+}
 
 /* POI-Filter: ab ihrer Zoomstufe, ohne die abgewählten Kategorien */
 export function hiddenPois(s = getSettings()) {
@@ -933,6 +948,14 @@ export function createMap(container, opts = {}) {
     }
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+  // Tag/Nacht gewechselt: Emoji-Symbole neu zeichnen (nachts vorab umgerechnet)
+  window.addEventListener("darkmodechange", () => {
+    for (const id of map.listImages ? map.listImages() : []) {
+      const make = [...ICON_MAKERS].find(([p]) => id.startsWith(p));
+      if (!make) continue;
+      try { map.updateImage(id, imageData(make[1](id))); } catch (err) { console.warn("Zeichen", id, err); }
+    }
+  });
   // Fehlende Kacheln sind normal (keine Offline-Karte, kein Netz) — nicht ins Log
   map.on("error", e => {
     const msg = String(e?.error?.message || e?.error || "");

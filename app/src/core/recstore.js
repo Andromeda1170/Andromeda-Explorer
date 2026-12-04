@@ -4,6 +4,7 @@
  * Punkt: [Zeit ms, Länge, Breite, GPS-Höhe|null, Genauigkeit m, Höhe aus
  * den Höhendaten|null]; Abschnitte (segs) entstehen durch Pausen. */
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
+import { isSafeId, safeText } from "./safe.js";
 
 const KEY = "ae.recs";
 const DIR = "recordings";
@@ -55,6 +56,6 @@ export async function readSegsRaw(id) {
 export function addRecEntries(entries) {
   const list = read();
   const ids = new Set(list.map(r => r.id));
-  for (const e of entries) if (e && e.id && !ids.has(e.id)) { list.push(e); ids.add(e.id); }
+  for (const e of entries) if (e && isSafeId(e.id) && !ids.has(e.id)) { list.push({ ...e, name: safeText(e.name, 120) }); ids.add(e.id); }
   write(list);
 }

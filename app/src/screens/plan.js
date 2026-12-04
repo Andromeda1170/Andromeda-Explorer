@@ -33,6 +33,7 @@ import {
   extractWaypointsFromGpx, refineIndicesAgainstRoute, GPX_REFINE_PASSES,
 } from "../core/planhelpers.js";
 import { tx } from "../core/tx.js";
+import { openLayersSheet } from "./layers.js";
 
 const STORE_KEY = "ae.plan";
 const MAX_POINTS = 200;
@@ -523,7 +524,7 @@ function hitsRoute(point) {
 
 /* Einfacher Tipp ohne „Schnelles Planen“: nur ein Hinweis, höchstens alle 8 s */
 let hintAt = 0;
-/* Wanderweg/Radroute angetippt: Infos dazu gibt es im Kartenmodus */
+/* Wanderweg/Radroute angetippt: Infos dazu gibt es nur im Kartenmodus */
 function hitsTrail(pt) {
   const m = ctx.map, r = 10;
   const layers = [...ROUTE_LAYERS, ...TRAIL_LAYERS].filter(id => m.getLayer(id) && m.getLayoutProperty(id, "visibility") !== "none");
@@ -533,7 +534,7 @@ function trailHint() {
   const now = Date.now();
   if (now - hintAt < 4000) return;
   hintAt = now;
-  toast("Infos zu Wegen und Routen gibt es im Kartenmodus.");
+  toast("Um Wanderwege und Radrouten anzuzeigen, bitte in den Kartenmodus wechseln.");
 }
 
 function tapHint() {
@@ -756,21 +757,18 @@ function render() {
   renderChip();
   $("planClear").disabled = !(state.points.length || state.route || state.gpx || state.busy);
   const a = ACTIVITIES[state.activity];
-  document.querySelectorAll("#planActivities button").forEach(b =>
-    b.classList.toggle("active", b.dataset.activity === state.activity));
+  renderProfileBtn();
 
   const info = $("planInfo");
   const n = state.points.length;
-  // Fortbewegungsart: nur im eingeklappten Panel sichtbar (sonst zeigt sie die Leiste)
-  const title = `<div class="plan-mode">${a.icon} ${escapeHtml(a.label)}</div>`
-    + (state.savedName ? `<div class="plan-title">📌 ${escapeHtml(state.savedName)}</div>` : "");
+  const title = state.savedName ? `<div class="plan-title">📌 ${escapeHtml(state.savedName)}</div>` : "";
   if (state.missing && state.missing.length) {
     const m = getManifest();
     const rows = state.missing.map(name => {
       const t = m?.tiles[name];
       return t
-        ? `<button class="chip-btn" data-tile="${name}">⬇ ${escapeHtml(t.label?.[uiLang()] || name)} (${fmtBytes(packageSize(name))})</button>`
-        : `<span class="muted">${name}: keine Offline-Karte verfügbar</span>`;
+        ? `<button class="chip-btn" data-tile="${escapeHtml(name)}">⬇ ${escapeHtml(t.label?.[uiLang()] || name)} (${fmtBytes(packageSize(name))})</button>`
+        : `<span class="muted">${escapeHtml(name)}: keine Offline-Karte verfügbar</span>`;
     }).join("");
     info.innerHTML = `${title}<div class="warn">Für diese Route fehlt die Offline-Karte:</div><div class="chips">${rows}</div>`;
   } else if (state.busy) {
@@ -817,7 +815,6 @@ function render() {
       : "Nachplanen hat nicht geklappt. Punkte setzen oder abbrechen.";
     $("planTpOk").disabled = !state.route || state.busy;
   }
-  $("planExtras").hidden = !state.route;
   $("planNav").disabled = !state.route;
   $("planNav").textContent = ctx && ctx.nav && ctx.nav.navigatedPlan && ctx.nav.navigatedPlan() ? "Zur Navigation" : "Navigieren";
   renderExtras();
@@ -1032,38 +1029,48 @@ export function planFromPoints(lonlats, activity, name, follow = null, { ask = f
   go();
 }
 
+/* „Route …“: nach Themen gruppiert */
 function moreSheet() {
   const has = !!state.route, n = state.points.length;
-  const item = (act, icon, label, enabled = true, danger = false) =>
-    `<button type="button" class="menu-item${danger ? " danger" : ""}" data-act="${act}"${enabled ? "" : " disabled"}><span>${icon}</span>${escapeHtml(label)}</button>`;
+  const item = (act, icon, label, enabled = true) =>
+    `<button type="button" class="menu-item" data-act="${act}"${enabled ? "" : " disabled"}><span>${icon}</span><span class="grow">${escapeHtml(label)}</span></button>`;
+  const group = (head, rows) => (rows.filter(Boolean).length ? `<h3 class="sheet-h">${head}</h3><div class="menu-list">${rows.join("")}</div>` : "");
+  const share = ACTIVITIES[state.activity].custom ? item("share", "🔗", "Link teilen (nicht mit eigenem Profil)", false)
+    : n > LINK_MAX_POINTS ? item("share", "🔗", `Link teilen (höchstens ${LINK_MAX_POINTS} Punkte)`, false)
+    : item("share", "🔗", "Link teilen (öffnet auf der Website)", n >= 2);
   openSheet({
     title: "Route",
-    html: `<div class="menu-list">
-      ${item("save", "💾", state.savedId ? "Speichern / umbenennen" : "Route speichern", has)}
-      ${item("dir", "🚗", "Anfahrt zum Start", n > 0)}
-      ${ACTIVITIES[state.activity].custom
-        ? item("share", "🔗", "Link teilen (nicht mit eigenem Profil)", false)
-        : n > LINK_MAX_POINTS ? item("share", "🔗", `Link teilen (höchstens ${LINK_MAX_POINTS} Punkte)`, false)
-        : item("share", "🔗", "Link teilen (öffnet auf der Website)", n >= 2)}
-      ${item("gpx", "⬆", "GPX exportieren", has)}
-      ${item("import", "⬇", "GPX importieren")}
-      ${item("pfshare", "📤", "Plan teilen", n >= 2)}
-      ${item("pfopen", "📂", "Plan öffnen")}
-      ${state.gpx ? item("gpxoff", "✕", "GPX-Overlay ausblenden") : ""}
-      ${item("reverse", "⇄", "Richtung umkehren", n >= 2)}
-      ${state.points.some(p => p.auto) ? item("autopts", showAuto() ? "◌" : "◉", showAuto() ? "Automatische Zwischenpunkte ausblenden" : "Automatische Zwischenpunkte einblenden") : ""}
-      ${item("clear", "🗑", "Alles löschen", n > 0 || has || state.busy, true)}
-    </div>
-    <div class="set-group" style="margin-top:12px"><label class="set-row"><span class="set-text">Schnelles Planen</span><input type="checkbox" class="switch" id="planFast"${fastPlan() ? " checked" : ""}></label></div>`,
+    html: group("Ansehen", [
+        item("elev", "⛰", "Höhenprofil", has),
+        item("ways", "🛤", "Wege und Untergrund", has),
+        item("dir", "🚗", "Anfahrt zum Start", n > 0),
+      ])
+      + group("Speichern und teilen", [
+        item("save", "💾", state.savedId ? "Speichern / umbenennen" : "Route speichern", has),
+        item("pfshare", "📤", "Plan teilen", n >= 2),
+        share,
+        item("gpx", "⬆", "GPX exportieren", has),
+      ])
+      + group("Öffnen", [
+        item("pfopen", "📂", "Plan öffnen"),
+        item("import", "⬇", "GPX importieren"),
+        state.gpx ? item("gpxoff", "✕", "GPX-Overlay ausblenden") : "",
+      ])
+      + group("Bearbeiten", [
+        item("reverse", "⇄", "Richtung umkehren", n >= 2),
+        state.points.some(p => p.auto) ? item("autopts", showAuto() ? "◌" : "◉", showAuto() ? "Automatische Zwischenpunkte ausblenden" : "Automatische Zwischenpunkte einblenden") : "",
+      ])
+      + `<div class="set-group" style="margin-top:12px"><label class="set-row"><span class="set-text">Schnelles Planen<small>Punkt mit kurzem Tippen statt langem Drücken</small></span><input type="checkbox" class="switch" id="planFast"${fastPlan() ? " checked" : ""}></label></div>`,
   });
   $("planFast").addEventListener("change", e => { setSetting("fastPlan", e.target.checked); render(); });
   $("sheetBody").querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => {
     closeSheet();
     ({ save: saveSheet, share: doShare, gpx: doGpx, import: () => $("gpxFile").click(),
       pfshare: doPlanFile, pfopen: () => $("planFile").click(),
+      elev: () => openSub("elev"), ways: () => openSub("ways"),
       autopts: () => { state.showAuto = !showAuto(); relabel(); persist(); },
       dir: () => { const p = state.points[0]; if (p) openDirections(p.lngLat[0], p.lngLat[1], state.savedName || "Route", "der Route"); },
-      gpxoff: () => { state.gpx = null; drawGpx(); render(); }, reverse, clear: askClear })[b.dataset.act]();
+      gpxoff: () => { state.gpx = null; drawGpx(); render(); }, reverse })[b.dataset.act]();
   }));
 }
 
@@ -1139,7 +1146,7 @@ async function onGpxFile(file) {
 function trackChoice(coords, { title, label, suggest = null }) {
   const order = Object.keys(ACTIVITIES).sort((a, b) => (b === suggest) - (a === suggest));
   const acts = order.map(id => { const a = ACTIVITIES[id];
-    return `<button type="button" class="menu-item" data-replan="${id}"><span>${a.icon}</span>Nachplanen: ${escapeHtml(a.label)}</button>`; }).join("");
+    return `<button type="button" class="menu-item" data-replan="${escapeHtml(id)}"><span>${escapeHtml(a.icon)}</span>Nachplanen: ${escapeHtml(a.label)}</button>`; }).join("");
   openSheet({
     title,
     html: `<p class="muted">${escapeHtml(label)}</p>
@@ -1204,28 +1211,34 @@ async function planFromGpx(coords, activity) {
   if (state.replanning) setTimeout(endReplan, state.route ? 1800 : 0);   // Hinweis auf höhere SAC-Stufe danach
 }
 
-/* Sportarten oben im Panel (mit eigenen Profilen) */
-function renderActivityBar() {
-  const bar = $("planActivities");
-  bar.innerHTML = "";
-  for (const [id, a] of Object.entries(ACTIVITIES)) {
-    const b = document.createElement("button");
-    b.dataset.activity = id;
-    b.innerHTML = `<span>${a.icon}</span>${escapeHtml(a.label)}`;
-    b.addEventListener("click", () => { state.activity = id; changed(); });
-    bar.appendChild(b);
-  }
-  bar.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.activity === state.activity));
+/* Bewegungsart: Knopf links über dem Panel, Auswahl als Menü */
+function renderProfileBtn() {
+  const a = ACTIVITIES[state.activity] || ACTIVITIES.hiking;
+  $("planProfile").innerHTML = `<span>${escapeHtml(a.icon)}</span><b>${escapeHtml(a.label)}</b>`
+    + `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>`;
+}
+function activitySheet() {
+  const row = ([id, a]) => `<button type="button" class="menu-item${id === state.activity ? " active" : ""}" data-activity="${escapeHtml(id)}">`
+    + `<span>${escapeHtml(a.icon)}</span><span class="grow">${escapeHtml(a.label)}</span></button>`;
+  const all = Object.entries(ACTIVITIES);
+  const std = all.filter(([, a]) => !a.custom), own = all.filter(([, a]) => a.custom);
+  openSheet({
+    title: "Bewegungsart",
+    html: `<div class="menu-list">${std.map(row).join("")}</div>`
+      + (own.length ? `<h3 class="sheet-h">Eigene Profile</h3><div class="menu-list">${own.map(row).join("")}</div>` : ""),
+  });
+  $("sheetBody").querySelectorAll("[data-activity]").forEach(b => b.addEventListener("click", () => {
+    closeSheet();
+    if (b.dataset.activity !== state.activity) { state.activity = b.dataset.activity; changed(); }
+  }));
 }
 
 /* ---------- Öffentlich ---------- */
 export function initPlan(c) {
   ctx = c;
   const map = c.map;
-  renderActivityBar();
   onProfilesChange(() => {
     if (!ACTIVITIES[state.activity]) state.activity = "hiking";   // Profil gelöscht
-    renderActivityBar();
     render();
   });
   $("planOptions").addEventListener("click", optionsSheet);
@@ -1247,8 +1260,14 @@ export function initPlan(c) {
     if (b) c.openTiles(b.dataset.tile);
   });
   initPanelDrag();
-  $("planElevToggle").addEventListener("click", () => openSub("elev"));
-  $("planWaysToggle").addEventListener("click", () => openSub("ways"));
+  $("planProfile").addEventListener("click", activitySheet);
+  $("planLayers").addEventListener("click", () => openLayersSheet(c));
+  $("planFit").addEventListener("click", fitRoute);
+  // Knöpfe über der Karte folgen der Höhe des Panels
+  const panel = $("planPanel");
+  const setH = () => document.body.style.setProperty("--plan-h", `${panel.offsetHeight}px`);
+  if (typeof ResizeObserver === "function") new ResizeObserver(setH).observe(panel);
+  setH();
   $("planSubBack").addEventListener("click", closeSub);
   $("planWays").addEventListener("click", ev => {
     const row = ev.target.closest(".stats-row");
@@ -1501,7 +1520,7 @@ export function fitRoute() {
   const all = pts.concat(state.gpx || []);
   if (!all.length) { toast("Noch keine Route."); return; }
   const h = $("planPanel").offsetHeight || 200;
-  fitCoords(ctx.map, all, { top: 70, left: 40, right: 60, bottom: h + 30 });
+  fitCoords(ctx.map, all, { top: 70, left: 40, right: 60, bottom: h + 66 });
 }
 /* Für die Suche „… entlang der Route“ */
 export function routeCoords() {

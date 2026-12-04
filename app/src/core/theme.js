@@ -70,6 +70,7 @@ export function applyTheme() {
   if (night === current) return;
   current = night;
   document.body.classList.toggle("night", night);
+  window.dispatchEvent(new Event("darkmodechange"));     // Höhenprofile neu zeichnen
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", night ? "#15191e" : "#ffffff");
   applyHillshade();

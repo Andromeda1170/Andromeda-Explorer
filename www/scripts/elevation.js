@@ -90,8 +90,10 @@
       const elevRange = (maxElev - minElev) || 1;
       const maxDist = distances[distances.length - 1] || 1;
 
-      const isDark = !opts.forceLight && document.body.classList.contains("dark");
-      const bgCol = isDark ? "#1a1d21" : "#fafbfc";
+      // Website: body.dark; App: body.night. Hintergrund optional aus --elev-bg (App: Farbe des Panels)
+      const isDark = !opts.forceLight && (document.body.classList.contains("dark") || document.body.classList.contains("night"));
+      const cssBg = opts.forceLight ? "" : getComputedStyle(canvas).getPropertyValue("--elev-bg").trim();
+      const bgCol = cssBg || (isDark ? "#1a1d21" : "#fafbfc");
       const gridCol = isDark ? "#2a3036" : "#e2e6ea";
       const gridCol2 = isDark ? "#23282d" : "#f0f2f5";
       const textCol = isDark ? "#9aa0a6" : "#667085";
@@ -208,6 +210,14 @@
     bindHover(opts) {
       const { canvas, tooltip, getData, onRedraw, onIndex, onLeave } = opts;
       if (!canvas) return;
+      // Tag/Nacht gewechselt: neu zeichnen, solange das Chart sichtbar ist
+      canvas._onThemeRedraw = onRedraw;
+      if (!canvas._themeBound) {
+        canvas._themeBound = true;
+        window.addEventListener("darkmodechange", () => {
+          if (canvas.offsetParent && canvas._onThemeRedraw) canvas._onThemeRedraw();
+        });
+      }
 
       function handler(e) {
         const data = getData();

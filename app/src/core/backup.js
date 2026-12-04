@@ -27,12 +27,15 @@ import { exportPlaces, importPlaces, listPlaces } from "./placestore.js";
 import { listProfiles, importProfiles } from "./profiles.js";
 import { exportUploads, importUploads } from "./account.js";
 import { exportLists, importLists } from "./listtools.js";
-import { getSettings, setSetting } from "./settings.js";
+import { getSettings, setSetting, importableSetting } from "./settings.js";
+import { listHosts, normalizeUrl } from "./tourhosts.js";
+import { isSafeId, safeText } from "./safe.js";
 import { SAFE_ID_RE, IMAGE_PATH_RE } from "./tourpack.js";
 
 export const FORMAT = "andromeda-explorer-backup";
 const TOUR_FILES = new Set(["manifest.json", "route.json", "geometry.geojson", "description.md"]);
 const REC_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_ENTRY = 128 * 1024 * 1024;     // größter Eintrag (entpackt)
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 /* Teile in fester Reihenfolge; label = Text in der Liste */
@@ -174,19 +177,29 @@ export async function openBackup(file) {
     const method = cd.getUint16(p + 10, true), csize = cd.getUint32(p + 20, true), size = cd.getUint32(p + 24, true);
     const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true), lo = cd.getUint32(p + 42, true);
     const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl));
-    entries.set(name, { method, csize, size, lo });
+    if (!entries.has(name)) entries.set(name, { method, csize, size, lo });
     p += 46 + nl + xl + cl;
   }
   async function bytes(name) {
     const e = entries.get(name);
     if (!e) return null;
+    if (e.size > MAX_ENTRY) throw new Error("Eintrag in der Sicherung ist zu groß.");
     const lh = new DataView(await file.slice(e.lo, e.lo + 30).arrayBuffer());
     const start = e.lo + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
     const raw = new Uint8Array(await file.slice(start, start + e.csize).arrayBuffer());
     if (e.method === 0) return raw;
     if (e.method === 8 && typeof DecompressionStream !== "undefined") {
-      const s = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-      return new Uint8Array(await new Response(s).arrayBuffer());
+      // höchstens so viel entpacken wie angegeben (Schutz vor „ZIP-Bomben“)
+      const rd = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+      const out = new Uint8Array(e.size);
+      let n = 0;
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        if (n + value.length > e.size) { try { rd.cancel(); } catch {} throw new Error("Eintrag in der Sicherung ist beschädigt."); }
+        out.set(value, n); n += value.length;
+      }
+      return out.subarray(0, n);
     }
     throw new Error("Nicht unterstütztes Format in der Sicherung.");
   }
@@ -214,7 +227,12 @@ export async function importBackup(bk, sel, { progress = () => {} } = {}) {
         const names = [...TOUR_FILES, ...images].filter(n => bk.has(`tours/${e.id}/${n}`));
         if (!names.includes("manifest.json") || !names.includes("route.json")) throw new Error("unvollständig");
         for (const n of names) await writeTourFile(e.id, n, await bk.bytes(`tours/${e.id}/${n}`));
-        addTourEntry({ ...e, images: images.filter(p => names.includes(p)) });
+        for (const n of ["manifest.json", "route.json"]) {
+          const o = JSON.parse(dec.decode(await bk.bytes(`tours/${e.id}/${n}`)));
+          if (!o || typeof o !== "object" || Array.isArray(o)) throw new Error("unlesbar");
+        }
+        addTourEntry({ ...e, title: safeText(e.title, 200), images: images.filter(p => names.includes(p)),
+          thumb: typeof e.thumb === "string" && IMAGE_PATH_RE.test(e.thumb) && names.includes(e.thumb) ? e.thumb : null });
         r(part).added++;
       } catch {
         await removeTourDir(e.id).catch(() => {});
@@ -259,7 +277,20 @@ export async function importBackup(bk, sel, { progress = () => {} } = {}) {
   if (sel.has("settings")) {
     const s = await bk.json("settings.json");
     if (s && s.settings) {
-      for (const [k, v] of Object.entries(s.settings)) if (k !== "locSourceReset1") setSetting(k, v);
+      for (const [k, v] of Object.entries(s.settings)) if (importableSetting(k, v)) setSetting(k, v);
+      // eigene Tourhoster dazunehmen (nur https, ohne Konto; die Auswahl bleibt)
+      if (Array.isArray(s.settings.tourHosts)) {
+        const own = listHosts().filter(h => !h.builtin);
+        for (const h of s.settings.tourHosts) {
+          try {
+            if (!h || !isSafeId(h.id)) continue;
+            const url = normalizeUrl(h.url);
+            if (listHosts().some(x => x.url === url || x.id === h.id) || own.some(x => x.url === url || x.id === h.id)) continue;
+            own.push({ id: h.id, name: safeText(h.name, 60) || new URL(url).host, url });
+          } catch {}
+        }
+        setSetting("tourHosts", own);
+      }
       if (s.lists) importLists(s.lists);
       res.settings = { added: 1, skipped: 0, failed: 0 };
     }

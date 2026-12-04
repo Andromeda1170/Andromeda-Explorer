@@ -12,6 +12,7 @@ import { parseMessagesSegments } from "./planhelpers.js";
 import { listProfiles, onProfilesChange, activityId, profileForActivity } from "./profiles.js";
 import { isCustomSegment } from "./segments.js";
 import { getSettings } from "./settings.js";
+import { safeEmoji, safeText } from "./safe.js";
 
 export const ACTIVITIES = {
   hiking:   { label: "Wandern",     icon: "🥾", profile: "wandern",  kind: "foot", group: "hiking",  timeLabel: "Gehzeit" },
@@ -25,7 +26,7 @@ export function syncCustomActivities() {
   for (const k of Object.keys(ACTIVITIES)) if (ACTIVITIES[k].custom) delete ACTIVITIES[k];
   for (const p of listProfiles()) {
     const bike = p.kind === "bike";
-    ACTIVITIES[activityId(p)] = { label: p.name, icon: p.emoji || "🧩", profile: `custom_${p.id}`, kind: p.kind, custom: true,
+    ACTIVITIES[activityId(p)] = { label: safeText(p.name, 60), icon: safeEmoji(p.emoji, "🧩"), profile: `custom_${p.id}`, kind: p.kind, custom: true,
       group: bike ? "cycling" : "hiking", timeLabel: bike ? "Fahrzeit" : "Gehzeit" };
   }
 }

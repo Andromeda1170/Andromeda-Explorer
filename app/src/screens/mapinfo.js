@@ -184,7 +184,7 @@ function show(ctx, feats, lngLat) {
   const sheet = openSheet({
     title: routes.length ? (routes.length === 1 ? "Route" : `${routes.length} Routen`) : "Weg",
     html,
-    actions: goActions(ctx, [lngLat.lng, lngLat.lat], routes.length === 1 ? (routes[0].nm || wayName) : wayName, { kind: "route" }),
+    actions: [{ label: "Schließen", onClick: closeSheet }],
   });
   bindRouteButtons(ctx, sheet, routes, [lngLat.lng, lngLat.lat]);
 }
@@ -218,13 +218,13 @@ function bindRouteButtons(ctx, sheet, routes, ll) {
 }
 
 /* Blatt wie beim Antippen eines Weges auf der Karte: Routen mit „Auf der
- * Karte anzeigen“ / „Route planen“ und Hierher/Von hier */
+ * Karte anzeigen“ / „Route planen“, unten nur „Schließen“ */
 export function showRoutesSheet(ctx, routes, ll) {
   routes = routes.slice().sort((a, b) => (b.n || 0) - (a.n || 0));
   const sheet = openSheet({
     title: routes.length === 1 ? "Route" : `${routes.length} Routen`,
     html: routeListHtml(ctx, routes),
-    actions: goActions(ctx, ll, routes.length === 1 ? (routes[0].nm || "") : "", { kind: "route" }),
+    actions: [{ label: "Schließen", onClick: closeSheet }],
   });
   bindRouteButtons(ctx, sheet, routes, ll);
 }

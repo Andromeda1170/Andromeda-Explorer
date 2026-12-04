@@ -137,7 +137,7 @@ function renderIn() {
 
   const devices = me.devices.map(d => `<div class="acc-row"><div class="acc-rowtext"><b>${escapeHtml(d.label)}${d.current ? ' <i class="acc-chip">dieses Gerät</i>' : ""}</b>
       <small>seit ${fmtDate(d.created)} · zuletzt ${fmtDate(d.last_seen, true)}${d.trusted ? "" : ` · Probezeit bis ${fmtDate(d.trusted_from)}`}</small></div>
-      <button class="btn small" data-act="revoke" data-id="${d.id}" data-current="${d.current ? 1 : 0}" type="button">Abmelden</button></div>`).join("");
+      <button class="btn small" data-act="revoke" data-id="${escapeHtml(d.id)}" data-current="${d.current ? 1 : 0}" type="button">Abmelden</button></div>`).join("");
 
   body().innerHTML = `${hostPicker()}
     <div class="acc-card">

@@ -158,9 +158,14 @@
       p.names.forEach((n, i) => {
         const v = m[i + 1];
         // Platzhalter selbst übersetzen, auch Aufzählungen („Hütte, Biwak“)
+        // Symbol davor („🥖 Bäckerei“) bleibt, das Wort dahinter wird übersetzt
+        const one = x => {
+          if (map.has(x)) return map.get(x);
+          const s = x.match(/^([^A-Za-zÄÖÜäöüß0-9„“"'(]+)(\S[\s\S]*)$/u);
+          return s && map.has(s[2]) ? s[1] + map.get(s[2]) : null;
+        };
         const k = norm(v);
-        vals[n] = map.has(k) ? map.get(k)
-          : k.includes(", ") ? k.split(", ").map(x => (map.has(x) ? map.get(x) : x)).join(", ") : v;
+        vals[n] = one(k) ?? (k.includes(", ") ? k.split(", ").map(x => one(x) ?? x).join(", ") : v);
       });
       return p.out.replace(/\{(\d+)\}/g, (x, n) => (n in vals ? vals[n] : x));
     }

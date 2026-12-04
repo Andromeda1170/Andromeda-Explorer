@@ -96,8 +96,8 @@ export function openSegments() {
     html: `<p class="muted">Selbst gebaute Kartensegmente im Format von andromeda-explorer.com, z. B. für Gebiete, die es dort noch nicht gibt. Jede Datei gehört zu einem 5°-Feld und trägt dessen Namen:</p>
       <ul class="seg-files">${Object.values(SEG_KINDS).map(k => `<li><b>E15_N45${k.suffix}</b>: ${k.label}</li>`).join("")}</ul>
       <p class="muted">Teile lassen sich einzeln hinzufügen; Routing braucht nur die .rd5-Datei. Die Datei lookups.dat ist nur nötig, wenn die Segmente eine neuere Fassung verlangen als die in der App enthaltene.</p>
-      ${list.length ? `<div class="menu-list">${list.map(s => `<button type="button" class="menu-item" data-seg="${s.name}">
-        <span class="grow">${s.name}<small>${escapeHtml(kindList(s))} · ${fmtMB(s.size || 0)} · hinzugefügt am ${new Date(s.added).toLocaleDateString(uiLocale())}</small></span></button>`).join("")}</div>`
+      ${list.length ? `<div class="menu-list">${list.map(s => `<button type="button" class="menu-item" data-seg="${escapeHtml(s.name)}">
+        <span class="grow">${escapeHtml(s.name)}<small>${escapeHtml(kindList(s))} · ${fmtMB(s.size || 0)} · hinzugefügt am ${new Date(s.added).toLocaleDateString(uiLocale())}</small></span></button>`).join("")}</div>`
         : `<p class="muted">Noch keine eigenen Kartensegmente.</p>`}`,
     actions: [
       { label: "Schließen", onClick: closeSheet },
@@ -165,8 +165,8 @@ function segmentSheet(name) {
   if (!seg) { openSegments(); return; }
   openSheet({
     title: `Kartensegment ${name}`,
-    html: `<div class="menu-list">${Object.entries(seg.kinds).map(([k, size]) => `<button type="button" class="menu-item" data-rm="${k}">
-      <span class="grow">${(SEG_KINDS[k] || { label: k }).label}<small>${name}${(SEG_KINDS[k] || { suffix: "" }).suffix} · ${fmtMB(size || 0)}</small></span><span class="danger">Entfernen</span></button>`).join("")}</div>
+    html: `<div class="menu-list">${Object.entries(seg.kinds).map(([k, size]) => `<button type="button" class="menu-item" data-rm="${escapeHtml(k)}">
+      <span class="grow">${escapeHtml((SEG_KINDS[k] || { label: k }).label)}<small>${escapeHtml(name)}${(SEG_KINDS[k] || { suffix: "" }).suffix} · ${fmtMB(size || 0)}</small></span><span class="danger">Entfernen</span></button>`).join("")}</div>
       <p class="muted">${isInstalled(name) ? "Ohne die eigene Datei fehlt dieser Teil bis zur nächsten Aktualisierung des Pakets unter Offline-Karten." : ""}</p>`,
     actions: [{ label: "Zurück", onClick: openSegments }],
   });
