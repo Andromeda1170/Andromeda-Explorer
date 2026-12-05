@@ -795,6 +795,23 @@ img.missing { opacity: .3; }
 .plan-tpbar p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; }
 .plan-tpbar .row-btns { display: flex; gap: 8px; }
 .plan-tpbar .row-btns .btn { flex: 1; }
+.plan-tpbar .row-btns .btn[hidden] { display: none; }
+/* Sperrgebiet zeichnen: Panel zeigt nur die Leiste */
+.panel.nogo-mode .plan-actions, .panel.nogo-mode #planInfo, .panel.nogo-mode .panel-sub { display: none; }
+.nogo-r { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 13.5px; }
+.nogo-r[hidden] { display: none; }
+.nogo-r input { flex: 1; accent-color: #d0312d; }
+.nogo-r b { min-width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
+.nogo-row { display: flex; align-items: center; gap: 6px; }
+.nogo-row .menu-item { flex: 1; min-width: 0; }
+.nogo-row .btn.ico { flex: none; padding: 6px 10px; }
+.nogo-warn { margin: 8px 0 0; }
+.nogo-note { margin: 6px 0 0; font-size: 12.5px; }
+/* Griffe beim Bearbeiten eines Sperrgebiets (große Trefferfläche) */
+.nogo-handle { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; }
+.nogo-handle::after { content: ""; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #d0312d; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.nogo-handle.center::after { width: 20px; height: 20px; background: #d0312d; border-color: #fff; }
+.nogo-handle.rim::after { width: 14px; height: 14px; border-style: dotted; }
 #planPanel.tp-mode .plan-actions { display: none; }
 
 /* ---------- Listen: Suchen, Sortieren, Ordner ---------- */

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a6fbf">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<title>Android-App · Andromeda-Explorer</title>
+
+<!-- Shared CSS -->
+<link rel="stylesheet" href="stylesheets/base.css">
+<link rel="stylesheet" href="stylesheets/layout.css">
+<link rel="stylesheet" href="stylesheets/components.css">
+<link rel="stylesheet" href="stylesheets/site.css">
+
+<style>
+  /* ============================================================
+   * app.html — Seitenspezifisch
+   * ============================================================ */
+  .doc .shots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 18px;
+    margin: 20px 0 28px;
+  }
+  .doc .shots figure { margin: 0; }
+  .doc .shots a { border-bottom: none; display: block; }
+  .doc .shots img {
+    width: 100%; height: auto; display: block;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .doc .shots figcaption {
+    font-size: 13px; line-height: 1.45;
+    color: var(--text-muted);
+    margin-top: 8px;
+  }
+  .doc .download {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px 20px;
+    margin: 16px 0;
+  }
+</style>
+</head>
+<body class="page-scroll">
+
+<!-- ============================================================
+     Header
+     ============================================================ -->
+<header id="header">
+  <button class="icon-btn menu-btn" id="menuBtn" title="Menü" aria-label="Menü öffnen">☰</button>
+
+  <a href="index.html" class="brand">
+    <img src="logo.svg" class="logo" alt="">
+    <span class="brand-name">Andromeda-Explorer</span>
+  </a>
+
+  <nav class="app-nav desktop-only">
+    <a href="routing.html" class="app-primary">🗺️ Route planen</a>
+    <a href="navigation.html">🧭 Navigieren</a>
+    <a href="tourpack-viewer.html">👁️ TourPack ansehen</a>
+    <a href="tourpack-editor.html">✏️ TourPack erstellen</a>
+    <a href="hilfe.html">📖 Hilfe</a>
+    <button class="icon-btn lang-btn" type="button"></button>
+    <button class="icon-btn darkmode-btn" title="Nachtmodus" aria-label="Nachtmodus">🌙</button>
+  </nav>
+</header>
+
+<main>
+    <article class="doc">
+
+    <div data-lang-block="de" data-no-i18n>
+
+    <h1>Android-App</h1>
+    <p class="lead">
+      Die Android-App des Andromeda-Explorers führt Kartendarstellung, Suche,
+      Routenplanung, Navigation und Aufzeichnung vollständig auf dem Gerät
+      aus. Nach der Installation der Kartendaten ist dafür keine
+      Internetverbindung erforderlich.
+    </p>
+
+    <section id="download">
+      <h2>Download</h2>
+      <div class="download">
+        Die Installationsdatei (APK) wird hier bereitgestellt, sobald die App
+        veröffentlicht ist. Bis dahin kann die App aus dem
+        <a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">Quellcode</a>
+        selbst erstellt werden.
+      </div>
+    </section>
+
+    <section id="karten">
+      <h2>Offline-Karten</h2>
+      <p>
+        Kartendaten werden in Feldern von 5 × 5 Grad installiert. Jedes Feld
+        enthält die Grundkarte, ein Höhenmodell für Höhenschraffur, Höhenlinien und
+        Höhenprofile, eine Ebene mit Wegen, markierten Routen und
+        Sehenswürdigkeiten, einen Suchindex sowie die Daten für die
+        Routenberechnung. Die Dateien stammen aus OpenStreetMap und werden
+        monatlich neu erstellt. Für Gebiete ohne Serverangebot lassen sich die
+        Felder auf einem eigenen Computer erzeugen und in der App hinzufügen.
+      </p>
+      <p>
+        Wege werden auf Wunsch nach SAC-Skala (T1 bis T6) eingefärbt.
+        Markierte Wander- und Radrouten erscheinen mit Nummer und
+        Wegzeichen. Außerdem gibt es einen Nachtmodus.
+      </p>
+      <div class="shots">
+        <figure><a href="images/app/sac-scale.jpg" target="_blank" rel="noopener"><img src="images/app/sac-scale.jpg" width="540" height="1140" loading="lazy" alt="Wege nach SAC-Skala"></a><figcaption>Wege nach SAC-Skala</figcaption></figure>
+        <figure><a href="images/app/waymarked-routes.jpg" target="_blank" rel="noopener"><img src="images/app/waymarked-routes.jpg" width="540" height="1140" loading="lazy" alt="Markierte Wanderrouten mit Wegzeichen"></a><figcaption>Markierte Wanderrouten mit Wegzeichen</figcaption></figure>
+        <figure><a href="images/app/night-mode.jpg" target="_blank" rel="noopener"><img src="images/app/night-mode.jpg" width="540" height="1140" loading="lazy" alt="Nachtmodus mit geplanter Radroute"></a><figcaption>Nachtmodus mit geplanter Radroute</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="planen">
+      <h2>Routenplanung</h2>
+      <p>
+        Die Routen berechnet BRouter direkt auf dem Gerät, mit denselben
+        Profilen wie der Routenplaner der Website: Wandern, Laufen, Trekkingrad
+        und Rennrad. Für Wanderungen lassen sich höchste und bevorzugte
+        SAC-Schwierigkeit festlegen, für alle Profile Tempo und Kriterien der
+        Wegwahl. Weitere Funktionen sind Sperrgebiete, das Nachplanen
+        aufgezeichneter GPX-Tracks auf dem Wegenetz und die Planung entlang
+        markierter Routen.
+      </p>
+      <div class="shots">
+        <figure><a href="images/app/plan-hiking.jpg" target="_blank" rel="noopener"><img src="images/app/plan-hiking.jpg" width="540" height="1140" loading="lazy" alt="Geplante Wanderung mit Kennzahlen"></a><figcaption>Geplante Wanderung mit Kennzahlen</figcaption></figure>
+        <figure><a href="images/app/parameters-hiking.jpg" target="_blank" rel="noopener"><img src="images/app/parameters-hiking.jpg" width="540" height="1140" loading="lazy" alt="Parameter für Wandern"></a><figcaption>Parameter für Wandern</figcaption></figure>
+        <figure><a href="images/app/parameters-cycling.jpg" target="_blank" rel="noopener"><img src="images/app/parameters-cycling.jpg" width="540" height="1140" loading="lazy" alt="Parameter für das Trekkingrad"></a><figcaption>Parameter für das Trekkingrad</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="auswertung">
+      <h2>Auswertung einer Route</h2>
+      <p>
+        Für jede Route stehen ein nach Steigung eingefärbtes Höhenprofil sowie
+        eine Aufschlüsselung nach Wegtypen, Belägen und SAC-Skala zur
+        Verfügung. Ein Tipp auf eine Kategorie hebt die betreffenden Abschnitte
+        auf der Karte hervor.
+      </p>
+      <div class="shots">
+        <figure><a href="images/app/elevation-profile.jpg" target="_blank" rel="noopener"><img src="images/app/elevation-profile.jpg" width="540" height="1140" loading="lazy" alt="Höhenprofil nach Steigung"></a><figcaption>Höhenprofil nach Steigung</figcaption></figure>
+        <figure><a href="images/app/paths-surface.jpg" target="_blank" rel="noopener"><img src="images/app/paths-surface.jpg" width="540" height="1140" loading="lazy" alt="Wege, Beläge und SAC-Skala"></a><figcaption>Wege, Beläge und SAC-Skala</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="suche">
+      <h2>Suche</h2>
+      <p>
+        Die Suche findet Orte, Gipfel, Hütten, Straßen, Adressen und
+        Sehenswürdigkeiten ohne Internetverbindung. Kategorien wie Trinkwasser
+        oder Hütten lassen sich um den eigenen Standort, im Kartenausschnitt
+        oder entlang der geplanten Route suchen. Bei der Suche entlang der
+        Route sind die Treffer nach ihrer Position auf der Strecke geordnet.
+      </p>
+      <div class="shots">
+        <figure><a href="images/app/search-along-route.jpg" target="_blank" rel="noopener"><img src="images/app/search-along-route.jpg" width="540" height="1140" loading="lazy" alt="Trinkwasser entlang der Route"></a><figcaption>Trinkwasser entlang der Route</figcaption></figure>
+        <figure><a href="images/app/search-along-route-map.jpg" target="_blank" rel="noopener"><img src="images/app/search-along-route-map.jpg" width="540" height="1140" loading="lazy" alt="Treffer auf der Karte"></a><figcaption>Treffer auf der Karte</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="navigation">
+      <h2>Navigation und Aufzeichnung</h2>
+      <p>
+        Die Navigation läuft als Hintergrunddienst und gibt Abbiegehinweise,
+        Wegpunkthinweise und Warnungen beim Verlassen der Route auch bei
+        ausgeschaltetem Bildschirm aus, mit Sprachansage auf Deutsch oder
+        Englisch. Navigiert werden können geplante Routen, Touren und
+        GPX-Dateien. Aufzeichnungen enthalten Strecke, Zeiten, Höhenmeter und
+        ein Höhenprofil und lassen sich als GPX exportieren oder in ein
+        TourPack übernehmen.
+      </p>
+    </section>
+
+    <section id="touren">
+      <h2>Touren</h2>
+      <p>
+        TourPacks lassen sich aus Dateien öffnen, beim Tourhoster suchen und
+        herunterladen sowie in der App erstellen und hochladen. Für das
+        Hochladen ist ein Konto erforderlich, alle anderen Funktionen sind
+        ohne Konto nutzbar.
+      </p>
+    </section>
+
+    <section id="daten">
+      <h2>Daten</h2>
+      <p>
+        Touren, Routen, Aufzeichnungen, gespeicherte Orte und Einstellungen
+        werden ausschließlich auf dem Gerät gespeichert. Die App enthält
+        weder Werbung noch Analysewerkzeuge. Details stehen in den
+        <a href="rechtliches.html#daten">rechtlichen Hinweisen</a>.
+      </p>
+    </section>
+
+    </div>
+
+    <div data-lang-block="en" data-no-i18n>
+
+    <h1>Android application</h1>
+    <p class="lead">
+      The Android application of Andromeda-Explorer performs map display,
+      search, route planning, navigation and recording entirely on the
+      device. Once the map data has been installed, these functions require
+      no internet connection.
+    </p>
+
+    <section id="en-download">
+      <h2>Download</h2>
+      <div class="download">
+        The installation file (APK) will be provided here once the application
+        has been released. Until then, the application can be built from the
+        <a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">source code</a>.
+      </div>
+    </section>
+
+    <section id="en-maps">
+      <h2>Offline maps</h2>
+      <p>
+        Map data is installed in tiles of 5 × 5 degrees. Each tile contains the
+        base map, an elevation model for hillshading, contour lines and
+        elevation profiles, a layer with paths, waymarked routes and points of
+        interest, a search index and the data for route calculation. The files
+        are derived from OpenStreetMap and rebuilt monthly. For areas not
+        offered by a server, tiles can be produced on a personal computer and
+        added in the application.
+      </p>
+      <p>
+        Paths can be coloured by SAC scale (T1 to T6). Waymarked hiking and
+        cycling routes are shown with number and waymark symbol. A night mode
+        is also available.
+      </p>
+      <div class="shots">
+        <figure><a href="images/app/sac-scale.jpg" target="_blank" rel="noopener"><img src="images/app/sac-scale.jpg" width="540" height="1140" loading="lazy" alt="Paths by SAC scale"></a><figcaption>Paths by SAC scale</figcaption></figure>
+        <figure><a href="images/app/waymarked-routes.jpg" target="_blank" rel="noopener"><img src="images/app/waymarked-routes.jpg" width="540" height="1140" loading="lazy" alt="Waymarked hiking routes with symbols"></a><figcaption>Waymarked hiking routes with symbols</figcaption></figure>
+        <figure><a href="images/app/night-mode.jpg" target="_blank" rel="noopener"><img src="images/app/night-mode.jpg" width="540" height="1140" loading="lazy" alt="Night mode with a planned cycling route"></a><figcaption>Night mode with a planned cycling route</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="en-planning">
+      <h2>Route planning</h2>
+      <p>
+        Routes are calculated by BRouter on the device, with the same profiles
+        as the route planner of the website: hiking, running, trekking bike and
+        road bike. For hiking, maximum and preferred SAC difficulty can be set,
+        for all profiles pace and route preferences. Further functions are
+        no-go areas, re-planning of recorded GPX tracks on the path network and
+        planning along waymarked routes.
+      </p>
+      <div class="shots">
+        <figure><a href="images/app/plan-hiking.jpg" target="_blank" rel="noopener"><img src="images/app/plan-hiking.jpg" width="540" height="1140" loading="lazy" alt="Planned hike with key figures"></a><figcaption>Planned hike with key figures</figcaption></figure>
+        <figure><a href="images/app/parameters-hiking.jpg" target="_blank" rel="noopener"><img src="images/app/parameters-hiking.jpg" width="540" height="1140" loading="lazy" alt="Parameters for hiking"></a><figcaption>Parameters for hiking</figcaption></figure>
+        <figure><a href="images/app/parameters-cycling.jpg" target="_blank" rel="noopener"><img src="images/app/parameters-cycling.jpg" width="540" height="1140" loading="lazy" alt="Parameters for the trekking bike"></a><figcaption>Parameters for the trekking bike</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="en-analysis">
+      <h2>Route analysis</h2>
+      <p>
+        Every route has an elevation profile coloured by gradient and a
+        breakdown by path type, surface and SAC scale. A tap on a category
+        highlights the corresponding sections on the map.
+      </p>
+      <div class="shots">
+        <figure><a href="images/app/elevation-profile.jpg" target="_blank" rel="noopener"><img src="images/app/elevation-profile.jpg" width="540" height="1140" loading="lazy" alt="Elevation profile by gradient"></a><figcaption>Elevation profile by gradient</figcaption></figure>
+        <figure><a href="images/app/paths-surface.jpg" target="_blank" rel="noopener"><img src="images/app/paths-surface.jpg" width="540" height="1140" loading="lazy" alt="Paths, surfaces and SAC scale"></a><figcaption>Paths, surfaces and SAC scale</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="en-search">
+      <h2>Search</h2>
+      <p>
+        The search finds places, peaks, huts, streets, addresses and points of
+        interest without an internet connection. Categories such as drinking
+        water or huts can be searched around the current position, within the
+        map view or along the planned route. When searching along the route,
+        results are ordered by their position along it.
+      </p>
+      <div class="shots">
+        <figure><a href="images/app/search-along-route.jpg" target="_blank" rel="noopener"><img src="images/app/search-along-route.jpg" width="540" height="1140" loading="lazy" alt="Drinking water along the route"></a><figcaption>Drinking water along the route</figcaption></figure>
+        <figure><a href="images/app/search-along-route-map.jpg" target="_blank" rel="noopener"><img src="images/app/search-along-route-map.jpg" width="540" height="1140" loading="lazy" alt="Results on the map"></a><figcaption>Results on the map</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="en-navigation">
+      <h2>Navigation and recording</h2>
+      <p>
+        Navigation runs as a background service and issues turn notices,
+        waypoint notices and off-route warnings with the screen switched off,
+        with voice output in German or English. Planned routes, tours and GPX
+        files can be navigated. Recordings contain distance, times, ascent and
+        an elevation profile and can be exported as GPX or converted into a
+        TourPack.
+      </p>
+    </section>
+
+    <section id="en-tours">
+      <h2>Tours</h2>
+      <p>
+        TourPacks can be opened from files, searched and downloaded from a tour
+        host, and created and uploaded in the application. Uploading requires
+        an account, all other functions can be used without one.
+      </p>
+    </section>
+
+    <section id="en-data">
+      <h2>Data</h2>
+      <p>
+        Tours, routes, recordings, saved places and settings are stored
+        exclusively on the device. The application contains neither
+        advertising nor analytics tools. Details are given in the
+        <a href="rechtliches.html#en-data">legal information</a>.
+      </p>
+    </section>
+
+    </div>
+
+  </article>
+</main>
+
+<!-- ============================================================
+     Footer
+     ============================================================ -->
+<footer id="footer">
+  <div class="footer-inner">
+
+    <div class="footer-col">
+      <div class="footer-brand">
+        <img src="logo.svg" class="logo" alt="">
+        <span>Andromeda-Explorer</span>
+      </div>
+      <p>
+        Werkzeuge für Wander-, Rad- und Lauftouren
+      </p>
+    </div>
+
+    <div class="footer-col">
+      <h4>Daten</h4>
+      <p>
+        Kartendaten von
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+      </p>
+      <p>
+        Routing mit
+        <a href="https://brouter.de/" target="_blank" rel="noopener">BRouter</a>.
+      </p>
+      <p>
+        Danke an die OpenStreetMap-Community und die BRouter-Entwickler:innen.
+      </p>
+    </div>
+
+    <div class="footer-col">
+      <h4>Links</h4>
+      <ul>
+        <li><a href="index.html">Startseite</a></li>
+        <li><a href="hilfe.html">Hilfe</a></li>
+        <li><a href="app.html">Android-App</a></li>
+        <li><a href="impressum.html">Impressum</a></li>
+        <li><a href="rechtliches.html">Rechtliche Hinweise</a></li>
+        <li><a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">Quellcode auf GitHub</a></li>
+        <li><a href="https://ko-fi.com/andromeda1170" target="_blank" rel="noopener">❤️ Projekt unterstützen</a></li>
+      </ul>
+    </div>
+
+  </div>
+</footer>
+
+<!-- ============================================================
+     Mobiles Menü
+     ============================================================ -->
+<div id="mobileMenu">
+  <div class="menu-sheet">
+    <div class="menu-head">
+      <div class="grabber"></div>
+      <h2>Menü</h2>
+      <button class="close-btn" id="closeMobileMenu" title="Schließen">✕</button>
+    </div>
+    <div class="menu-body">
+
+      <a class="menu-item primary" href="navigation.html">
+        <span class="mi-icon">🧭</span>
+        <span class="mi-title">Navigieren</span>
+      </a>
+
+      <a class="menu-item primary" href="routing.html">
+        <span class="mi-icon">🗺️</span>
+        <span class="mi-title">Route planen</span>
+      </a>
+
+      <a class="menu-item secondary" href="tourpack-viewer.html">
+        <span class="mi-icon">👁️</span>
+        <span class="mi-title">TourPack ansehen</span>
+      </a>
+
+      <a class="menu-item secondary" href="tourpack-editor.html">
+        <span class="mi-icon">✏️</span>
+        <span class="mi-title">TourPack erstellen</span>
+      </a>
+
+      <a class="menu-item secondary" href="hilfe.html">
+        <span class="mi-icon">📖</span>
+        <span class="mi-title">Hilfe</span>
+      </a>
+
+      <div class="menu-sep"></div>
+
+      <label class="menu-switch">
+        <span class="mi-icon">🌙</span>
+        <span class="mi-title">Nachtmodus</span>
+        <span class="switch">
+          <input type="checkbox" class="darkmode-switch">
+          <span class="slider"></span>
+        </span>
+      </label>
+      <div class="menu-lang">
+        <span class="mi-icon">🌐</span>
+        <span class="mi-title">Sprache</span>
+        <div class="lang-seg"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     Scripts
+     ============================================================ -->
+<script src="scripts/config.js"></script>
+<script src="scripts/i18n.js"></script>
+<script src="scripts/lang/de.js"></script>
+<script src="scripts/lang/en.js"></script>
+<script src="scripts/lang/en-phrases.js"></script>
+<script src="scripts/utils.js"></script>
+<script src="scripts/toast.js"></script>
+<script src="scripts/darkmode.js"></script>
+<script src="scripts/sitemenu.js"></script>
+
+<script>AndromedaSiteMenu.initStaticPage();</script>
+
+</body>
+</html>

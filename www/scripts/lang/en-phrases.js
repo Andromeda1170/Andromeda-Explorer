@@ -1069,4 +1069,7 @@ AndromedaI18n.addPhrases("en", {
   "Mit dem Hochladen wird zugestimmt, dass das TourPack unter der <strong>CC BY-SA 4.0</strong> veröffentlicht wird. Es darf damit unter Namensnennung und Weitergabe unter gleichen Bedingungen frei verwendet werden, auch kommerziell.": "Uploading constitutes consent to publication of the TourPack under <strong>CC BY-SA 4.0</strong>. It may then be used freely with attribution and under the same terms, including commercially.",
   "Hochgeladene Touren können jederzeit ohne Angabe von Gründen abgelehnt oder entfernt werden.": "Uploaded tours may be rejected or removed at any time without stating reasons.",
   "Firefox für Android: Die Position ist ungenau, da sie nur über das Netzwerk bestimmt wird.": "Firefox for Android: the position is imprecise, since it is determined only from the network.",
+  "Plandatei geöffnet. Die Sperrgebiete aus der App werden hier nicht berücksichtigt.": "Plan file opened. The no-go areas from the app are not taken into account here.",
+  "Android-App · Andromeda-Explorer": "Android application · Andromeda-Explorer",
+  "Android-App": "Android application",
 });

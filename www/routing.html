@@ -2482,9 +2482,11 @@ function importPlanFile(text) {
     app.map.fitBounds(L.latLngBounds(app.waypoints.map(w => [w.lat, w.lng])), { padding: [30, 30], maxZoom: 15 });
   } catch (e) {}
   if (app.waypoints.length >= 2) planRoute();
+  const nogoNote = Array.isArray(d.nogos) && d.nogos.length > 0;
   toast(customNote
     ? "Plandatei geöffnet. Das eigene Profil aus der App fehlt hier, gerechnet wird mit dem Standardprofil."
-    : "Plandatei geöffnet.", customNote ? "" : "success");
+    : nogoNote ? "Plandatei geöffnet. Die Sperrgebiete aus der App werden hier nicht berücksichtigt."
+    : "Plandatei geöffnet.", customNote || nogoNote ? "" : "success");
 }
 
 function bindPlanFiles() {

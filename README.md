@@ -24,9 +24,9 @@ language in which they were written.
 
 ## Android application
 
-The application is designed for use in areas without mobile reception. Once
-the map data for a region has been installed, display, search, route
-planning, navigation and recording run entirely on the device. Network
+The application performs map display, search, route planning, navigation
+and recording entirely on the device. Once the map data for a region has
+been installed, these functions require no network connection. Network
 access is used only for the download of map data, for the exchange of tours
 with a tour host and for functions that are explicitly requested, such as the
 online place search.
@@ -69,6 +69,10 @@ individual categories and layers can be configured. A night mode inverts the
 map by means of a colour filter, while symbols, waymarks and trail colours are
 precompensated so that they retain their daytime appearance.
 
+| <img src="www/images/app/sac-scale.jpg" width="220" alt="Paths coloured by SAC scale"> | <img src="www/images/app/waymarked-routes.jpg" width="220" alt="Waymarked routes with symbols"> | <img src="www/images/app/night-mode.jpg" width="220" alt="Night mode"> |
+| :---: | :---: | :---: |
+| Paths coloured by SAC scale | Waymarked routes with symbols | Night mode |
+
 ### Search
 
 The search index of each tile contains places, peaks, huts, lakes, passes,
@@ -83,6 +87,10 @@ Category searches refer either to the current position, to the visible map
 area or to a corridor along the active route, whose width is configurable.
 An online place search via Nominatim is performed only on explicit request.
 
+| <img src="www/images/app/search-along-route.jpg" width="220" alt="Category search along the route"> | <img src="www/images/app/search-along-route-map.jpg" width="220" alt="Results on the map"> |
+| :---: | :---: |
+| Category search along the route | Results on the map |
+
 ### Route planning
 
 BRouter 1.7.9 is compiled from source (`third_party/brouter`) into the
@@ -93,13 +101,29 @@ pace, maximum and preferred SAC grade and route preferences are set per plan
 or as defaults.
 
 Points are set on the map, via points are inserted at the position of least
-detour. Recorded tracks (GPX) can be re-planned on the path network: the
+detour. No-go areas, defined as circles or polygons, exclude regions from
+routing, for example a closed path. They are passed to BRouter as absolute
+restrictions, stored with the plan and applied to recalculations during
+navigation as well. A no-go area containing a point of the route is ignored
+by BRouter, which the planner indicates. Recorded tracks (GPX) can be re-planned on the path network: the
 planner places additional via points wherever the calculated route deviates
 from the track. The same procedure is used for planning along waymarked
 routes, whose course is read from the trails layer (`core/routechain.js`,
 `core/routefollow.js`). Plans can be saved, exported as GPX with turn
-instructions, shared as plan files including all parameters, or shared as
-links to the website.
+instructions, shared as plan files including all parameters and no-go
+areas, or shared as links to the website.
+
+Every route is evaluated by an elevation profile coloured by gradient and by
+a breakdown of length by path type, surface and SAC scale. Selecting a
+category highlights the corresponding sections on the map.
+
+| <img src="www/images/app/plan-hiking.jpg" width="220" alt="Planned hike"> | <img src="www/images/app/parameters-hiking.jpg" width="220" alt="Parameters for hiking"> | <img src="www/images/app/parameters-cycling.jpg" width="220" alt="Parameters for cycling"> |
+| :---: | :---: | :---: |
+| Planned hike | Parameters for hiking | Parameters for cycling |
+
+| <img src="www/images/app/elevation-profile.jpg" width="220" alt="Elevation profile"> | <img src="www/images/app/paths-surface.jpg" width="220" alt="Paths, surfaces and SAC scale"> |
+| :---: | :---: |
+| Elevation profile | Paths, surfaces and SAC scale |
 
 ### Navigation
 
@@ -110,6 +134,17 @@ proximity alerts are computed in the native part of the application
 switched off. Voice output uses the Android text-to-speech system in German or
 English. On deviation, the route can be recalculated, the shortest way back to
 the route can be planned, or a detour to a selected point can be inserted.
+
+GPX tracks can be navigated without re-planning, in either direction. Turn
+instructions contained in the file (a `<rte>` in OsmAnd format, as written by
+the planner's GPX export) are used directly. Otherwise turns are derived from
+the geometry of the track, which is less reliable, since bends in a path may
+be reported as turns and junctions without a bend are missed. Tracks with
+large gaps between consecutive points are flagged, because the line between
+them does not follow any path. GPX files, TourPacks and plan files opened
+from other applications through the Android sharing function are recognised
+by their content. For GPX files, a choice between re-planning in the planner
+and direct navigation is offered.
 
 ### Recordings
 
@@ -172,6 +207,8 @@ build step and is served together with a set of local services.
   rerouting, caching viewed map tiles for limited offline use.
 - **TourPack editor, upload and account** (`tourpack-editor.html`,
   `upload.html`, `konto.html`).
+- **Application page** (`app.html`): description of the Android application
+  with screenshots, intended for the download of the installation file.
 
 Raster maps are loaded by the browser directly from the respective providers.
 The map engine (`www/scripts/andromap.js`) offers a Leaflet-compatible

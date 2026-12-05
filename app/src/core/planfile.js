@@ -9,11 +9,12 @@ import { Share } from "@capacitor/share";
 import { ACTIVITIES } from "./routing.js";
 import { profileForActivity, listProfiles, saveProfile, activityId, checkBrf } from "./profiles.js";
 import { tx } from "./tx.js";
+import { sanitizeNogos } from "./nogo.js";
 
 export const PLAN_FORMAT = "andromeda-tourplan";
 const MAX_POINTS = 200;              // wie im Planer
 
-export function buildPlanFile({ name, activity, options, fitness, points, sacFloor }) {
+export function buildPlanFile({ name, activity, options, fitness, points, sacFloor, nogos }) {
   const data = {
     format: PLAN_FORMAT, version: 1, name: name || "Route", created: new Date().toISOString(),
     activity, options: options || {}, fitness: fitness || null,
@@ -21,6 +22,9 @@ export function buildPlanFile({ name, activity, options, fitness, points, sacFlo
     // auto: automatisch gesetzter Zwischenpunkt (beim Empfänger je nach Einstellung ausgeblendet)
     points: points.map(p => ({ lon: +p.lngLat[0].toFixed(6), lat: +p.lngLat[1].toFixed(6), sl: !!p.sl, ...(p.auto ? { auto: true } : {}), ...(p.fx ? { f: true } : {}) })),
   };
+  // Sperrgebiete: Kreis { kind: "circle", c: [lon, lat], r } oder Fläche { kind: "poly", pts }
+  const ng = sanitizeNogos(nogos);
+  if (ng.length) data.nogos = ng;
   const prof = profileForActivity(activity);
   if (prof) data.profile = { name: prof.name, emoji: prof.emoji, kind: prof.kind, note: prof.note || "", text: prof.text };
   return JSON.stringify(data, null, 1);
@@ -42,7 +46,7 @@ export function looksLikePlanFile(bytes) {
   return new TextDecoder().decode(bytes.subarray(0, 400)).includes(PLAN_FORMAT);
 }
 
-/* Text → { name, activity, options, fitness, points: [{ ll, sl }], note } oder Fehler */
+/* Text → { name, activity, options, fitness, points: [{ ll, sl }], note, sacFloor, nogos } oder Fehler */
 export function readPlanFile(text) {
   let d;
   try { d = JSON.parse(text); } catch { throw new Error("Die Datei ist keine gültige Plandatei."); }
@@ -68,5 +72,6 @@ export function readPlanFile(text) {
   const options = d.options && typeof d.options === "object" ? d.options : {};
   const fitness = d.fitness != null && isFinite(parseFloat(d.fitness)) ? parseFloat(d.fitness) : null;
   const sacFloor = Math.max(0, Math.min(6, Math.floor(+d.sacFloor || 0)));
-  return { name: typeof d.name === "string" ? d.name.slice(0, 80) : "Route", activity, options, fitness, points, note, sacFloor };
+  const nogos = sanitizeNogos(d.nogos);
+  return { name: typeof d.name === "string" ? d.name.slice(0, 80) : "Route", activity, options, fitness, points, note, sacFloor, nogos };
 }

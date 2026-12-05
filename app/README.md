@@ -55,7 +55,7 @@ contained in `vendor/basemaps-assets`.
 
 The version is maintained in `package.json` and in `APP_VERSION` in
 `src/screens/more.js`. The `versionCode` is derived as
-major × 1 000 000 + minor × 1 000 + patch, so 0.11.107 → 11107.
+major × 1 000 000 + minor × 1 000 + patch, so 0.11.109 → 11109.
 
 ## Testing
 

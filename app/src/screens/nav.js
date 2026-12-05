@@ -708,7 +708,7 @@ async function calcApproach(targets, mode) {
     let best = null, err = null;
     for (const t of targets) {
       try {
-        const r = await calcRoute([[me.lon, me.lat], [t.lon, t.lat]], act, N.src.planOptions || standardOptions(act));
+        const r = await calcRoute([[me.lon, me.lat], [t.lon, t.lat]], act, N.src.planOptions || standardOptions(act), N.src.nogos);
         const len = r.distance || 0;
         if (!best || len < best.len) best = { r, t, len };
       } catch (e) { err = e; }
@@ -813,7 +813,8 @@ function maybeReroute() {
   if (N.res.distance < REROUTE_M || !N.off.since || now - N.off.since < REROUTE_AFTER_MS) return;
   if (N.lastReroute && now - N.lastReroute < REROUTE_GAP_MS) return;
   N.lastReroute = now;
-  if (N.src.kind === "tour") { backToRoute(false); return; }
+  // Tour und GPX-Track: die Linie bleibt, nur der Weg zurück wird berechnet
+  if (N.src.kind === "tour" || N.src.kind === "gpx") { backToRoute(false); return; }
   reroute();
 }
 
@@ -829,7 +830,7 @@ async function reroute() {
   render();
   try {
     const act = N.src.planAct;
-    const r = await calcRoute(lonlats, act, N.src.planOptions || standardOptions(act));
+    const r = await calcRoute(lonlats, act, N.src.planOptions || standardOptions(act), N.src.nogos);
     if (!N) return;
     setMainTrack(E.buildNavTrack(r.coords, r.hints), vias.map(v => ({ lon: v[0], lat: v[1] })));
     N.src.totalTime = r.time * (N.src.group === "running" ? 0.6 : 1) * standardFitness();
@@ -881,8 +882,8 @@ function endApproach(why) {
 }
 
 /* ---------- Start und Ende ---------- */
-/* src: { kind: "tour"|"plan"|"point", title, group, planAct, coords, hints,
- *        waypoints: [{name, lat, lon, note}], totalTime (s), tourData } */
+/* src: { kind: "tour"|"plan"|"point"|"gpx", title, group, planAct, coords, hints,
+ *        waypoints: [{name, lat, lon, note}], totalTime (s), tourData, nogos } */
 export async function startNav(src) {
   if (N) {
     openSheet({
@@ -982,7 +983,20 @@ function openInfo() {
   if (!N) return;
   if (N.src.kind === "tour" && N.src.tourData && ctx.tourview) ctx.tourview.openData(N.src.tourData);
   else if (N.src.kind === "plan") ctx.showTab("plan");
+  else if (N.src.kind === "gpx") gpxInfo();
   else toast("Zu diesem Ziel gibt es keine weiteren Infos.");
+}
+
+/* GPX-Track: Kennzahlen und Herkunft der Abbiegehinweise */
+function gpxInfo() {
+  const t = N.main, geo = t.turnSource === "geometry";
+  openSheet({
+    title: N.src.title || "GPX-Track",
+    html: `<p>${fmtDist(t.total)}${N.src.gpxInfo ? ` · ${escapeHtml(N.src.gpxInfo)}` : ""}</p>
+      <p class="muted">${geo ? "Die Datei enthält keine Abbiegeanweisungen. Die Hinweise werden aus der Form des Tracks abgeleitet und sind daher ungenauer: Knicke im Weg können als Abbiegung gemeldet werden, Kreuzungen ohne Knick fehlen."
+        : "Die Abbiegehinweise stammen aus der Datei."}</p>`,
+    actions: [{ label: "OK", primary: true, onClick: closeSheet }],
+  });
 }
 
 /* ---------- Einstellungen ---------- */

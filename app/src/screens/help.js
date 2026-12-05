@@ -30,7 +30,7 @@ const HELP_DE = `
   <li><b>Touren:</b> gespeicherte Touren (TourPacks), geplante Routen und der Bereich „Entdecken“ zur Suche nach weiteren Touren.</li>
   <li><b>Planen:</b> Planung eigener Routen.</li>
   <li><b>Aufnahmen:</b> aufgezeichnete Strecken mit Zeit, Tempo und Höhenmetern.</li>
-  <li><b>Mehr:</b> Offline-Karten-Verwaltung, gespeicherte Orte, TourPack-Editor, Konto, Einstellungen und Hilfe.</li>
+  <li><b>Mehr:</b> Offline-Karten-Verwaltung, gespeicherte Orte, Navigation von GPX-Dateien, TourPack-Editor, Konto, Einstellungen und Hilfe.</li>
 </ul>
 
 <h3 id="h-de-offline">Offline-Karten</h3>
@@ -59,7 +59,8 @@ const HELP_DE = `
   <li><b>Punkte setzen:</b> Ein Wegpunkt entsteht durch langes Drücken auf die Karte. Im Modus „Schnelles Planen“ (in den Einstellungen oder im Planer unter „Route …“) genügt eine kurze Berührung. Eine kurze Berührung der berechneten Route fügt an dieser Stelle einen Zwischenpunkt ein.</li>
   <li><b>Punkte bearbeiten:</b> Gedrückt halten und Ziehen verschiebt einen Punkt. Ein Tippen auf einen Punkt bietet die Optionen Entfernen, „Off-Grid“ (Luftlinie für weglose Abschnitte) und „Zurück zum Start“.</li>
   <li><b>Parameter:</b> Tempo, höchste SAC-Stufe und Kriterien der Wegwahl (Wald, Gewässer, Lärm meiden, möglichst schnell am Ziel …). Die Ausgangswerte sind unter Einstellungen → Standard-Planungsparameter festgelegt. Änderungen im Planer betreffen ausschließlich die aktuelle Planung.</li>
-    <li><b>Route …:</b> nach Themen geordnet. <i>Ansehen:</i> Höhenprofil, Wege und Untergrund (Wegtypen und Beläge), Anfahrt zum Start mit einer anderen App. <i>Speichern und teilen:</i> Route speichern, Plan teilen (Plandatei mit bis zu 200 Wegpunkten und sämtlichen Einstellungen), Link teilen (mit bis zu 60 Wegpunkten, auf der Website zu öffnen), GPX exportieren. <i>Öffnen:</i> Plandatei oder GPX-Datei laden und nachplanen. <i>Bearbeiten:</i> Richtung umkehren, automatische Zwischenpunkte ein- oder ausblenden. Dazu der Schalter „Schnelles Planen“.</li>
+    <li><b>Route …:</b> nach Themen geordnet. <i>Ansehen:</i> Höhenprofil, Wege und Untergrund (Wegtypen und Beläge), Anfahrt zum Start mit einer anderen App. <i>Speichern und teilen:</i> Route speichern, Plan teilen (Plandatei mit bis zu 200 Wegpunkten und sämtlichen Einstellungen), Link teilen (mit bis zu 60 Wegpunkten, auf der Website zu öffnen), GPX exportieren. <i>Öffnen:</i> Plandatei oder GPX-Datei laden und nachplanen. <i>Bearbeiten:</i> Richtung umkehren, Sperrgebiete, automatische Zwischenpunkte ein- oder ausblenden. Dazu der Schalter „Schnelles Planen“.</li>
+  <li><b>Sperrgebiete:</b> Unter „Route …“ → „Sperrgebiete“ lassen sich Kreise und Flächen festlegen, durch die die Route nicht führen soll, etwa wegen einer Wegsperre. Ein neues Gebiet erscheint in der Kartenmitte. Der Mittelpunkt verschiebt das Gebiet, beim Kreis stellen Randpunkt oder Regler den Radius ein. Bei Flächen lassen sich die Eckpunkte ziehen, langes Drücken auf eine Kante fügt einen Eckpunkt ein, ein Tipp auf einen Eckpunkt entfernt ihn. Sperrgebiete gehören zur Planung, werden mit der Route und in Plandateien gespeichert und gelten auch für die Neuberechnung während der Navigation. Liegt ein Punkt der Route in einem Sperrgebiet, bleibt dieses unberücksichtigt. Off-Grid-Abschnitte sind davon nicht betroffen.</li>
   <li><b>Einklappen:</b> Nach unten wischen oder den Griff antippen lässt nur die Kennzahlen stehen. Die Karte wird größer.</li>
   <li><b>Entlang eines markierten Weges:</b> Nach dem Antippen eines Wander- oder Radweges auf der Karte führt „Route planen“ zu einem Assistenten. Dieser erfragt die Art der Tour (gesamte Strecke, Teilstück oder Rundtour), den Startpunkt (etwa einen Parkplatz oder eine Haltestelle) und das Ziel.</li>
 </ul>
@@ -67,6 +68,7 @@ const HELP_DE = `
 
 <h3 id="h-de-nav">Navigation</h3>
 <p>„Navigieren“ startet die Navigation entlang einer geplanten Route, einer gespeicherten Route oder einer Tour. Die App kündigt Abbiegungen und Wegpunkte an, warnt beim Verlassen der Route und berechnet auf Wunsch ab dem aktuellen Standort eine neue Route. Bei Touren führt die Neuberechnung zur Tour zurück.</p>
+<p><b>GPX-Dateien</b> lassen sich ohne Nachplanen navigieren (Mehr → GPX-Datei navigieren), auch in umgekehrter Richtung. Enthält die Datei Abbiegeanweisungen, etwa aus einem Export des Planers, werden diese angesagt. Andernfalls werden die Hinweise aus der Form des Tracks abgeleitet und sind ungenauer. Eine GPX-Datei, die aus einer anderen App mit dem Andromeda-Explorer geöffnet wird, lässt sich wahlweise im Planer nachplanen oder direkt navigieren.</p>
 <p>Während der Navigation lässt sich ein Ort als Abstecher ansteuern (langes Drücken → „Dorthin navigieren“). Dabei wird der laufenden Navigation eine zweite überlagert. Mit „Bei Annäherung melden“ im selben Menü und bei Suchtreffern kündigen Warnton und Sprachansage einen Ort an, sobald er näher als 150 m (Laufen 200 m, Rad 300 m) liegt. Auf der Karte ist er mit einer Glocke markiert. Die Einstellungen der Navigation (Ansagen, Warnton, Bildschirm, Stromsparen, Kartendrehung, Neuberechnung) werden je Fortbewegungsart gespeichert. Die Navigation läuft auch bei ausgeschaltetem Bildschirm weiter.</p>
 
 <h3 id="h-de-rec">Aufnahmen</h3>
@@ -81,7 +83,7 @@ const HELP_DE = `
   <li>Eine geöffnete Tour lässt sich <b>herunterladen</b> und steht anschließend unter Touren zur Verfügung. Von dort aus lassen sich die Navigation oder der Planer öffnen.</li>
   <li>Für umfangreiche Listen stehen <b>Ordner</b>, eine Suchfunktion und verschiedene Sortierungen zur Verfügung (Menü ⋮).</li>
 </ul>
-<p>.tourpack-Dateien lassen sich unmittelbar aus einer Nachricht oder E-Mail öffnen oder über Mehr → TourPack-Datei öffnen.</p>
+<p>.tourpack-, .tourplan- und .gpx-Dateien lassen sich unmittelbar aus einer Nachricht oder E-Mail öffnen. TourPacks zudem über Mehr → TourPack-Datei öffnen.</p>
 
 <h3 id="h-de-editor">TourPacks erstellen</h3>
 <p>Unter <b>Mehr → TourPacks erstellen und bearbeiten</b> entsteht aus einer Planung, einer gespeicherten Route, einer Aufnahme oder einer GPX-Datei ein TourPack mit Titel, Beschreibung, Schwierigkeitsangaben, Wegpunkten und Fotos. Fotos werden dabei verkleinert und ohne Standort- und Kameradaten gespeichert.</p>
@@ -122,7 +124,7 @@ const HELP_EN = `
   <li><b>Tours:</b> saved tours (TourPacks), planned routes and the “Discover” section for finding further tours.</li>
   <li><b>Plan:</b> planning of own routes.</li>
   <li><b>Recordings:</b> recorded tracks with time, speed and elevation gain.</li>
-  <li><b>More:</b> offline map management, saved places, TourPack editor, account, settings and help.</li>
+  <li><b>More:</b> offline map management, saved places, navigation of GPX files, TourPack editor, account, settings and help.</li>
 </ul>
 
 <h3 id="h-en-offline">Offline maps</h3>
@@ -151,7 +153,8 @@ const HELP_EN = `
   <li><b>Setting points:</b> a waypoint is created by a long press on the map. In “Quick planning” mode (in the settings or under “Route …” in the planner) a short touch is sufficient. A short touch on the calculated route inserts a via point at that position.</li>
   <li><b>Editing points:</b> pressing, holding and dragging moves a point. Tapping a point offers the options remove, “Off-grid” (straight line for pathless sections) and “Back to start”.</li>
   <li><b>Parameters:</b> pace, highest SAC grade and route choice criteria (forest, water, avoiding noise, reaching the destination as fast as possible …). The starting values are defined under Settings → Default planning parameters. Changes in the planner affect the current plan only.</li>
-    <li><b>Route …:</b> grouped by topic. <i>View:</i> elevation profile, paths and surface (path types and surfaces), directions to the start with another app. <i>Save and share:</i> save route, share plan (plan file with up to 200 waypoints and all settings), share link (with up to 60 waypoints, opened on the website), export GPX. <i>Open:</i> load and re-plan a plan file or GPX file. <i>Edit:</i> reverse direction, show or hide automatic via points. Plus the “Quick planning” switch.</li>
+    <li><b>Route …:</b> grouped by topic. <i>View:</i> elevation profile, paths and surface (path types and surfaces), directions to the start with another app. <i>Save and share:</i> save route, share plan (plan file with up to 200 waypoints and all settings), share link (with up to 60 waypoints, opened on the website), export GPX. <i>Open:</i> load and re-plan a plan file or GPX file. <i>Edit:</i> reverse direction, no-go areas, show or hide automatic via points. Plus the “Quick planning” switch.</li>
+  <li><b>No-go areas:</b> under “Route …” → “No-go areas”, circles and areas can be defined through which the route is not to pass, for example because of a path closure. A new area appears in the centre of the map. The centre point moves the area, for circles the point on the rim or the slider sets the radius. For areas, the vertices can be dragged, a long press on an edge inserts a vertex and a tap on a vertex removes it. No-go areas belong to the planning, are saved with the route and in plan files, and also apply to recalculation during navigation. If a point of the route lies within a no-go area, that area is not taken into account. Off-grid sections are not affected.</li>
   <li><b>Collapse:</b> swiping down or tapping the handle leaves only the key figures. The map gets larger.</li>
   <li><b>Along a waymarked trail:</b> after tapping a hiking or cycle route on the map, “Plan route” leads to a wizard. It asks for the type of tour (whole route, section or loop), the starting point (such as a car park or a stop) and the destination.</li>
 </ul>
@@ -159,6 +162,7 @@ const HELP_EN = `
 
 <h3 id="h-en-nav">Navigation</h3>
 <p>“Navigate” starts navigation along a planned route, a saved route or a tour. The app announces turns and waypoints, warns when leaving the route and, if desired, calculates a new route from the current location. For tours, the recalculation leads back to the tour.</p>
+<p><b>GPX files</b> can be navigated without re-planning (More → Navigate a GPX file), also in reverse direction. If the file contains turn instructions, for example from an export of the planner, these are announced. Otherwise notices are derived from the shape of the track and are less precise. A GPX file opened with Andromeda-Explorer from another app can either be re-planned in the planner or navigated directly.</p>
 <p>During navigation, a place can be visited as a detour (long press → “Navigate there”). A second navigation is then overlaid on the current one. With “Notify when nearby” in the same menu and on search results, a warning tone and voice announcement signal a place as soon as it is closer than 150 m (running 200 m, cycling 300 m). It is marked on the map with a bell. The navigation settings (announcements, warning tone, screen, power saving, map rotation, recalculation) are stored per activity. Navigation continues with the screen switched off.</p>
 
 <h3 id="h-en-rec">Recordings</h3>
@@ -173,7 +177,7 @@ const HELP_EN = `
   <li>An opened tour can be <b>downloaded</b> and is then available under Tours. From there, navigation or the planner can be opened.</li>
   <li>For extensive lists, <b>folders</b>, a search function and several sort orders are available (menu ⋮).</li>
 </ul>
-<p>.tourpack files can be opened directly from a message or email, or via More → Open TourPack file.</p>
+<p>.tourpack, .tourplan and .gpx files can be opened directly from a message or email. TourPacks also via More → Open TourPack file.</p>
 
 <h3 id="h-en-editor">Creating TourPacks</h3>
 <p>Under <b>More → Create and edit TourPacks</b>, a plan, a saved route, a recording or a GPX file becomes a TourPack with title, description, difficulty ratings, waypoints and photos. Photos are scaled down and saved without location and camera data.</p>

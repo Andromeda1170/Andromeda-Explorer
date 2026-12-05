@@ -5,6 +5,7 @@ import { App } from "@capacitor/app";
 import { Filesystem } from "@capacitor/filesystem";
 import { $, toast, openSheet, closeSheet, escapeHtml, fmtKm } from "../core/ui.js";
 import { listTours, onToursChange, isOwnTour, imageUrl, findBySource, base64ToBytes } from "../core/tourstore.js";
+import { looksLikeGpx, openGpxText } from "./gpxopen.js";
 import { readTourPack, TourPackError } from "../core/tourpack.js";
 import { searchTours, hostName } from "../core/tourhost.js";
 import { lastPosition } from "../core/location.js";
@@ -55,12 +56,15 @@ function renderMine() {
 async function openBytes(bytes, name) {
   // Plandatei (.tourplan) → Planer
   if (looksLikePlanFile(bytes)) { ctx.plan.openPlanFile(new TextDecoder().decode(bytes)); return; }
+  // GPX → nachplanen oder direkt navigieren
+  if (looksLikeGpx(bytes)) { openGpxText(new TextDecoder().decode(bytes), name); return; }
   toast("TourPack wird geprüft …");
   try {
     const pack = await readTourPack(bytes);
     await openPack(pack, name);
   } catch (e) {
-    const msg = e instanceof TourPackError ? e.message : "Diese Datei ist kein gültiges TourPack.";
+    const msg = e instanceof TourPackError ? e.message
+      : bytes[0] === 0x3c || bytes[0] === 0xef ? "Die Datei ist weder ein TourPack noch eine GPX- oder Plandatei." : "Diese Datei ist kein gültiges TourPack.";
     openSheet({ title: "TourPack nicht lesbar", html: `<p>${escapeHtml(msg)}</p>${name ? `<p class="muted">${escapeHtml(name)}</p>` : ""}`,
       actions: [{ label: "OK", primary: true, onClick: closeSheet }] });
   }
@@ -83,7 +87,8 @@ async function openUri(url) {
   try {
     const r = await Filesystem.readFile({ path: url });
     const bytes = typeof r.data === "string" ? base64ToBytes(r.data) : new Uint8Array(await r.data.arrayBuffer());
-    ctx.showTab("tours");
+    // GPX und Plandateien zeigen ihre Auswahl über der aktuellen Ansicht
+    if (!looksLikeGpx(bytes) && !looksLikePlanFile(bytes)) ctx.showTab("tours");
     await openBytes(bytes, decodeURIComponent(url.split("/").pop() || ""));
   } catch (e) {
     toast("Datei lässt sich nicht lesen: " + (e.message || e), "error");

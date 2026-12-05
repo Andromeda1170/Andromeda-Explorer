@@ -85,7 +85,7 @@ export function initMapScreen(c) {
 
 function onLongPress(lngLat, point) {
   lastPress = Date.now();
-  if (ctx.picking) return;
+  if (ctx.picking) { if (ctx.pickLongPress) ctx.pickLongPress(lngLat, point); return; }
   const tab = ctx.activeTab();
   if (tab === "plan") { ctx.plan.planPress(lngLat, point); return; }
   if (tab !== "map" && tab !== "nav") return;

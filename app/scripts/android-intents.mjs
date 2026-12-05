@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
  * Trägt in android/app/src/main/AndroidManifest.xml ein, dass die App
- * TourPacks öffnen kann („Öffnen mit“ aus WhatsApp, Mail, Dateien, Browser).
+ * TourPacks, Plandateien und GPX-Dateien öffnen kann („Öffnen mit“ aus
+ * WhatsApp, Mail, Dateien, Browser).
  * Läuft bei `npm run sync` mit; mehrfach ausführen schadet nicht.
  */
 import fs from "node:fs";
@@ -26,6 +27,7 @@ ${mimes.map(m => `                <data android:mimeType="${m}" />`).join("\n")}
 const BLOCK = `            ${MARK_START}${filter(["application/vnd.andromedaexplorer+zip"])}
             <!-- WhatsApp und manche Mail-Apps geben TourPacks als ZIP oder ohne Typ weiter -->${filter(["application/zip", "application/x-zip-compressed", "application/octet-stream"])}
             <!-- Plandateien (.tourplan, JSON) -->${filter(["application/vnd.andromedaexplorer.tourplan+json", "application/json"])}
+            <!-- GPX (je nach App mit unterschiedlichem Typ) -->${filter(["application/gpx+xml", "application/gpx", "application/x-gpx+xml", "application/xml", "text/xml"])}
             ${MARK_END}
 `;
 
@@ -52,4 +54,4 @@ const endTag = m.index + m[0].lastIndexOf("</activity>");
 const lineStart = xml.lastIndexOf("\n", endTag) + 1;
 xml = xml.slice(0, lineStart) + BLOCK + xml.slice(lineStart);
 fs.writeFileSync(FILE, xml);
-console.log("android-intents: TourPack- und Plandatei-Öffnen in AndroidManifest.xml eingetragen.");
+console.log("android-intents: Öffnen von TourPacks, Plandateien und GPX in AndroidManifest.xml eingetragen.");

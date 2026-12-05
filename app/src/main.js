@@ -50,6 +50,7 @@ import * as discmap from "./screens/discmap.js";
 import { onHelpShown, onLegalShown } from "./screens/help.js";
 import { showPlace } from "./screens/mapinfo.js";
 import { initTours, onToursShown, renderTours, showMapTours } from "./screens/tours.js";
+import { initGpxOpen } from "./screens/gpxopen.js";
 
 const VIEW_KEY = "ae.view";
 let activeTab = "map";
@@ -191,6 +192,7 @@ $("compassBtn").addEventListener("click", () => {
 });
 $("fitBtn").addEventListener("click", () => (activeTab === "tour" ? tourview.fitFull() : activeTab === "rec" ? records.fitView() : plan.fitRoute()));
 initTours(ctx);
+initGpxOpen(ctx);
 showTab("map");
 
 /* Android-Zurück-Taste: Sheet → Unterseite → Karte → App verlassen */

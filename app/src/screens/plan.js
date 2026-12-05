@@ -34,6 +34,10 @@ import {
 } from "../core/planhelpers.js";
 import { tx } from "../core/tx.js";
 import { openLayersSheet } from "./layers.js";
+import {
+  sanitizeNogos, nogoGeojson, pointsInside, bboxOf, areaM2, circleRing, distM,
+  NOGO_MAX, NOGO_R_MIN, NOGO_R_MAX, POLY_MAX_PTS,
+} from "../core/nogo.js";
 
 const STORE_KEY = "ae.plan";
 const MAX_POINTS = 200;
@@ -75,6 +79,8 @@ const state = {
   compare: null,        // geöffnete gespeicherte Route: { id, line: [[lon,lat]…] | null } bis zur ersten Berechnung
   diff: null,           // Abweichung von der gespeicherten Linie: { id, old, zones, oldLen, newLen, at, restoring }
   chart: null,          // Ergebnis von drawChart (für Hover)
+  nogos: [],            // Sperrgebiete dieser Planung (core/nogo.js)
+  draw: null,           // Sperrgebiet wird gezeichnet: { kind, c, r, pts, edit }
 };
 let ctx = null;
 // Planer bereit (Karte geladen, letzte Planung wiederhergestellt)
@@ -97,6 +103,7 @@ function persist() {
       activity: state.activity, options: state.options, fitness: state.fitness,
       points: ptsOut(),
       savedId: state.savedId, savedName: state.savedName, showAuto: state.showAuto, sacFloor: state.sacFloor,
+      nogos: state.nogos,
     }));
   } catch {}
 }
@@ -114,6 +121,7 @@ function restore() {
     state.savedName = s.savedName || "";
     state.showAuto = typeof s.showAuto === "boolean" ? s.showAuto : null;
     state.sacFloor = +s.sacFloor || 0;
+    state.nogos = sanitizeNogos(s.nogos);
     (s.points || []).forEach(p => (Array.isArray(p) ? addPoint(p, false) : addPoint(p.ll, false, !!p.sl, null, !!p.a)));
     applyFx(s.points);
     // gespeicherte Route unverändert wieder da (App neu gestartet): wieder vergleichen
@@ -153,13 +161,23 @@ function endReplan() {
   if (floor > prev) toast(`Der Weg enthält T${floor}, mehr als die eingestellte Grenze T${prev}. Für diese Planung gilt T${floor}.`, "warn");
 }
 function planData() {
-  return { activity: state.activity, options: opts(), fitness: state.fitness, points: state.points, sacFloor: state.sacFloor || 0 };
+  return { activity: state.activity, options: opts(), fitness: state.fitness, points: state.points, sacFloor: state.sacFloor || 0, nogos: state.nogos };
 }
 
 /* ---------- Karte ---------- */
 function ensureLayers() {
   const map = ctx.map;
   if (map.getSource("route")) return;
+  // Sperrgebiete unter allen Linien der Planung
+  map.addSource("nogo", { type: "geojson", data: EMPTY });
+  map.addLayer({ id: "nogo-fill", type: "fill", source: "nogo", paint: { "fill-color": "#d0312d", "fill-opacity": 0.14 } });
+  map.addLayer({ id: "nogo-line", type: "line", source: "nogo",
+    paint: { "line-color": "#d0312d", "line-width": 2, "line-opacity": 0.85, "line-dasharray": [3, 2] } });
+  map.addSource("nogo-draw", { type: "geojson", data: EMPTY });
+  map.addLayer({ id: "nogo-draw-fill", type: "fill", source: "nogo-draw", filter: ["==", ["geometry-type"], "Polygon"],
+    paint: { "fill-color": "#d0312d", "fill-opacity": 0.22 } });
+  map.addLayer({ id: "nogo-draw-line", type: "line", source: "nogo-draw", filter: ["!=", ["geometry-type"], "Point"],
+    paint: { "line-color": "#d0312d", "line-width": 2.5 } });
   map.addSource("gpx-overlay", { type: "geojson", data: EMPTY });
   map.addLayer({
     id: "gpx-overlay", type: "line", source: "gpx-overlay",
@@ -301,7 +319,7 @@ function saveCurrent() {
   if (!old || !r) return;
   saveRoute({
     ...old, activity: state.activity, options: opts(), fitness: state.fitness,
-    points: ptsOut(), sacFloor: state.sacFloor || 0,
+    points: ptsOut(), sacFloor: state.sacFloor || 0, nogos: state.nogos,
     stats: { distance: r.distance, ascent: r.ascent, descent: r.descent, time: r.time },
     line: encodeLine(r.coords),
   });
@@ -353,6 +371,243 @@ function drawGpx() {
     ? { type: "Feature", geometry: { type: "LineString", coordinates: state.gpx }, properties: {} } : EMPTY);
 }
 
+/* ---------- Sperrgebiete ---------- */
+function drawNogos() {
+  ensureLayers();
+  ctx.map.getSource("nogo").setData(nogoGeojson(state.nogos));
+  const d = state.draw, feats = [];
+  if (d && d.kind === "circle" && d.c) {
+    feats.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [circleRing(d.c, d.r)] } });
+  } else if (d && d.kind === "poly" && d.pts.length) {
+    if (d.pts.length >= 3) feats.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[...d.pts, d.pts[0]]] } });
+
+  }
+  ctx.map.getSource("nogo-draw").setData({ type: "FeatureCollection", features: feats });
+}
+
+function nogosChanged() {
+  persist();
+  drawNogos();
+  if (state.points.length > 1) { state.follow = null; recalcSoon(); }
+  render();
+}
+
+const fmtArea = n => {
+  const a = areaM2(n);
+  return a >= 1e6 ? `${(a / 1e6).toLocaleString(uiLocale(), { maximumFractionDigits: a >= 1e7 ? 0 : 1 })} km²` : `${Math.round(a / 1e4 * 10) / 10} ha`.replace(".", uiLang() === "en" ? "." : ",");
+};
+const fmtR = r => (r >= 1000 ? `${(r / 1000).toLocaleString(uiLocale(), { maximumFractionDigits: 1 })} km` : `${Math.round(r)} m`);
+function nogoLabel(n, i) {
+  return n.kind === "circle" ? `Kreis ${i + 1} · Radius ${fmtR(n.r)}` : `Fläche ${i + 1} · ${n.pts.length} Eckpunkte · ${fmtArea(n)}`;
+}
+
+/* Radius-Regler: 0…100 → 20 m … 20 km (logarithmisch) */
+const R_STEPS = 100;
+const sliderToR = v => Math.round(NOGO_R_MIN * Math.pow(NOGO_R_MAX / NOGO_R_MIN, v / R_STEPS) / 10) * 10 || NOGO_R_MIN;
+const rToSlider = r => Math.round(Math.log(r / NOGO_R_MIN) / Math.log(NOGO_R_MAX / NOGO_R_MIN) * R_STEPS);
+
+function nogoSheet() {
+  const list = state.nogos;
+  const rows = list.map((n, i) => `<div class="nogo-row"><button type="button" class="menu-item" data-ng-show="${i}"><span>⛔</span>
+      <span class="grow">${escapeHtml(nogoLabel(n, i))}</span></button>
+      <button type="button" class="btn ico" data-ng-edit="${i}" aria-label="Bearbeiten" title="Bearbeiten">✎</button>
+      <button type="button" class="btn ico danger" data-ng-del="${i}" aria-label="Entfernen" title="Entfernen">✕</button></div>`).join("");
+  const full = list.length >= NOGO_MAX;
+  openSheet({
+    title: "Sperrgebiete",
+    html: `<p class="muted">Gebiete, durch die die Route nicht führen soll, etwa wegen einer Sperre. Sie gelten für diese Planung und werden mit ihr gespeichert. Liegt ein Punkt der Route in einem Sperrgebiet, bleibt dieses unberücksichtigt. Off-Grid-Abschnitte (Luftlinie) sind davon nicht betroffen.</p>
+      ${rows ? `<div class="menu-list nogo-list">${rows}</div>` : ""}
+      <div class="menu-list">
+        <button type="button" class="menu-item" data-ng-new="circle"${full ? " disabled" : ""}><span>◯</span><span class="grow">Kreis hinzufügen<small>Erscheint in der Kartenmitte und lässt sich dort anpassen</small></span></button>
+        <button type="button" class="menu-item" data-ng-new="poly"${full ? " disabled" : ""}><span>⬠</span><span class="grow">Fläche hinzufügen<small>Viereck in der Kartenmitte, Eckpunkte lassen sich verschieben und ergänzen</small></span></button>
+      </div>`,
+    actions: [
+      ...(list.length ? [{ label: "Alle entfernen", danger: true, onClick: () => { closeSheet(); state.nogos = []; nogosChanged(); toast("Sperrgebiete entfernt"); } }] : []),
+      { label: "Fertig", primary: true, onClick: closeSheet },
+    ],
+  });
+  const body = $("sheetBody");
+  body.querySelectorAll("[data-ng-new]").forEach(b => b.addEventListener("click", () => { closeSheet(); startDraw(b.dataset.ngNew); }));
+  body.querySelectorAll("[data-ng-show]").forEach(b => b.addEventListener("click", () => {
+    closeSheet();
+    const bb = bboxOf(state.nogos[+b.dataset.ngShow]);
+    setCollapsed(true);
+    fitCoords(ctx.map, [[bb[0], bb[1]], [bb[2], bb[3]]]);
+  }));
+  body.querySelectorAll("[data-ng-edit]").forEach(b => b.addEventListener("click", () => {
+    closeSheet();
+    const i = +b.dataset.ngEdit, n = state.nogos[i];
+    startDraw(n.kind, n.kind === "circle" ? { c: n.c.slice(), r: n.r, edit: i } : { pts: n.pts.map(p => p.slice()), edit: i });
+  }));
+  body.querySelectorAll("[data-ng-del]").forEach(b => b.addEventListener("click", () => {
+    state.nogos.splice(+b.dataset.ngDel, 1);
+    nogosChanged();
+    nogoSheet();
+  }));
+}
+
+/* Zeichnen und Bearbeiten: ein neues Gebiet erscheint in der Kartenmitte.
+ * Kreis: Mittelpunkt ziehen verschiebt, Randpunkt ziehen oder Regler ändert
+ * den Radius. Fläche: Eckpunkte ziehen, Mittelpunkt ziehen verschiebt das
+ * Ganze, langes Drücken auf eine Kante fügt einen Eckpunkt ein, ein Tipp auf
+ * einen Eckpunkt fragt, ob er entfernt werden soll. */
+let unDrawBack = null;
+let handles = [];
+function handleEl(cls, label) {
+  const el = document.createElement("div");
+  el.className = `nogo-handle ${cls}`;
+  el.setAttribute("aria-label", label);
+  return el;
+}
+function addHandle(cls, label, ll, { drag, start, end, click } = {}) {
+  const m = new maplibregl.Marker({ element: handleEl(cls, label), draggable: true }).setLngLat(ll).addTo(ctx.map);
+  let moved = 0;
+  m.on("dragstart", () => { moved = Date.now(); if (start) start(); });
+  if (drag) m.on("drag", () => { const q = m.getLngLat(); drag([q.lng, q.lat]); });
+  m.on("dragend", () => { moved = Date.now(); if (end) end(); });
+  m.getElement().addEventListener("click", ev => {
+    ev.stopPropagation();
+    if (Date.now() - moved < 400) return;     // Loslassen nach dem Ziehen
+    if (click) click();
+  });
+  handles.push(m);
+  return m;
+}
+function clearHandles() { handles.forEach(m => m.remove()); handles = []; }
+
+/* Mittelpunkt einer Fläche (Mittel der Eckpunkte) */
+const centroid = pts => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+/* Punkt im Abstand r (m) östlich von c (Randpunkt des Kreises) */
+const eastOf = (c, r) => [c[0] + r / (6371008.8 * Math.cos(c[1] * Math.PI / 180)) * 180 / Math.PI, c[1]];
+
+function buildHandles() {
+  clearHandles();
+  const d = state.draw;
+  if (!d) return;
+  if (d.kind === "circle") {
+    let rim = null;
+    addHandle("center", "Mittelpunkt", d.c, {
+      drag: ll => { d.c = ll; rim.setLngLat(eastOf(d.c, d.r)); drawNogos(); },
+    });
+    rim = addHandle("rim", "Radius", eastOf(d.c, d.r), {
+      drag: ll => { d.r = Math.max(NOGO_R_MIN, Math.min(NOGO_R_MAX, Math.round(distM(d.c, ll)))); drawNogos(); renderDrawBar(); },
+      end: () => rim.setLngLat(eastOf(d.c, d.r)),
+    });
+    return;
+  }
+  const vx = d.pts.map((p, i) => addHandle("vertex", "Eckpunkt", p, {
+    drag: ll => { d.pts[i] = ll; mid.setLngLat(centroid(d.pts)); drawNogos(); },
+    click: () => askRemoveVertex(i),
+  }));
+  let from = null;
+  const mid = addHandle("center", "Fläche verschieben", centroid(d.pts), {
+    start: () => { from = { c: centroid(d.pts), pts: d.pts.map(p => p.slice()) }; },
+    drag: ll => {
+      if (!from) return;
+      const dx = ll[0] - from.c[0], dy = ll[1] - from.c[1];
+      d.pts = from.pts.map(p => [p[0] + dx, p[1] + dy]);
+      d.pts.forEach((p, i) => vx[i].setLngLat(p));
+      drawNogos();
+    },
+    end: () => { from = null; },
+  });
+}
+
+function askRemoveVertex(i) {
+  const d = state.draw;
+  if (!d || d.kind !== "poly") return;
+  if (d.pts.length <= 3) { toast("Eine Fläche braucht mindestens drei Eckpunkte."); return; }
+  openSheet({
+    title: "Eckpunkt entfernen?",
+    actions: [
+      { label: "Abbrechen", onClick: closeSheet },
+      { label: "Entfernen", danger: true, onClick: () => { closeSheet(); d.pts.splice(i, 1); buildHandles(); drawNogos(); renderDrawBar(); } },
+    ],
+  });
+}
+
+/* Langes Drücken während des Zeichnens: auf einer Kante → neuer Eckpunkt */
+function drawLongPress(lngLat, point) {
+  const d = state.draw;
+  if (!d || d.kind !== "poly" || ctx.activeTab() !== "plan") return;
+  if (d.pts.length >= POLY_MAX_PTS) { toast(`Höchstens ${POLY_MAX_PTS} Eckpunkte.`); return; }
+  const P = d.pts.map(p => ctx.map.project(p));
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length];
+    const vx = b.x - a.x, vy = b.y - a.y, len = vx * vx + vy * vy;
+    const t = len ? Math.max(0, Math.min(1, ((point.x - a.x) * vx + (point.y - a.y) * vy) / len)) : 0;
+    const dd = Math.hypot(a.x + t * vx - point.x, a.y + t * vy - point.y);
+    if (dd < bd) { bd = dd; best = i; }
+  }
+  if (best < 0 || bd > 32) { toast("Langes Drücken auf eine Kante fügt einen Eckpunkt ein."); return; }
+  d.pts.splice(best + 1, 0, [lngLat.lng, lngLat.lat]);
+  buildHandles();
+  drawNogos();
+  renderDrawBar();
+}
+
+/* Ausgangsgröße: etwa ein Fünftel der Bildschirmbreite */
+function defaultSize(c) {
+  const mpp = 156543.03 * Math.cos(c[1] * Math.PI / 180) / Math.pow(2, ctx.map.getZoom());
+  return Math.max(NOGO_R_MIN, Math.min(NOGO_R_MAX, Math.round(mpp * 70 / 10) * 10));
+}
+
+function startDraw(kind, pre = {}) {
+  if (state.draw) endDraw();
+  const mc = ctx.map.getCenter(), c = [mc.lng, mc.lat];
+  if (kind === "circle") {
+    state.draw = { kind, c: pre.c || c, r: pre.r || defaultSize(c), edit: pre.edit ?? null };
+  } else {
+    let pts = pre.pts;
+    if (!pts) {
+      const h = defaultSize(c), dLat = h / 111320, dLon = dLat / Math.cos(c[1] * Math.PI / 180);
+      pts = [[c[0] - dLon, c[1] - dLat], [c[0] + dLon, c[1] - dLat], [c[0] + dLon, c[1] + dLat], [c[0] - dLon, c[1] + dLat]];
+    }
+    state.draw = { kind, pts, edit: pre.edit ?? null };
+  }
+  ctx.picking = true;                  // Tipps und langes Drücken setzen keine Routenpunkte
+  ctx.pickLongPress = drawLongPress;
+  ctx.showTab("plan");
+  setCollapsed(false);
+  unDrawBack = ctx.pushBack(() => { unDrawBack = null; endDraw(); });
+  buildHandles();
+  drawNogos();
+  render();
+}
+function endDraw(save = false) {
+  const d = state.draw;
+  if (!d) return;
+  if (save) {
+    const n = d.kind === "circle" ? { kind: "circle", c: d.c, r: d.r } : { kind: "poly", pts: d.pts };
+    const clean = sanitizeNogos([n])[0];
+    if (clean) {
+      if (d.edit != null && state.nogos[d.edit]) state.nogos[d.edit] = clean;
+      else state.nogos.push(clean);
+      const inside = pointsInside([clean], state.points.map(p => p.lngLat));
+      if (inside.length) toast(`${inside.length === 1 ? "Ein Punkt der Route liegt" : `${inside.length} Punkte der Route liegen`} in diesem Sperrgebiet. Es bleibt daher unberücksichtigt.`, "warn");
+    }
+  }
+  state.draw = null;
+  ctx.picking = false;
+  ctx.pickLongPress = null;
+  clearHandles();
+  if (unDrawBack) { const u = unDrawBack; unDrawBack = null; u(); }
+  if (save) nogosChanged(); else { drawNogos(); render(); }
+}
+function renderDrawBar() {
+  const d = state.draw, bar = $("planNogoBar");
+  $("planPanel").classList.toggle("nogo-mode", !!d);
+  bar.hidden = !d;
+  if (!d) return;
+  const circ = d.kind === "circle";
+  $("planNogoText").textContent = circ
+    ? "Mittelpunkt ziehen verschiebt den Kreis. Der Radius lässt sich am Randpunkt oder mit dem Regler einstellen."
+    : "Eckpunkte ziehen ändert die Form, der Mittelpunkt verschiebt die Fläche. Langes Drücken auf eine Kante fügt einen Eckpunkt ein, ein Tipp auf einen Eckpunkt entfernt ihn.";
+  $("planNogoR").hidden = !circ;
+  if (circ) { $("planNogoRange").value = String(rToSlider(d.r)); $("planNogoRVal").textContent = fmtR(d.r); }
+}
+
 function markerEl() {
   const el = document.createElement("div");
   el.className = "wp-marker";
@@ -398,6 +653,8 @@ function makePoint(lngLat, sl = false, auto = false) {
   marker.getElement().addEventListener("click", ev => {
     if (!editable) return;            // auf der Karte: Tipp geht an die Karte
     ev.stopPropagation();
+    // beim Bearbeiten eines Sperrgebiets: Routenpunkte nicht anrühren
+    if (state.draw) return;
     pointMenu(p);
   });
   return p;
@@ -457,6 +714,7 @@ function pointMenu(p) {
 let editable = true;
 export function setPlanEditable(on) {
   editable = !!on;
+  if (!on && state.draw) endDraw();
   for (const p of state.points) p.marker.setDraggable(editable);
 }
 
@@ -495,9 +753,12 @@ function clearAll() {
   state.gpx = null;
   state.compare = null;
   state.diff = null;
+  if (state.draw) endDraw();
+  state.nogos = [];
   drawGpx();
   drawRoute();
   drawDiff();
+  drawNogos();
   persist();
   render();
 }
@@ -674,7 +935,7 @@ async function recalc() {
   state.error = null;
   render();
   try {
-    const r = await calcPlan(state.points, state.activity, opts(), state.fitness);
+    const r = await calcPlan(state.points, state.activity, opts(), state.fitness, state.nogos);
     if (seq !== state.calcSeq) return;     // inzwischen geändert
     state.route = r;
     drawRoute();
@@ -717,7 +978,8 @@ async function recalc() {
  * Route verschwindet nur von der Karte, unter Meine Routen bleibt sie. */
 function askClear() {
   const n = state.points.length;
-  if (!n && !state.route && !state.gpx && !state.busy) return;
+  if (!n && !state.route && !state.gpx && !state.busy && !state.nogos.length) return;
+  const ng = state.nogos.length ? `<p class="muted">${state.nogos.length === 1 ? "Das Sperrgebiet wird ebenfalls entfernt." : "Die Sperrgebiete werden ebenfalls entfernt."}</p>` : "";
   const done = msg => { closeSheet(); clearAll(); toast(msg); };
   if (state.savedId) {
     openSheet({
@@ -732,7 +994,7 @@ function askClear() {
   }
   openSheet({
     title: "Route löschen?",
-    html: `<p class="muted">${state.route ? "Die Route ist nicht gespeichert." : "Die gesetzten Punkte werden entfernt."}</p>`,
+    html: `${state.route ? `<p class="muted">Die Route ist nicht gespeichert.</p>` : n ? `<p class="muted">Die gesetzten Punkte werden entfernt.</p>` : ""}${ng}`,
     actions: [
       state.route ? { label: "Speichern", onClick: () => { closeSheet(); saveSheet(); } } : { label: "Abbrechen", onClick: closeSheet },
       { label: "Löschen", danger: true, onClick: () => done("Route gelöscht") },
@@ -745,17 +1007,18 @@ function renderChip() {
   const chip = $("planChip");
   if (!chip) return;
   const n = state.points.length;
-  const show = (n > 0 || !!state.gpx) && !(ctx && ctx.nav && ctx.nav.navigatedPlan && ctx.nav.navigatedPlan());
+  const show = (n > 0 || !!state.gpx || state.nogos.length > 0) && !(ctx && ctx.nav && ctx.nav.navigatedPlan && ctx.nav.navigatedPlan());
   chip.hidden = !show;
   if (!show) return;
   const what = state.savedName ? escapeHtml(state.savedName)
-    : state.route ? `Geplante Route · ${fmtKm(state.route.distance)}` : n ? `Planung · ${n} ${n === 1 ? "Punkt" : "Punkte"}` : "GPX-Linie";
+    : state.route ? `Geplante Route · ${fmtKm(state.route.distance)}` : n ? `Planung · ${n} ${n === 1 ? "Punkt" : "Punkte"}` : state.gpx ? "GPX-Linie" : "Sperrgebiete";
   $("planChipOpen").innerHTML = `<span class="sw"></span>${what}`;
 }
 
 function render() {
   renderChip();
-  $("planClear").disabled = !(state.points.length || state.route || state.gpx || state.busy);
+  $("planClear").disabled = !(state.points.length || state.route || state.gpx || state.busy || state.nogos.length);
+  renderDrawBar();
   const a = ACTIVITIES[state.activity];
   renderProfileBtn();
 
@@ -806,7 +1069,14 @@ function render() {
       <button type="button" class="diff-x" data-diff="dismiss" aria-label="Hinweis schließen">✕</button>
     </div>`);
   }
-  info.classList.toggle("empty", !state.route && !state.error && !state.busy && !(state.missing && state.missing.length));
+  const inside = state.nogos.length ? pointsInside(state.nogos, state.points.map(p => p.lngLat)) : [];
+  if (inside.length) {
+    const names = inside.map(i => tx(i === 0 ? "Start" : i === n - 1 ? "Ziel" : `Zwischenpunkt ${pointLabel(state.points[i])}`)).join(", ");
+    info.insertAdjacentHTML("beforeend", `<p class="note warn nogo-warn">${escapeHtml(names)} ${inside.length === 1 ? "liegt" : "liegen"} in einem Sperrgebiet. Dieses Sperrgebiet bleibt bei der Berechnung unberücksichtigt.</p>`);
+  } else if (state.nogos.length && state.route) {
+    info.insertAdjacentHTML("beforeend", `<p class="muted nogo-note">⛔ ${state.nogos.length === 1 ? "Ein Sperrgebiet" : `${state.nogos.length} Sperrgebiete`} berücksichtigt</p>`);
+  }
+  info.classList.toggle("empty", !state.route && !state.error && !state.busy && !(state.missing && state.missing.length) && !inside.length && !(state.nogos.length && state.route));
   $("planPanel").classList.toggle("tp-mode", !!state.tp);
   $("planTpBar").hidden = !state.tp;
   if (state.tp) {
@@ -1035,6 +1305,7 @@ function moreSheet() {
     `<button type="button" class="menu-item" data-act="${act}"${enabled ? "" : " disabled"}><span>${icon}</span><span class="grow">${escapeHtml(label)}</span></button>`;
   const group = (head, rows) => (rows.filter(Boolean).length ? `<h3 class="sheet-h">${head}</h3><div class="menu-list">${rows.join("")}</div>` : "");
   const share = ACTIVITIES[state.activity].custom ? item("share", "🔗", "Link teilen (nicht mit eigenem Profil)", false)
+    : state.nogos.length ? item("share", "🔗", "Link teilen (nicht mit Sperrgebieten)", false)
     : n > LINK_MAX_POINTS ? item("share", "🔗", `Link teilen (höchstens ${LINK_MAX_POINTS} Punkte)`, false)
     : item("share", "🔗", "Link teilen (öffnet auf der Website)", n >= 2);
   openSheet({
@@ -1057,6 +1328,7 @@ function moreSheet() {
       ])
       + group("Bearbeiten", [
         item("reverse", "⇄", "Richtung umkehren", n >= 2),
+        item("nogo", "⛔", state.nogos.length ? `Sperrgebiete (${state.nogos.length})` : "Sperrgebiete"),
         state.points.some(p => p.auto) ? item("autopts", showAuto() ? "◌" : "◉", showAuto() ? "Automatische Zwischenpunkte ausblenden" : "Automatische Zwischenpunkte einblenden") : "",
       ])
       + `<div class="set-group" style="margin-top:12px"><label class="set-row"><span class="set-text">Schnelles Planen<small>Punkt mit kurzem Tippen statt langem Drücken</small></span><input type="checkbox" class="switch" id="planFast"${fastPlan() ? " checked" : ""}></label></div>`,
@@ -1069,7 +1341,7 @@ function moreSheet() {
       elev: () => openSub("elev"), ways: () => openSub("ways"),
       autopts: () => { state.showAuto = !showAuto(); relabel(); persist(); },
       dir: () => { const p = state.points[0]; if (p) openDirections(p.lngLat[0], p.lngLat[1], state.savedName || "Route", "der Route"); },
-      gpxoff: () => { state.gpx = null; drawGpx(); render(); }, reverse })[b.dataset.act]();
+      gpxoff: () => { state.gpx = null; drawGpx(); render(); }, reverse, nogo: nogoSheet })[b.dataset.act]();
   }));
 }
 
@@ -1093,7 +1365,7 @@ function doSave(overwrite) {
     id: overwrite ? state.savedId : null,
     created: overwrite && state.savedId ? (getRoute(state.savedId) || {}).created : undefined,
     name, activity: state.activity, options: opts(), fitness: state.fitness,
-    points: ptsOut(), sacFloor: state.sacFloor || 0,
+    points: ptsOut(), sacFloor: state.sacFloor || 0, nogos: state.nogos,
     stats: r ? { distance: r.distance, ascent: r.ascent, descent: r.descent, time: r.time } : null,
     line: r ? encodeLine(r.coords) : undefined,
   });
@@ -1268,6 +1540,16 @@ export function initPlan(c) {
   if (typeof ResizeObserver === "function") new ResizeObserver(setH).observe(panel);
   setH();
   $("planSubBack").addEventListener("click", closeSub);
+  $("planNogoCancel").addEventListener("click", () => endDraw(false));
+  $("planNogoOk").addEventListener("click", () => endDraw(true));
+  $("planNogoRange").addEventListener("input", e => {
+    const d = state.draw;
+    if (!d || d.kind !== "circle") return;
+    d.r = sliderToR(+e.target.value);
+    $("planNogoRVal").textContent = fmtR(d.r);
+    if (handles[1]) handles[1].setLngLat(eastOf(d.c, d.r));
+    drawNogos();
+  });
   $("planWays").addEventListener("click", ev => {
     const row = ev.target.closest(".stats-row");
     if (row) highlightCategory(row.dataset.catId, row.dataset.catName);
@@ -1319,7 +1601,7 @@ export function initPlan(c) {
   });
   onPackagesChange(() => { if (state.missing) recalcSoon(); });
 
-  const start = () => { ensureLayers(); restore(); render(); if (state.points.length > 1) recalcSoon(); readyResolve(); };
+  const start = () => { ensureLayers(); restore(); drawNogos(); render(); if (state.points.length > 1) recalcSoon(); readyResolve(); };
   onMapReady(map, start);
 }
 
@@ -1436,6 +1718,8 @@ export function openSaved(r) {
   state.savedId = r.id;
   state.savedName = r.name;
   state.compare = { id: r.id, line: r.line ? decodeLine(r.line) : null };
+  state.nogos = sanitizeNogos(r.nogos);
+  drawNogos();
   (r.points || []).forEach(p => addPoint(p.ll, false, !!p.sl, null, !!p.a));
   applyFx(r.points);
   ctx.showTab("plan");
@@ -1459,6 +1743,8 @@ export async function openPlanFile(text) {
     state.fitness = standardFitness();
     state.sacFloor = +d.sacFloor || 0;
     state.savedName = d.name;               // „Route speichern“ schlägt diesen Namen vor
+    state.nogos = d.nogos || [];
+    drawNogos();
     d.points.forEach(p => addPoint(p.ll, false, !!p.sl, null, !!p.auto));
     applyFx(d.points);
     ctx.showTab("plan");
@@ -1507,6 +1793,7 @@ function startNavigation() {
     kind: "plan", title: state.savedName || "Geplante Route", group: a.group, planAct: state.activity, planOptions: { ...opts() },
     coords: r.coords, hints: r.hints || [], totalTime: r.time || null,
     waypoints: [],
+    nogos: state.nogos.slice(),          // auch für „Neu berechnen“ und den Weg zur Route
     // Zwischenpunkte (ohne Start/Ziel) für „Neu berechnen bei Abweichung“
     vias: state.points.slice(1, -1).map(p => p.lngLat),
   });
@@ -1530,7 +1817,7 @@ export function routeCoords() {
 export function hasRoute() { return state.points.length > 0 || !!state.gpx; }
 
 /* Im Tour-Viewer die Planung ausblenden (Linien und Punkte) */
-const PLAN_LAYERS = ["gpx-overlay", "route-casing", "route-line", "route-straight", "route-hl-casing", "route-hl", "route-arrows", "route-hover"];
+const PLAN_LAYERS = ["nogo-fill", "nogo-line", "nogo-draw-fill", "nogo-draw-line", "gpx-overlay", "route-casing", "route-line", "route-straight", "route-hl-casing", "route-hl", "route-arrows", "route-hover"];
 /* beim Öffnen des Planers wieder groß */
 export function expandPanel() { if (ctx && $("planPanel").classList.contains("collapsed")) setCollapsed(false); }
 

@@ -13,6 +13,7 @@ import { listProfiles, onProfilesChange, activityId, profileForActivity } from "
 import { isCustomSegment } from "./segments.js";
 import { getSettings } from "./settings.js";
 import { safeEmoji, safeText } from "./safe.js";
+import { toBrouter } from "./nogo.js";
 
 export const ACTIVITIES = {
   hiking:   { label: "Wandern",     icon: "🥾", profile: "wandern",  kind: "foot", group: "hiking",  timeLabel: "Gehzeit" },
@@ -138,16 +139,27 @@ export function missingTiles(lonlats) {
   return tilesAlongLine(lonlats).filter(n => !isInstalled(n) && !isCustomSegment(n));
 }
 
-/* → { coords: [[lon,lat,ele]…], distance, ascent, time, hints, geojson } */
-export async function calcRoute(lonlats, activity, options) {
+/* nogos: Sperrgebiete (core/nogo.js), optional
+ * → { coords: [[lon,lat,ele]…], distance, ascent, time, hints, geojson } */
+export async function calcRoute(lonlats, activity, options, nogos = null) {
   const a = ACTIVITIES[activity];
-  const res = await BRouter.route({
-    lonlats,
-    profileName: a.profile,
-    profileText: await profileText(a.profile, activity),
-    params: profileParams(activity, options),
-    timode: 3,
-  });
+  const ng = toBrouter(nogos);
+  let res;
+  try {
+    res = await BRouter.route({
+      lonlats,
+      profileName: a.profile,
+      profileText: await profileText(a.profile, activity),
+      params: profileParams(activity, options),
+      timode: 3,
+      ...(ng ? { nogos: ng } : {}),
+    });
+  } catch (e) {
+    // Ohne Weg um die Sperrgebiete herum meldet BRouter nur „keine Route“
+    const msg = String((e && e.message) || e);
+    if (ng && /keine route|no track|island|not found/i.test(msg)) throw new Error(`${msg} Möglicherweise führt kein Weg um die Sperrgebiete herum.`);
+    throw e;
+  }
   const gj = JSON.parse(res.geojson);
   const f = gj.features && gj.features[0];
   if (!f) throw new Error("Leere Antwort von BRouter");
@@ -197,14 +209,14 @@ export function missingTilesFor(points) {
 const H = (a, b) => window.AndromedaUtils.haversineM(a[1], a[0], b[1], b[0]);
 
 /* → { coords, distance, ascent, descent, baseTime, time, hints, tagSegments, parts, wpIdx } */
-export async function calcPlan(points, activity, options, fitness) {
+export async function calcPlan(points, activity, options, fitness, nogos = null) {
   const a = ACTIVITIES[activity];
   const mult = ACT_MULT[a.group] ?? 1.0;
   const coords = [], hints = [], tagSegments = [], parts = [];
   let distance = 0, baseTime = 0;
   for (const seg of planSegments(points)) {
     if (seg.type === "route") {
-      const r = await calcRoute(seg.pts, activity, options);
+      const r = await calcRoute(seg.pts, activity, options, nogos);
       const offset = coords.length ? coords.length - 1 : 0;
       const add = coords.length ? r.coords.slice(1) : r.coords;
       coords.push(...add);

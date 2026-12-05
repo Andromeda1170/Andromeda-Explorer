@@ -1,5 +1,6 @@
 /* Gespeicherte Planungen („Meine Routen“), lokal im Gerät */
 import { isSafeId, safeId, safeText } from "./safe.js";
+import { sanitizeNogos } from "./nogo.js";
 
 const KEY = "ae.routes";
 const listeners = new Set();
@@ -17,7 +18,7 @@ export function listRoutes() {
 }
 export function getRoute(id) { return load().find(r => r.id === id) || null; }
 
-/* r: { id?, name, activity, options, fitness, points: [{ll, sl}], stats, line }
+/* r: { id?, name, activity, options, fitness, points: [{ll, sl}], stats, line, nogos }
  * line: berechnete Linie (vereinfacht, kodiert, core/routecompare.js) als
  * Vergleich beim nächsten Öffnen */
 export function saveRoute(r) {
@@ -55,7 +56,11 @@ export function addRoutes(entries) {
   for (const e of entries) {
     if (!e || !Array.isArray(e.points) || ids.has(e.id)) continue;
     const id = safeId(e.id, "r");
-    list.push({ ...e, id, name: safeText(e.name, 80), activity: /^[A-Za-z0-9_]{1,40}$/.test(e.activity || "") ? e.activity : "hiking" });
+    const entry = { ...e, id, name: safeText(e.name, 80), activity: /^[A-Za-z0-9_]{1,40}$/.test(e.activity || "") ? e.activity : "hiking" };
+    delete entry.nogos;
+    const ng = sanitizeNogos(e.nogos);
+    if (ng.length) entry.nogos = ng;
+    list.push(entry);
     ids.add(id);
   }
   save(list);

@@ -58,7 +58,7 @@ export class TilesWeb extends WebPlugin {
 }
 
 export class BRouterWeb extends WebPlugin {
-  async route({ lonlats, profileName, params, timode }) {
+  async route({ lonlats, profileName, params, timode, nogos }) {
     const base = "/dev-geo";
     const prep = await fetch(`${base}/profile/prepare`, {
       method: "POST",
@@ -71,6 +71,9 @@ export class BRouterWeb extends WebPlugin {
       lonlats: lonlats.map(p => `${p[0]},${p[1]}`).join("|"),
       profile: pj.profile_name, format: "geojson", timode: String(timode ?? 3),
     });
+    // Sperrgebiete im BRouter-Format (der Server muss sie durchlassen)
+    if (nogos && nogos.circles && nogos.circles.length) q.set("nogos", nogos.circles.map(c => c.join(",")).join("|"));
+    if (nogos && nogos.polygons && nogos.polygons.length) q.set("polygons", nogos.polygons.map(p => p.map(v => v.join(",")).join(",")).join("|"));
     const res = await fetch(`${base}/brouter?${q}`);
     const text = await res.text();
     if (!res.ok) throw new Error(text.slice(0, 200) || "HTTP " + res.status);
