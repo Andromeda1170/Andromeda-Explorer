@@ -322,6 +322,8 @@ export async function searchOffline(query, center, limit = 40) {
 
 /* ---------- Umgebungssuche ---------- */
 export const NEARBY_MIN_KM = 3, NEARBY_MAX_KM = 15, NEARBY_MAX = 150;
+// Kartenausschnitt: alles zeigen, was darin liegt (Obergrenze nur zum Schutz vor sehr großen Ausschnitten)
+export const VIEW_MAX = 5000;
 
 /* Nächste Einträge der Kategorien cats um center; Umkreis wächst von 3 bis 15 km,
  * bis genug gefunden ist (wie die Umgebungssuche der Website). */
@@ -356,7 +358,7 @@ export async function searchInBounds(cats, bounds, center) {
     }
   }
   found.sort((a, b) => a.d - b.d);
-  return { items: found.slice(0, NEARBY_MAX).map(f => item(f.ix, f.i, center)), total: found.length };
+  return { items: found.slice(0, VIEW_MAX).map(f => item(f.ix, f.i, center)), total: found.length };
 }
 
 /* ---------- Online (über den eigenen Server) ---------- */
@@ -489,7 +491,8 @@ function nearLine(coords, cum, lon, lat) {
 }
 
 /*
- * pq: Ergebnis von parseQuery; env: { center, me: [lon,lat]|null, route: { coords, doneKm }|null }
+ * pq: Ergebnis von parseQuery; env: { center, me: [lon,lat]|null, route: { coords, doneKm }|null,
+ *      bounds: [w, s, e, n] (sichtbarer Kartenausschnitt) }
  * → { items, anchor: { name, kind, lon, lat, type }, radius, note, widened }
  */
 export async function searchSmart(pq, env, wanted = 20) {
@@ -519,6 +522,13 @@ export async function searchSmart(pq, env, wanted = 20) {
     }
     anchor = { type: "route", name: env.route.name || "Route" };
   }
+  // sichtbarer Kartenausschnitt: um dessen Mitte, nur Treffer darin
+  let view = null;
+  if (!anchor && t === "view" && env.bounds) {
+    const [w, s, e, n] = env.bounds;
+    view = env.bounds;
+    anchor = { type: "view", name: "dem Kartenausschnitt", lon: (w + e) / 2, lat: (s + n) / 2 };
+  }
   if (!anchor) {
     const me = t === "me" && env.me;
     const p = me || center;
@@ -529,7 +539,8 @@ export async function searchSmart(pq, env, wanted = 20) {
   // --- Wanderwege, Radwege, MTB-Strecken ---
   if (pq.rtype) {
     const p = anchor.type === "route" ? center : [anchor.lon, anchor.lat];
-    const r = await routesAround(p[0], p[1], pq.rtype, pq.mode === "fixed" ? pq.radius : null);
+    const vr = view ? Math.min(50, distKm(view[0], view[1], view[2], view[3]) / 2) : null;
+    const r = await routesAround(p[0], p[1], pq.rtype, pq.mode === "fixed" ? pq.radius : vr);
     return { items: r.items, anchor, radius: r.radius, note, routes: true };
   }
 
@@ -576,7 +587,8 @@ export async function searchSmart(pq, env, wanted = 20) {
   }
 
   // --- um einen Punkt ---
-  const maxKm = mode === "fixed" ? Math.min(50, Math.max(0.1, pq.radius)) : 25;
+  const maxKm = view ? Math.min(50, distKm(view[0], view[1], view[2], view[3]) / 2 + 0.01)
+    : mode === "fixed" ? Math.min(50, Math.max(0.1, pq.radius)) : 25;
   const placeF = anchor.type === "place" ? fold(anchor.name) : null;
   const found = [];
   for (const ix of await allIndexes()) {
@@ -584,6 +596,7 @@ export async function searchSmart(pq, env, wanted = 20) {
       if (cats.size ? !cats.has(ix.kind[i]) : !ix.fname[i]) continue;
       const d = distKm(anchor.lon, anchor.lat, ix.lon[i], ix.lat[i]);
       if (d > maxKm) continue;
+      if (view && (ix.lon[i] < view[0] || ix.lon[i] > view[2] || ix.lat[i] < view[1] || ix.lat[i] > view[3])) continue;
       if (!matchName(ix, i) || !eleOk(ix, i)) continue;
       // Anker selbst nicht als Treffer
       if (anchor.type === "place" && d < 0.001 && ix.name[i] === anchor.name) continue;
@@ -592,7 +605,7 @@ export async function searchSmart(pq, env, wanted = 20) {
   }
   found.sort((a, b) => a.d - b.d);
   let radius, widened = false, sel;
-  if (mode === "fixed") { radius = maxKm; sel = found; }
+  if (view || mode === "fixed") { radius = maxKm; sel = found; }
   else if (mode === "in" && anchor.type === "place") {
     radius = IN_RADIUS[anchor.kind] || 1.5;
     sel = found.filter(f => f.d <= radius || (f.inPlace && f.d <= 12));
@@ -603,8 +616,8 @@ export async function searchSmart(pq, env, wanted = 20) {
     while (radius < maxKm && found.filter(f => f.d <= radius).length < wanted) radius = Math.min(maxKm, radius * 1.6);
     sel = found.filter(f => f.d <= radius);
   }
-  const items = dedupe(sel.slice(0, NEARBY_MAX).map(f => item(f.ix, f.i, [anchor.lon, anchor.lat])));
-  return { items, anchor, radius, note, widened, nameGuess };
+  const items = dedupe(sel.slice(0, view ? VIEW_MAX : NEARBY_MAX).map(f => item(f.ix, f.i, [anchor.lon, anchor.lat])));
+  return { items, anchor, radius, note, widened, nameGuess, total: view ? found.length : undefined };
 }
 
 const STOP_KINDS = new Set(["tram_stop", "bus_stop", "subway", "railway_station"]);

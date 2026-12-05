@@ -9,24 +9,32 @@ import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { getSettings } from "./settings.js";
 import { sanitizeFiles, imagePaths, SAFE_ID_RE } from "./tourpack.js";
 import { base64ToBytes } from "./tourstore.js";
+import { selectedHost } from "./tourhosts.js";
 
-export function hostBase() {
-  if (!Capacitor.isNativePlatform()) return "/dev-geo";   // Vite-Proxy beim Entwickeln
+/* Adresse des gewählten Tourhosters (Einstellungen → Tourhoster): dort wird
+ * gesucht und hochgeladen. Standard ist der Server der Kartenquelle. */
+function hostOrigin() {
+  const sel = selectedHost();
+  if (!sel.builtin) { try { return new URL(sel.url).origin; } catch {} }
   try { return new URL(getSettings().manifestUrl).origin; } catch { return "https://andromeda-explorer.com"; }
+}
+export function hostBase(host = null) {
+  if (!Capacitor.isNativePlatform()) return "/dev-geo";   // Vite-Proxy beim Entwickeln
+  if (host && /^[A-Za-z0-9.-]+(:\d+)?$/.test(host)) return `https://${host}`;   // Tour von einem bestimmten Tourhoster
+  return hostOrigin();
 }
 /* Name des Tourhosters für die Herkunft gespeicherter Touren */
 export function hostName() {
-  try { return new URL(getSettings().manifestUrl).host; } catch { return "andromeda-explorer.com"; }
+  try { return new URL(hostOrigin()).host; } catch { return "andromeda-explorer.com"; }
 }
 /* Öffentliche Adresse einer Tour (für „Auf der Website ansehen“ und Teilen) */
-export function tourWebUrl(id) {
-  let origin = "https://andromeda-explorer.com";
-  try { origin = new URL(getSettings().manifestUrl).origin; } catch {}
+export function tourWebUrl(id, host = null) {
+  const origin = host && /^[A-Za-z0-9.-]+(:\d+)?$/.test(host) ? `https://${host}` : hostOrigin();
   return `${origin}/tourpack/${encodeURIComponent(id)}/`;
 }
 
-async function get(path, responseType = "json", timeout = 12000) {
-  const url = hostBase() + path;
+async function get(path, responseType = "json", timeout = 12000, base = hostBase()) {
+  const url = base + path;
   const r = await CapacitorHttp.get({ url, responseType, connectTimeout: timeout, readTimeout: timeout,
     headers: responseType === "json" ? { Accept: "application/json" } : {} });
   if (r.status === 429) throw new Error("Zu viele Anfragen. Bitte kurz warten.");
@@ -67,8 +75,8 @@ export async function searchTours(params) {
   };
 }
 
-const text = async (id, name) => {
-  const d = await get(`/tourpack/${encodeURIComponent(id)}/${name}`, "text");
+const text = async (id, name, base) => {
+  const d = await get(`/tourpack/${encodeURIComponent(id)}/${name}`, "text", 12000, base);
   return typeof d === "string" ? d : JSON.stringify(d);
 };
 
@@ -76,35 +84,37 @@ const text = async (id, name) => {
  * Die Textdateien laufen trotzdem durch die Prüfung. */
 export async function fetchTour(id, meta = null) {
   if (!SAFE_ID_RE.test(id)) throw new Error("Ungültige Tour-ID");
+  const origin = hostBase(meta && meta.host);
   const enc = new TextEncoder();
   const files = new Map();
-  files.set("manifest.json", enc.encode(await text(id, "manifest.json")));
-  files.set("route.json", enc.encode(await text(id, "route.json")));
-  files.set("geometry.geojson", enc.encode(await text(id, "geometry.geojson")));
-  try { files.set("description.md", enc.encode(await text(id, "description.md"))); } catch {}
+  files.set("manifest.json", enc.encode(await text(id, "manifest.json", origin)));
+  files.set("route.json", enc.encode(await text(id, "route.json", origin)));
+  files.set("geometry.geojson", enc.encode(await text(id, "geometry.geojson", origin)));
+  try { files.set("description.md", enc.encode(await text(id, "description.md", origin))); } catch {}
   const pack = await sanitizeFiles(files);
-  const base = `${hostBase()}/tourpack/${encodeURIComponent(id)}/`;
+  const base = `${origin}/tourpack/${encodeURIComponent(id)}/`;
   const paths = new Set(imagePaths(pack.route));
   return {
-    ...pack, remote: { host: hostName(), id, version: meta ? meta.version : null },
+    ...pack, remote: { host: (meta && meta.host) || hostName(), id, version: meta ? meta.version : null },
     saved: false,
     getImageURL: async p => (paths.has(p) ? base + p : null),
   };
 }
 
 /* Tour mit allen Bildern laden und prüfen → bereinigtes TourPack zum Speichern */
-export async function downloadTour(id, onProgress) {
+export async function downloadTour(id, onProgress, host = null) {
+  const origin = hostBase(host);
   const enc = new TextEncoder();
   const files = new Map();
-  for (const name of ["manifest.json", "route.json", "geometry.geojson"]) files.set(name, enc.encode(await text(id, name)));
-  try { files.set("description.md", enc.encode(await text(id, "description.md"))); } catch {}
+  for (const name of ["manifest.json", "route.json", "geometry.geojson"]) files.set(name, enc.encode(await text(id, name, origin)));
+  try { files.set("description.md", enc.encode(await text(id, "description.md", origin))); } catch {}
   const route = JSON.parse(new TextDecoder().decode(files.get("route.json")));
   const paths = imagePaths(route);
   let done = 0;
   for (const p of paths) {
     onProgress && onProgress(done, paths.length);
     try {
-      const d = await get(`/tourpack/${encodeURIComponent(id)}/${p}`, "blob", 30000);
+      const d = await get(`/tourpack/${encodeURIComponent(id)}/${p}`, "blob", 30000, origin);
       files.set(p, typeof d === "string" ? base64ToBytes(d) : new Uint8Array(await d.arrayBuffer()));
     } catch { /* fehlendes Bild: Tour trotzdem speichern */ }
     done++;

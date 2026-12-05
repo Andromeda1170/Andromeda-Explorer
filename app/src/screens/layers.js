@@ -12,13 +12,13 @@ const sw = (color, label, dashed = false) =>
 const ITEMS = [
   {
     key: "trailsSac", label: "Wanderwege nach Schwierigkeit",
-    hint: "Einfärbung nach der SAC-Skala wie auf den Wegweisern, ab Zoomstufe 11. Gestrichelte Linien kennzeichnen schlecht sichtbare Pfade; ein Antippen zeigt Details.",
+    hint: "Einfärbung nach der SAC-Skala wie auf den Wegweisern, ab Zoomstufe 11. Gestrichelte Linien kennzeichnen schlecht sichtbare Pfade, ein Antippen zeigt Details.",
     legend: [sw(COLORS.sac[1], "leicht (T1)"), sw(COLORS.sac[2], "mittel (T2 bis T3)"),
       sw(COLORS.sac[5], "schwierig (T4 bis T6)"), sw(COLORS.sac[6], "Klettersteig", true)],
   },
   {
     key: "routesHike", label: "Wanderrouten",
-    hint: "Mit Wegnummer und Markierung ab Zoomstufe 12; ein Antippen zeigt den Namen.",
+    hint: "Mit Wegnummer und Markierung ab Zoomstufe 12, ein Antippen zeigt den Namen.",
     legend: [sw(COLORS.hike[3], "national"), sw(COLORS.hike[2], "regional"), sw(COLORS.hike[1], "lokal")],
   },
   {
@@ -28,13 +28,13 @@ const ITEMS = [
   { key: "routesMtb", label: "Mountainbike-Routen", legend: [sw(COLORS.mtb, "MTB-Route")] },
   {
     key: "pois", label: "Hütten, Gipfel & Einrichtungen",
-    hint: "Dieselben Kategorien wie in der Umgebungssuche, etwa Trinkwasser, Hütten, Grillplätze und Gasthäuser; ein Antippen zeigt Details.",
+    hint: "Dieselben Kategorien wie in der Umgebungssuche, etwa Trinkwasser, Hütten, Grillplätze und Gasthäuser. Ein Antippen zeigt Details.",
     picker: true,
   },
   { key: "houseNumbers", label: "Hausnummern", hint: "Erst bei starker Vergrößerung ab Zoomstufe 17." },
   { key: "savedPlaces", label: "Gespeicherte Orte", hint: "Orte aus Mehr → Gespeicherte Orte." },
   { key: "contours", label: "Höhenlinien", hint: "Ab Zoomstufe 11, berechnet aus den Höhendaten der Offline-Karte." },
-  { key: "hillshade", label: "Schummerung", hint: "Plastische Darstellung des Geländes." },
+  { key: "hillshade", label: "Höhenschraffur", hint: "Plastische Darstellung des Geländes." },
 ];
 
 export function openLayersSheet(ctx) {

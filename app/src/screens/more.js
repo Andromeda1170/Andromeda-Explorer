@@ -15,7 +15,7 @@ import { openSheet, closeSheet } from "../core/ui.js";
 import { onFoldersChange } from "../core/listtools.js";
 import { listHosts, selectedHost, selectHost, addHost, removeHost, hostOf } from "../core/tourhosts.js";
 
-const APP_VERSION = "0.11.104";
+const APP_VERSION = "0.11.107";
 
 export function initMore(c) {
   // Menü „Mehr“
@@ -169,12 +169,12 @@ function hostsSheet() {
   const sel = selectedHost();
   openSheet({
     title: "Tourhoster",
-    html: `<p class="muted">Beim Hochladen eines TourPacks steht jeder dieser Tourhoster zur Wahl; der markierte ist vorausgewählt.</p>
+    html: `<p class="muted">Beim markierten Tourhoster wird nach Touren gesucht, beim Hochladen ist er vorausgewählt.</p>
       <div class="set-group">${listHosts().map(h => `<label class="set-row"><input type="radio" name="tphost" value="${escapeHtml(h.id)}"${h.id === sel.id ? " checked" : ""}>
         <span class="set-text">${escapeHtml(h.name)}<small>${escapeHtml(hostOf(h.url))}${h.builtin ? " · Standard" : ""}</small></span>
         ${h.builtin ? "" : `<button type="button" class="btn ico" data-del="${escapeHtml(h.id)}" aria-label="Entfernen">✕</button>`}</label>`).join("")}</div>
       <h3 class="sheet-h">Weiteren Tourhoster eintragen</h3>
-      <label class="field"><span>Name</span><input type="text" id="hostName" maxlength="60" placeholder="z. B. Alpenverein Sektion …"></label>
+      <label class="field"><span>Name</span><input type="text" id="hostName" maxlength="60"></label>
       <label class="field"><span>Adresse</span><input type="url" id="hostUrl" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
       <p class="muted" style="font-size:12.5px">Der Tourhoster muss die TourPack-Schnittstelle von Andromeda-Explorer anbieten (Upload unter /upload).</p>`,
     actions: [

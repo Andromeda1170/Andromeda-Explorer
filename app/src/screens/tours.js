@@ -176,7 +176,7 @@ async function runSearch(more = false) {
 
 function renderResults(msg = "") {
   const st = $("discStatus");
-  if (disc.loading) st.innerHTML = `<span class="spinner"></span> Suche …`;
+  if (disc.loading) st.innerHTML = `<span class="spinner"></span> Wird gesucht …`;
   else if (msg) st.textContent = msg;
   else if (disc.searched && disc.mapList) {
     st.textContent = `${disc.total} Tour${disc.total === 1 ? "" : "en"} im Kartenausschnitt${disc.mapLabel ? " · " + disc.mapLabel : ""}`;

@@ -20,7 +20,7 @@
     <!-- Suche: auf der Karte und beim Planen -->
     <button id="searchBar" class="searchbar" type="button">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <span>Orte, Gipfel, Hütten suchen</span>
+      <span>Suche …</span>
     </button>
     <div id="mapChrome">
       <div class="fab-col">
@@ -64,7 +64,7 @@
         <button id="searchBack" class="icon-btn" type="button" aria-label="Zurück">
           <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
         </button>
-        <input id="searchInput" type="search" placeholder="Orte, Gipfel, Hütten, Straßen …" autocomplete="off" enterkeyhint="search">
+        <input id="searchInput" type="search" placeholder="Suche …" autocomplete="off" enterkeyhint="search">
         <button id="searchClear" class="icon-btn" type="button" aria-label="Leeren" hidden>
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
@@ -271,13 +271,13 @@
       <div class="settings">
         <h2 class="set-h">Karten &amp; Orte</h2>
         <div class="set-group">
-          <button class="set-row" data-open="tiles" type="button"><span class="set-text">Offline-Karten<small>Verwaltung der Kartendaten für Anzeige, Suche, Routenplanung und Navigation</small></span><span class="chev">›</span></button>
-          <button class="set-row" data-open="places" type="button"><span class="set-text">Gespeicherte Orte<small>Nach Kategorien geordnete Orte, als GPX exportierbar</small></span><span class="chev">›</span></button>
+          <button class="set-row" data-open="tiles" type="button"><span class="set-text">Offline-Karten<small>Verwaltung der am Gerät gespeicherten Karten</small></span><span class="chev">›</span></button>
+          <button class="set-row" data-open="places" type="button"><span class="set-text">Gespeicherte Orte<small>Vom Benutzer gespeicherte Orte</small></span><span class="chev">›</span></button>
         </div>
         <h2 class="set-h">Touren</h2>
         <div class="set-group">
-          <button class="set-row" id="tourOpenFile" type="button"><span class="set-text">TourPack-Datei öffnen<small>Anzeige und Übernahme einer auf dem Gerät gespeicherten .tourpack-Datei</small></span><span class="chev">›</span></button>
-          <button class="set-row" id="moreTpEdit" type="button"><span class="set-text">TourPacks erstellen &amp; bearbeiten<small>Zusammenstellung aus Planung, Route, Aufnahme oder GPX-Datei mit Beschreibung, Wegpunkten und Fotos</small></span><span class="chev">›</span></button>
+          <button class="set-row" id="tourOpenFile" type="button"><span class="set-text">TourPack-Datei öffnen<small>Anzeige und Import einer auf dem Gerät gespeicherten .tourpack-Datei</small></span><span class="chev">›</span></button>
+          <button class="set-row" id="moreTpEdit" type="button"><span class="set-text">TourPacks erstellen &amp; bearbeiten<small>Tourerstellung aus Planung, Route, Aufnahme oder GPX-Datei mit Beschreibung, Wegpunkten und Fotos</small></span><span class="chev">›</span></button>
           <button class="set-row" data-open="account" type="button"><span class="set-text">Konto<small>Erforderlich für das Hochladen eigener Touren</small></span><span class="chev">›</span></button>
         </div>
         <h2 class="set-h">App</h2>
@@ -329,59 +329,59 @@
         <div class="settings">
           <h2 class="set-h">Karte</h2>
           <div class="set-group">
-            <label class="set-row"><span class="set-text">Online-Karte als Ersatz<small>Anzeige einer Online-Karte in Gebieten ohne installierte Offline-Karte; erfordert eine Internetverbindung</small></span><input type="checkbox" class="switch" id="setOnline"></label>
-            <label class="set-row"><span class="set-text">Hinweis auf neuere Karten<small>Hinweis auf der Karte, sobald für ein installiertes Gebiet eine aktualisierte Fassung verfügbar ist</small></span><input type="checkbox" class="switch" id="setMapUpdateHint"></label>
-            <label class="set-row"><span class="set-text">Schummerung<small>Plastische Geländedarstellung auf Grundlage der Höhendaten der Offline-Karte</small></span><input type="checkbox" class="switch" id="setHillshade"></label>
-            <label class="set-row"><span class="set-text">Farbe der Wanderwege<small>Einfärbung nach Bedeutung (international bis lokal) oder nach der Farbe der Markierung</small></span>
-              <select id="setRouteColHike" class="set-select"><option value="net">Nach Bedeutung</option><option value="mark">Nach Markierung</option></select></label>
-            <label class="set-row"><span class="set-text">Farbe der Radwege<small>Radwege ohne Angabe zur Markierung werden weiterhin nach Bedeutung eingefärbt</small></span>
-              <select id="setRouteColBike" class="set-select"><option value="net">Nach Bedeutung</option><option value="mark">Nach Markierung</option></select></label>
+            <label class="set-row"><span class="set-text">Online-Karte<small>Anzeige einer Online-Karte in Gebieten ohne installierte Offline-Karte, erfordert eine Internetverbindung</small></span><input type="checkbox" class="switch" id="setOnline"></label>
+            <label class="set-row"><span class="set-text">Kartenaktualisierungshinweise<small>Hinweis auf der Karte, sobald für ein installiertes Gebiet eine aktualisierte Fassung verfügbar ist</small></span><input type="checkbox" class="switch" id="setMapUpdateHint"></label>
+            <label class="set-row"><span class="set-text">Höhenschraffur<small>Plastische Geländedarstellung</small></span><input type="checkbox" class="switch" id="setHillshade"></label>
+            <label class="set-row"><span class="set-text">Färbung der Wanderwege<small>Einfärbung nach Kategorie (international, national, lokal) oder nach Markierungsfarbe</small></span>
+              <select id="setRouteColHike" class="set-select"><option value="net">Nach Kategorie</option><option value="mark">Nach Markierungsfarbe</option></select></label>
+            <label class="set-row"><span class="set-text">Färbung der Radwege<small>Einfärbung nach Kategorie (international, national, lokal) oder nach Markierungsfarbe</small></span>
+              <select id="setRouteColBike" class="set-select"><option value="net">Nach Kategorie</option><option value="mark">Nach Markierungsfarbe</option></select></label>
             <button class="set-row" id="setPois" type="button"><span class="set-text">Kartensymbole<small>Auswahl der auf der Karte dargestellten Kategorien</small></span><span class="chev">›</span></button>
           </div>
 
           <h2 class="set-h">Darstellung</h2>
           <div class="set-group">
-            <label class="set-row"><span class="set-text">Sprache<small>„Automatisch“ übernimmt die Spracheinstellung des Geräts</small></span>
+            <label class="set-row"><span class="set-text">Sprache</span>
               <select id="setLang" class="set-select"><option value="auto">Automatisch</option><option value="de" data-no-i18n>Deutsch</option><option value="en" data-no-i18n>English</option></select></label>
-            <label class="set-row"><span class="set-text">Tag oder Nacht<small>„Nach Tageszeit“ richtet sich nach Sonnenaufgang und Sonnenuntergang</small></span><select id="setTheme" class="set-select"></select></label>
+            <label class="set-row"><span class="set-text">Darstellungsmodus</span><select id="setTheme" class="set-select"></select></label>
           </div>
 
           <h2 class="set-h">Standort</h2>
           <div class="set-group">
-            <label class="set-row"><span class="set-text">Standortquelle<small>„GPS + WLAN“ liefert in Städten, Gebäuden und Zügen genauere und gleichmäßigere Positionen, bezieht dafür jedoch zusätzlich WLAN- und Mobilfunkdaten ein</small></span>
+            <label class="set-row"><span class="set-text">Standortquelle</span>
               <select id="setLocSource" class="set-select"><option value="gps">Nur GPS</option><option value="fused">GPS + WLAN</option></select></label>
           </div>
 
           <h2 class="set-h">Planen &amp; Navigation</h2>
           <div class="set-group">
             <label class="set-row"><span class="set-text">Schnelles Planen</span><input type="checkbox" class="switch" id="setFastPlan"></label>
-            <button class="set-row" id="setPlanDefaults" type="button"><span class="set-text">Standard-Planungsparameter<small>Tempo, SAC-Grenze und Wegwahl als Ausgangswerte jeder neuen Planung</small></span><span class="chev">›</span></button>
-            <button class="set-row" id="setCompass" type="button"><span class="set-text">Kompass kalibrieren<small>Überprüfung der Genauigkeit und Korrektur einer Abweichung</small></span><span class="chev">›</span></button>
+            <button class="set-row" id="setPlanDefaults" type="button"><span class="set-text">Standard-Planungsparameter<small>Standardwerte für neue Routenplanungen</small></span><span class="chev">›</span></button>
+            <button class="set-row" id="setCompass" type="button"><span class="set-text">Kompass kalibrieren</span><span class="chev">›</span></button>
           </div>
 
           <h2 class="set-h">Aufnahmen</h2>
           <div class="set-group">
-            <label class="set-row"><span class="set-text">Beim Navigieren automatisch aufnehmen<small>Aufzeichnung jeder Navigation; am Ende wird sie gespeichert oder verworfen</small></span><input type="checkbox" class="switch" id="setAutoRec"></label>
+            <label class="set-row"><span class="set-text">Navigation automatisch aufnehmen<small>Aufzeichnung jeder Navigation, nach Beendigung kann diese gespeichert oder verworfen werden</small></span><input type="checkbox" class="switch" id="setAutoRec"></label>
           </div>
 
           <h2 class="set-h">Listen</h2>
           <div class="set-group">
-            <label class="set-row"><span class="set-text">Ordner für Touren, Routen und Aufnahmen<small>Gliederung umfangreicher Listen; Einträge werden über ⋮ verschoben und lassen sich innerhalb eines Ordners durchsuchen</small></span><input type="checkbox" class="switch" id="setFolders"></label>
+            <label class="set-row"><span class="set-text">Ordner für Touren, Routen und Aufnahmen<small>Erleichtert Sortierung und Gliederung lokaler Daten</small></span><input type="checkbox" class="switch" id="setFolders"></label>
           </div>
 
           <h2 class="set-h">Daten übertragen</h2>
           <div class="set-group">
             <button class="set-row" id="setExport" type="button"><span class="set-text">Daten exportieren<small>Sicherung von Touren, Routen, Aufnahmen, Orten und Einstellungen in einer Datei, etwa für die Übertragung auf ein neues Gerät</small></span><span class="chev">›</span></button>
-            <button class="set-row" id="setImport" type="button"><span class="set-text">Daten importieren<small>Übernahme einer exportierten Datei; bereits vorhandene Einträge werden übersprungen</small></span><span class="chev">›</span></button>
+            <button class="set-row" id="setImport" type="button"><span class="set-text">Daten importieren<small>Übernahme einer Exportdatei, bereits vorhandene Einträge werden übersprungen</small></span><span class="chev">›</span></button>
             <input type="file" id="backupFile" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" hidden>
           </div>
 
           <h2 class="set-h">Erweitert</h2>
           <div class="set-group">
             <button class="set-row" id="moreSegments" type="button"><span class="set-text">Eigene Kartensegmente<small>Einbindung selbst erstellter Kartensegmente</small></span><span class="chev">›</span></button>
-            <label class="set-row"><span class="set-text">Automatische Zwischenpunkte zeigen<small>Anzeige der beim Nachplanen und beim Planen entlang markierter Wege gesetzten Punkte; im Planer unter „Route …“ für jede Route einzeln umschaltbar</small></span><input type="checkbox" class="switch" id="setPlanShowAuto"></label>
+            <label class="set-row"><span class="set-text">Automatische Zwischenpunkte anzeigen<small>Bei der Nachplanung von GPX-Pfaden bzw. Rad- und Wanderwegen werden intern Wegpunkte erzeugt, deren Sichtbarkeit hier gesteuert werden kann</small></span><input type="checkbox" class="switch" id="setPlanShowAuto"></label>
             <button class="set-row" id="setProfiles" type="button"><span class="set-text">Eigene BRouter-Profile<small>Einbindung eigener .brf-Profile in den Planer</small></span><span class="chev">›</span></button>
-            <button class="set-row" id="setTourhosts" type="button"><span class="set-text">Tourhoster<small>Server, an den TourPacks hochgeladen werden</small></span><span class="chev">›</span></button>
+            <button class="set-row" id="setTourhosts" type="button"><span class="set-text">Tourhoster<small>Server, bei welchem TourPacks gesucht bzw. hochgeladen werden können</small></span><span class="chev">›</span></button>
             <div class="set-row set-col">
               <span class="set-text">Kartenquelle<small>Adresse des Kartenkatalogs</small></span>
               <input type="url" id="setManifest" class="set-input" autocomplete="off" spellcheck="false">
@@ -412,7 +412,7 @@
         <div class="form prose">
           <div class="about-head"><img src="logo.svg" alt="" width="72" height="72">
             <p><b>Andromeda-Explorer</b><br>Version <span id="aboutVersion"></span> (Testversion)</p></div>
-          <p>Touren planen, navigieren und aufzeichnen, mit BRouter und auch ohne Internet. Freie Software unter der GPLv3, ohne Werbung und ohne Tracking.</p>
+          <p>Offline Touren planen, navigieren und aufzeichnen. Freie Software unter der GPLv3.</p>
           <h3>Daten und Software</h3>
           <ul>
             <li>Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Auszüge von Geofabrik</li>

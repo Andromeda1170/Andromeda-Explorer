@@ -404,7 +404,7 @@ async function doSave() {
   if (btn) btn.disabled = true;
   try {
     toast("Tour wird heruntergeladen …");
-    const pack = await downloadTour(d.remote.id, (n, total) => { if (btn && total) btn.textContent = `${n}/${total} Bilder`; });
+    const pack = await downloadTour(d.remote.id, (n, total) => { if (btn && total) btn.textContent = `${n}/${total} Bilder`; }, d.remote.host);
     if (existing && existing.id !== pack.id) await deleteTour(existing.id);
     const entry = await saveTour(pack, { host: d.remote.host, id: d.remote.id, version: d.remote.version });
     toast(pack.dropped ? `Heruntergeladen (${pack.dropped} Bild(er) weggelassen).` : "Heruntergeladen, zu finden unter Touren.", "success");
@@ -492,7 +492,7 @@ function moreSheet() {
     const m = b.dataset.m;
     if (m === "gpx") { closeSheet(); doGpx(); }
     else if (m === "rename") rename();
-    else if (m === "web") { closeSheet(); window.open(tourWebUrl(d.remote ? d.remote.id : d.entry.source.id), "_blank"); }
+    else if (m === "web") { closeSheet(); window.open(d.remote ? tourWebUrl(d.remote.id, d.remote.host) : tourWebUrl(d.entry.source.id, d.entry.source.host), "_blank"); }
     else if (m === "plan") { closeSheet(); toPlan(); }
     else if (m === "folder") moveSheet("tours", d.id);
     else if (m === "dir") directionsSheet();

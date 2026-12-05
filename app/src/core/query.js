@@ -12,7 +12,7 @@
  *
  * parseQuery(text) → null (normale Namenssuche) oder
  *   { cats, label, emoji, anchor, mode, radius, eleMin, eleMax, name }
- *   anchor: { type: "place", text } | { type: "me" } | { type: "route" } | { type: "center" }
+ *   anchor: { type: "place", text } | { type: "me" } | { type: "route" } | { type: "center" } | { type: "view" }
  *   mode:   "in" (im Ort) | "near" (Umgebung, Umkreis wächst) | "fixed" (radius km)
  * ============================================================ */
 import { fold } from "./search.js";
@@ -176,6 +176,9 @@ const LINK_SOFT = ["auf dem", "auf der", "auf den", "auf", "an dem", "an der", "
   "unterhalb von", "unterhalb", "oberhalb von", "oberhalb", "unter dem", "unter der", "hinter dem", "hinter der"];
 const ME = ["in meiner nahe", "in meiner umgebung", "bei mir", "um mich", "hier", "in der nahe", "in der umgebung",
   "nahe", "rund um mich", "meiner nahe", "um mich herum", "ganz in der nahe"];
+// sichtbarer Kartenausschnitt („Friedhof auf der Karte“)
+const VIEW = ["im sichtbaren kartenausschnitt", "im kartenausschnitt", "im sichtbaren bereich", "im ausschnitt", "auf der karte",
+  "im kartenbereich", "am bildschirm", "auf dem bildschirm"];
 const ROUTE = ["entlang der route", "an der route", "auf der route", "entlang der strecke", "auf der strecke", "an der strecke",
   "entlang der tour", "auf der tour", "an der tour", "unterwegs", "auf dem weg", "am weg", "entlang des weges", "entlang", "route", "tour"];
 
@@ -244,6 +247,7 @@ LINK_NEAR.push("close to", "near to", "near", "around", "next to", "by", "from",
 LINK_IN.push("inside", "of");
 LINK_SOFT.push("on the", "on", "at the", "at", "below", "above", "behind");
 ME.unshift("near me", "close to me", "around me", "nearby", "near here", "around here", "close by", "here");
+VIEW.unshift("in the map view", "in map view", "in the current view", "in the visible area", "on the map", "on screen", "in view");
 ROUTE.unshift("along the route", "on the route", "along my route", "along the way", "on the way", "along the tour", "on the tour", "along");
 
 const PLACE_KINDS = new Set(["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet", "isolated_dwelling", "locality"]);
@@ -323,6 +327,12 @@ export function parseQuery(text) {
       out.anchor = { type: "route" };
       tok = s.replace(re, " ").trim().split(" ").filter(t => t && t !== "der" && t !== "die" && t !== "meiner" && t !== "meine");
       break;
+    }
+  }
+  if (!out.anchor) {
+    for (const p of VIEW) {
+      const re = new RegExp(`(^| )${p}$`);      // am Ende: „Friedhof im Kartenausschnitt“
+      if (re.test(s)) { out.anchor = { type: "view" }; tok = s.replace(re, "").trim().split(" ").filter(Boolean); break; }
     }
   }
   if (!out.anchor) {

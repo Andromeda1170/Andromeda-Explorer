@@ -951,8 +951,7 @@ function optionsSheet() {
   const o = opts();
   const list = a.custom ? [] : a.kind === "bike" ? BIKE_OPTIONS : FOOT_OPTIONS;
   let html = `<label class="field"><span>Persönliche Einstellung</span><select data-fitness>${FITNESS.map(f =>
-    `<option value="${f.v}"${f.v === state.fitness ? " selected" : ""}>${escapeHtml(f.label)}</option>`).join("")}</select>
-    <small class="muted">Die Zeitangabe wird mit diesem Faktor gerechnet.</small></label>`;
+    `<option value="${f.v}"${f.v === state.fitness ? " selected" : ""}>${escapeHtml(f.label)}</option>`).join("")}</select></label>`;
   if (a.custom) {
     const pr = profileForActivity(state.activity);
     html += `<p class="muted">Eigenes Profil${pr && pr.fileName ? ` (${escapeHtml(pr.fileName)})` : ""}: Wegwahl und Einstellungen kommen aus der Profildatei.${pr && pr.note ? `<br>${escapeHtml(pr.note)}` : ""}</p>`;
@@ -1017,7 +1016,7 @@ export function planFromPoints(lonlats, activity, name, follow = null, { ask = f
   if ((ask && state.points.length) || (state.route && !state.savedId)) {
     openSheet({
       title: "Aktuelle Planung ersetzen?",
-      html: `<p class="muted">${state.savedId ? "Die Planung wird aus dem Planer entfernt; die gespeicherte Route bleibt erhalten."
+      html: `<p class="muted">${state.savedId ? "Die Planung wird aus dem Planer entfernt, die gespeicherte Route bleibt erhalten."
         : "Die bisherige Planung wird gelöscht."}</p>`,
       actions: [
         { label: "Abbrechen", onClick: closeSheet },
@@ -1409,7 +1408,7 @@ export function routeTo(lonlat, name = "") {
     html: `<p>${label} als neues Ziel an ${last} anhängen, oder die Route ersetzen?</p>
       <div class="menu-list">
         <button type="button" class="menu-item" data-rt="append"><span>➕</span><span class="grow">Als neues Ziel anhängen<small>Das bisherige Ziel bleibt als Zwischenpunkt ${n - 1}.</small></span></button>
-        <button type="button" class="menu-item" data-rt="replace"><span>↺</span><span class="grow">Neue Route planen<small>${me ? "Vom aktuellen Standort" : "Ab diesem Ort"}; die bisherige Route wird verworfen${state.savedId ? " (gespeichert bleibt sie unter Touren → Routen)" : ""}.</small></span></button>
+        <button type="button" class="menu-item" data-rt="replace"><span>↺</span><span class="grow">Neue Route planen<small>${me ? "Vom aktuellen Standort" : "Ab diesem Ort"}, die bisherige Route wird verworfen${state.savedId ? " (gespeichert bleibt sie unter Touren → Routen)" : ""}.</small></span></button>
       </div>`,
     actions: [{ label: "Abbrechen", onClick: closeSheet }],
   });

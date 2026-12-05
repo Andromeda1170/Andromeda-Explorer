@@ -36,8 +36,7 @@ export function planDefaultsSheet(onChange) {
     title: "Standard-Planungsparameter",
     html: `<p class="muted">Gelten für jede neue Planung. Änderungen im Planer unter „Parameter“ gelten nur für die jeweilige Planung. Nachgeplante Wege (GPX, Aufnahme, entlang eines Wegs) werden ohne SAC-Grenze gerechnet.</p>
       <label class="field"><span>Persönliche Einstellung</span><select id="pdFitness">${FITNESS.map(f =>
-        `<option value="${f.v}"${f.v === draft.fitness ? " selected" : ""}>${escapeHtml(f.label)}</option>`).join("")}</select>
-        <small class="muted">Die Zeitangabe wird mit diesem Faktor gerechnet.</small></label>
+        `<option value="${f.v}"${f.v === draft.fitness ? " selected" : ""}>${escapeHtml(f.label)}</option>`).join("")}</select></label>
       <div class="seg-scroll disc-chips" id="pdArts">${chips()}</div>
       <div id="pdOpts">${optsHtml()}</div>`,
     actions: [

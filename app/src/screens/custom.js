@@ -95,7 +95,7 @@ export function openSegments() {
     title: "Eigene Kartensegmente",
     html: `<p class="muted">Selbst gebaute Kartensegmente im Format von andromeda-explorer.com, z. B. für Gebiete, die es dort noch nicht gibt. Jede Datei gehört zu einem 5°-Feld und trägt dessen Namen:</p>
       <ul class="seg-files">${Object.values(SEG_KINDS).map(k => `<li><b>E15_N45${k.suffix}</b>: ${k.label}</li>`).join("")}</ul>
-      <p class="muted">Teile lassen sich einzeln hinzufügen; Routing braucht nur die .rd5-Datei. Die Datei lookups.dat ist nur nötig, wenn die Segmente eine neuere Fassung verlangen als die in der App enthaltene.</p>
+      <p class="muted">Teile lassen sich einzeln hinzufügen, für das Routing genügt die .rd5-Datei. Die Datei lookups.dat ist nur nötig, wenn die Segmente eine neuere Fassung verlangen als die in der App enthaltene.</p>
       ${list.length ? `<div class="menu-list">${list.map(s => `<button type="button" class="menu-item" data-seg="${escapeHtml(s.name)}">
         <span class="grow">${escapeHtml(s.name)}<small>${escapeHtml(kindList(s))} · ${fmtMB(s.size || 0)} · hinzugefügt am ${new Date(s.added).toLocaleDateString(uiLocale())}</small></span></button>`).join("")}</div>`
         : `<p class="muted">Noch keine eigenen Kartensegmente.</p>`}`,

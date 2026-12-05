@@ -59,7 +59,7 @@ async function render() {
   $("ppClear").hidden = !q;
   const my = ++seq;
   if (q.length < 2) { hits = []; $("ppBody").innerHTML = hint(); return; }
-  $("ppBody").innerHTML = `<p class="muted"><span class="spinner"></span> Suche …</p>`;
+  $("ppBody").innerHTML = `<p class="muted"><span class="spinner"></span> Wird gesucht …</p>`;
   const me = lastPosition();
   let list = [];
   try { list = await searchOffline(q, me ? [me.lon, me.lat] : null, 200); } catch (e) { console.warn("Ortssuche", e); }

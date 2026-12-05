@@ -123,7 +123,7 @@ function hasRoute() {
 }
 function updatePlaceholder() {
   // gleich in der Sprache der Oberfläche setzen (nicht erst über die Übersetzung im Hintergrund)
-  $("searchInput").placeholder = tx(scope === "route" ? "Entlang der Route suchen …" : "Orte, Gipfel, Hütten, Straßen …");
+  $("searchInput").placeholder = tx("Suche …");
 }
 function fixScope() {
   if (scope === "route" && !hasRoute()) scope = null;
@@ -182,7 +182,7 @@ async function runQuery(q) {
   lastAlong = null;
   fixScope();
   const c = origin();
-  $("searchBody").innerHTML = `<p class="muted"><span class="spinner"></span> Suche …</p>`;
+  $("searchBody").innerHTML = `<p class="muted"><span class="spinner"></span> Wird gesucht …</p>`;
   let offline = [], smart = null;
   let pq = parseQuery(q);
   // „Entlang der Route“ gewählt: Kategorien („Trinkwasser“) wie „Trinkwasser entlang der Route“
@@ -190,6 +190,8 @@ async function runQuery(q) {
     const p2 = parseQuery(`${q} entlang der Route`);
     if (p2 && p2.cats.length && p2.anchor && p2.anchor.type === "route") pq = p2;
   }
+  // „Kartenausschnitt“ gewählt: „Friedhof“ wie „Friedhof im Kartenausschnitt“
+  if (scope === "map" && pq && pq.anchor && pq.anchor.type === "center") pq.anchor = { type: "view" };
   // anderer Ort gleichen Namens gewählt („Aspang“ → „Aspang-Markt“)
   if (pq && pq.anchor && pq.anchor.type === "place" && placePick && placePick.q === q) {
     pq.anchor.pick = placePick.place;
@@ -242,13 +244,14 @@ function env(c) {
       || (ctx.plan && ctx.plan.routeCoords && ctx.plan.routeCoords())
       || (ctx.tourview && ctx.tourview.routeCoords && ctx.tourview.routeCoords());
   } catch {}
-  return { center: c, me: me ? [me.lon, me.lat] : null, route };
+  return { center: c, me: me ? [me.lon, me.lat] : null, route, bounds: viewBounds() };
 }
 
 function smartTitle(pq, r) {
   const a = r.anchor;
   if (!a) return pq.label;
   if (a.type === "route") return `${pq.label} entlang der ${a.name === "Tour" ? "Tour" : "Route"}`;
+  if (a.type === "view") return `${pq.label} im Kartenausschnitt`;
   const where = a.type === "place" ? (pq.mode === "in" && !r.widened ? `in ${a.name}` : `bei ${a.name}`)
     : "in der Nähe";
   return `${pq.label} ${where}`;
@@ -258,6 +261,8 @@ function smartSection(pq, r) {
   const a = r.anchor;
   let sub = "";
   if (!a) sub = r.note;
+  else if (a.type === "view") sub = r.routes ? `${r.items.length || "Keine"} Treffer` : r.total > r.items.length
+    ? `${r.items.length} von ${r.total} Treffern, die nähesten zur Kartenmitte` : `${r.items.length || "Keine"} Treffer`;
   else if (a.type === "route") sub = `${r.items.length || "Keine"} Treffer bis ${fmtDist(r.radius)} neben der ${a.name === "Tour" ? "Tour" : "Route"}${r.total ? ` (${fmtDist(r.total)} lang)` : ""}`;
   else {
     const kind = a.type === "place" ? [placeInfo(a.kind).label, a.ctx].filter(Boolean).join(", ") : "";
@@ -308,7 +313,7 @@ async function runNearby(cat) {
     const r = await searchInBounds([cat], viewBounds(), c);
     items = r.items;
     sub = !r.total ? "nichts im Kartenausschnitt"
-      : r.total > items.length ? `${items.length} von ${r.total}, die nächsten zur Kartenmitte` : `${items.length} im Kartenausschnitt`;
+      : r.total > items.length ? `${items.length} von ${r.total}, die nähesten zur Kartenmitte` : `${items.length} im Kartenausschnitt`;
   } else {
     const r = await searchNearby([cat], c);
     items = r.items;
