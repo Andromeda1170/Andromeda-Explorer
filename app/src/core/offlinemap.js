@@ -23,7 +23,7 @@ import { getSettings, setSetting } from "./settings.js";
 import { toast } from "./ui.js";
 import { contourTile, decodeTerrarium, CONTOUR_MINZOOM, CONTOUR_MAXZOOM } from "./contours.js";
 import { drawOsmc, drawRefShield, imageData } from "./osmc.js";
-import { drawPoiIcon, POI_DEFAULT_OFF, ICON_MAKERS, POI_ADDED, POI_CATS_VERSION } from "./poicats.js";
+import { drawPoiIcon, POI_DEFAULT_OFF, ICON_MAKERS, POI_ADDED, POI_CATS_VERSION, nightCompensate, nightCanvas } from "./poicats.js";
 import { mergeTiles } from "./mvtmerge.js";
 
 /* ---------- PMTiles über das native Plugin ---------- */
@@ -215,7 +215,7 @@ export const ATTRIBUTION =
 
 /* Farben (auch für die Legende im Ebenen-Menü)
  * SAC wie die österreichischen Wegweiser: blau leicht, rot mittel, schwarz schwierig.
- * Routen als dünne, durchscheinende Bänder in eigenen Farben darunter. */
+ * Routen als durchscheinende Bänder in eigenen Farben darüber. */
 export const COLORS = {
   sac: { 1: "#1971c2", 2: "#e03131", 3: "#a51d2d", 4: "#212529", 5: "#000000", 6: "#000000" },
   // je Netz ein eigener Farbton (nicht nur heller/dunkler), dazu breiter je wichtiger
@@ -225,11 +225,27 @@ export const COLORS = {
   contour: "#a0784f",
 };
 
+/* SAC-Farben als Ausdruck. Nachts wird die Karte per Filter umgekehrt
+ * (Schwarz würde weiß, Blau hellblau). Darum werden die Farben nachts vorab
+ * umgerechnet, damit sie wie am Tag aussehen, und alle Wege bekommen nachts
+ * einen hellen Rand (Ebene sac-casing), sonst gehen sie im Dunkel unter. */
+const SAC_NIGHT_CASING = "#b4b9be";
+function sacColorExpr(night) {
+  const c = k => (night ? nightCompensate(COLORS.sac[k]) : COLORS.sac[k]);
+  return ["match", num("sac"), 1, c(1), 2, c(2), 3, c(3), 4, c(4), 5, c(5), c(6)];
+}
+const isNight = () => typeof document !== "undefined" && document.body.classList.contains("night");
+
+function refShield(id) {
+  const fill = { hike: COLORS.hike[3], bike: COLORS.bike[3], mtb: COLORS.mtb }[id.slice(4)] || "#495057";
+  return nightCanvas(drawRefShield(fill, 48, 36));
+}
+
 /* Ebenen-Gruppen: Einstellung → Layer-IDs */
 export const LAYER_GROUPS = {
   hillshade: ["hillshade"],
   contours: ["contour-line", "contour-label"],
-  trailsSac: ["sac-solid", "sac-dashed", "via-ferrata"],
+  trailsSac: ["sac-solid", "sac-dashed", "via-ferrata", "sac-solid-over", "sac-dashed-over"],
   routesHike: ["route-hike", "shield-hike-osmc", "shield-hike-ref"],
   routesBike: ["route-bike", "shield-bike"],
   routesMtb: ["route-mtb", "shield-mtb"],
@@ -266,8 +282,17 @@ const PRV_PATH = ["all", PRV, hwIn(PRV_PATHS)];
  * (Hauptfarbe des Wegzeichens osmc:symbol, z. B. red:white:red_bar → rot;
  * ohne Zeichen bleibt die Farbe nach Bedeutung) */
 const netColorOf = c => ["match", num("net"), 4, c[4], 3, c[3], 2, c[2], c[1]];
-const MARK_COLORS = { black: "#343a40", blue: "#1c63c4", brown: "#8b4513", gray: "#6c757d", grey: "#6c757d", green: "#2b8a3e",
-  orange: "#f76707", purple: "#7b2cbf", red: "#d0021b", yellow: "#e0a800" };
+/* Routenbänder deckend, aber aufgehellt (wie früher mit Durchsichtigkeit):
+ * durchscheinende Linien wurden in Kurven und wo sich Routen überlagern dunkler.
+ * Den Weg darunter zeigen die Ebenen sac-*-over halbdurchsichtig darüber. */
+function bandTint(hex, a = 0.65, bg = [236, 236, 232]) {
+  const v = parseInt(hex.slice(1), 16), c = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  return "#" + c.map((x, i) => Math.round(x * a + bg[i] * (1 - a)).toString(16).padStart(2, "0")).join("");
+}
+const tintAll = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, bandTint(v)]));
+const BAND = { hike: tintAll(COLORS.hike), bike: tintAll(COLORS.bike), mtb: bandTint(COLORS.mtb) };
+const MARK_COLORS = tintAll({ black: "#343a40", blue: "#1c63c4", brown: "#8b4513", gray: "#6c757d", grey: "#6c757d", green: "#2b8a3e",
+  orange: "#f76707", purple: "#7b2cbf", red: "#d0021b", yellow: "#e0a800" });
 const markName = e => ["match", ["downcase", e], ...Object.entries(MARK_COLORS).flat(), ""];
 function markColor(fallback) {
   const v = n => ["var", n];
@@ -282,7 +307,7 @@ function markColor(fallback) {
                 ["case", ["!=", v("c1"), ""], ["to-color", v("c1")], ["!=", v("c2"), ""], ["to-color", v("c2")], ["to-color", fallback]]]]]]]]];
 }
 export function routeLineColor(t, mode) {
-  const base = netColorOf(t === "bike" ? COLORS.bike : COLORS.hike);
+  const base = netColorOf(t === "bike" ? BAND.bike : BAND.hike);
   return mode === "mark" ? markColor(base) : base;
 }
 
@@ -334,8 +359,8 @@ function overlayLayers(s) {
   const isT = t => ["==", ["get", "t"], t];
   // national/international am breitesten, lokal am schmälsten
   const byNet = w => ["match", num("net"), 4, w, 3, w, 2, w * 0.8, w * 0.62];
-  const routeWidth = ["interpolate", ["linear"], ["zoom"], 7, byNet(1.4), 10, byNet(2.6), 13, byNet(5), 16, byNet(8)];
-  const ROUTE_OPACITY = 0.72;
+  const routeWidth = ["interpolate", ["linear"], ["zoom"], 7, byNet(1.2), 10, byNet(2.1), 13, byNet(3.9), 16, byNet(6.2)];
+  const ROUTE_OPACITY = 1;             // deckend (siehe bandTint), Wege darunter über sac-*-over
   const netColor = c => ["match", num("net"), 4, c[4], 3, c[3], 2, c[2], c[1]];
   // Schilder: aufrecht, entlang der Linie verteilt
   const shield = (id, filter, group, extra) => ({
@@ -354,9 +379,10 @@ function overlayLayers(s) {
     },
     paint: extra.paint,
   });
-  const sacColor = ["match", num("sac"), 1, COLORS.sac[1], 2, COLORS.sac[2], 3, COLORS.sac[3],
-    4, COLORS.sac[4], 5, COLORS.sac[5], COLORS.sac[6]];
-  const sacWidth = ["interpolate", ["linear"], ["zoom"], 11, 1, 13, 2, 16, 3.5];
+  const sacColor = sacColorExpr(false);
+  const sacWidth = ["interpolate", ["linear"], ["zoom"], 11, 0.8, 13, 1.6, 16, 2.8];
+  // über Routenbändern schmäler und fast deckend: SAC-Farbe in der Mitte, Routenfarbe als Rand
+  const sacOverWidth = ["interpolate", ["linear"], ["zoom"], 11, 0.5, 13, 1, 16, 1.7];
   const round = { "line-cap": "round", "line-join": "round" };
   return {
     // unter allen Beschriftungen
@@ -388,36 +414,17 @@ function overlayLayers(s) {
           "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1, 16, 1.8, 18, 2.6], "line-dasharray": [0.1, 2.2] },
       },
       {
-        id: "route-bike", type: "line", ...R, filter: isT("bike"),
-        layout: { ...round, visibility: vis(s.routesBike) },
-        paint: { "line-color": routeLineColor("bike"), "line-width": routeWidth, "line-opacity": ROUTE_OPACITY },
-      },
-      {
-        id: "route-mtb", type: "line", ...R, filter: isT("mtb"),
-        layout: { ...round, visibility: vis(s.routesMtb) },
-        paint: { "line-color": COLORS.mtb, "line-width": routeWidth, "line-opacity": ROUTE_OPACITY },
-      },
-      {
-        id: "route-hike", type: "line", ...R, filter: isT("hike"),
-        layout: { ...round, visibility: vis(s.routesHike) },
-        paint: { "line-color": routeLineColor("hike"), "line-width": routeWidth, "line-opacity": ROUTE_OPACITY },
-      },
-      // „Ganze Route anzeigen“: eine Relation hervorheben (Filter wird gesetzt)
-      {
-        id: "route-focus-casing", type: "line", ...R, filter: ["boolean", false],
-        layout: round,
-        paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 6, 13, 11, 16, 15] },
-      },
-      {
-        id: "route-focus", type: "line", ...R, filter: ["boolean", false],
-        layout: round,
-        paint: { "line-color": COLORS.hike[3], "line-width": ["interpolate", ["linear"], ["zoom"], 7, 3, 13, 6, 16, 9] },
-      },
-      {
         // Felswände (natural=cliff), unter den Wegen
         id: "cliffs", type: "line", source: "trails", "source-layer": "cliffs", minzoom: 13,
         layout: { "line-join": "round" },
         paint: { "line-pattern": "cliff-teeth", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 5, 16, 8] },
+      },
+      {
+        // nur nachts: heller Rand um alle Wege mit SAC-Skala und Klettersteige
+        id: "sac-casing", type: "line", ...T, minzoom: 11,
+        filter: ["all", ["any", [">", num("sac"), 0], ["==", num("fer"), 1]], ["!=", num("acc"), 1]],
+        layout: { ...round, visibility: "none" },
+        paint: { "line-color": nightCompensate(SAC_NIGHT_CASING), "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2.2, 13, 3.4, 16, 5] },
       },
       {
         id: "sac-solid", type: "line", ...T, minzoom: 11,
@@ -483,6 +490,48 @@ function overlayLayers(s) {
         id: "via-ferrata", type: "line", ...T, minzoom: 11, filter: ["==", num("fer"), 1],
         layout: { visibility: vis(s.trailsSac) },
         paint: { "line-color": COLORS.sac[6], "line-width": sacWidth, "line-dasharray": [1, 1] },
+      },
+      // Routen (offizielle Wander- und Radwege) über den SAC-Linien, durchscheinend:
+      // der Weg darunter bleibt teilweise sichtbar
+      {
+        id: "route-bike", type: "line", ...R, filter: isT("bike"),
+        layout: { ...round, visibility: vis(s.routesBike) },
+        paint: { "line-color": routeLineColor("bike"), "line-width": routeWidth, "line-opacity": ROUTE_OPACITY },
+      },
+      {
+        id: "route-mtb", type: "line", ...R, filter: isT("mtb"),
+        layout: { ...round, visibility: vis(s.routesMtb) },
+        paint: { "line-color": BAND.mtb, "line-width": routeWidth, "line-opacity": ROUTE_OPACITY },
+      },
+      {
+        id: "route-hike", type: "line", ...R, filter: isT("hike"),
+        layout: { ...round, visibility: vis(s.routesHike) },
+        paint: { "line-color": routeLineColor("hike"), "line-width": routeWidth, "line-opacity": ROUTE_OPACITY },
+      },
+      // Wege mit SAC-Skala noch einmal über den Routenbändern, schmäler: in der
+      // Mitte die SAC-Farbe, rundherum bleibt die Farbe der Route sichtbar
+      {
+        id: "sac-solid-over", type: "line", ...T, minzoom: 11,
+        filter: ["all", [">", num("sac"), 0], ["<", num("vis"), 4], ["!=", num("acc"), 1]],
+        layout: { ...round, visibility: vis(s.trailsSac) },
+        paint: { "line-color": sacColor, "line-width": sacOverWidth, "line-opacity": 0.9 },
+      },
+      {
+        id: "sac-dashed-over", type: "line", ...T, minzoom: 11,
+        filter: ["all", [">", num("sac"), 0], [">=", num("vis"), 4], ["!=", num("acc"), 1]],
+        layout: { "line-join": "round", visibility: vis(s.trailsSac) },
+        paint: { "line-color": sacColor, "line-width": sacOverWidth, "line-dasharray": [3.3, 2.5], "line-opacity": 0.9 },
+      },
+      // „Ganze Route anzeigen“: eine Relation hervorheben (Filter wird gesetzt)
+      {
+        id: "route-focus-casing", type: "line", ...R, filter: ["boolean", false],
+        layout: round,
+        paint: { "line-color": "#ffffff", "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 7, 6, 13, 11, 16, 15] },
+      },
+      {
+        id: "route-focus", type: "line", ...R, filter: ["boolean", false],
+        layout: round,
+        paint: { "line-color": COLORS.hike[3], "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 7, 3, 13, 6, 16, 9] },
       },
     ],
     shields: [
@@ -924,13 +973,16 @@ export function createMap(container, opts = {}) {
   };
   map.once("load", () => { map.__aeReady = true; });
   // Markierungszeichen und Nummernschilder erst bei Bedarf zeichnen
+  // Wegzeichen und Nummernschilder: beim Tag/Nacht-Wechsel neu zeichnen (darkmodechange)
+  ICON_MAKERS.set("osmc:", id => nightCanvas(drawOsmc(id.slice(5), 36)));
+  ICON_MAKERS.set("ref:", refShield);
   map.on("styleimagemissing", e => {
     const id = e.id || "";
     try {
       if (id.startsWith("poi:")) {
         map.addImage(id, imageData(drawPoiIcon(id.slice(4), 44)), { pixelRatio: 2 });
       } else if (id.startsWith("osmc:")) {
-        map.addImage(id, imageData(drawOsmc(id.slice(5), 36)), { pixelRatio: 2 });
+        map.addImage(id, imageData(nightCanvas(drawOsmc(id.slice(5), 36))), { pixelRatio: 2 });
       } else if (id === "blocked-x") {
         map.addImage(id, imageData(drawBlockedX(20)), { pixelRatio: 2 });
       } else if (id === "bike-oneway") {
@@ -938,8 +990,7 @@ export function createMap(container, opts = {}) {
       } else if (id === "cliff-teeth") {
         map.addImage(id, cliffPattern(), { pixelRatio: 2 });
       } else if (id.startsWith("ref:")) {
-        const fill = { hike: COLORS.hike[3], bike: COLORS.bike[3], mtb: COLORS.mtb }[id.slice(4)] || "#495057";
-        map.addImage(id, imageData(drawRefShield(fill, 48, 36)), {
+        map.addImage(id, imageData(refShield(id)), {
           pixelRatio: 2, stretchX: [[10, 38]], stretchY: [[10, 26]], content: [6, 4, 42, 32],
         });
       }
@@ -948,8 +999,9 @@ export function createMap(container, opts = {}) {
     }
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
-  // Tag/Nacht gewechselt: Emoji-Symbole neu zeichnen (nachts vorab umgerechnet)
+  // Tag/Nacht gewechselt: Emoji-Symbole neu zeichnen (nachts vorab umgerechnet), Wegfarben anpassen
   window.addEventListener("darkmodechange", () => {
+    applyMapSettings(map);
     for (const id of map.listImages ? map.listImages() : []) {
       const make = [...ICON_MAKERS].find(([p]) => id.startsWith(p));
       if (!make) continue;
@@ -973,6 +1025,13 @@ export function applyMapSettings(map) {
     for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis(s[key]));
   }
   if (map.getLayer("poi")) map.setFilter("poi", poiFilter(s));
+  // Wegfarben je nach Tag/Nacht
+  try {
+    const night = isNight();
+    for (const id of ["sac-solid", "sac-dashed", "sac-solid-over", "sac-dashed-over"]) if (map.getLayer(id)) map.setPaintProperty(id, "line-color", sacColorExpr(night));
+    if (map.getLayer("via-ferrata")) map.setPaintProperty("via-ferrata", "line-color", night ? nightCompensate(COLORS.sac[6]) : COLORS.sac[6]);
+    if (map.getLayer("sac-casing")) map.setLayoutProperty("sac-casing", "visibility", vis(night && s.trailsSac));
+  } catch (e) { console.warn("SAC-Farben", e); }
   try {
     if (map.getLayer("route-hike")) map.setPaintProperty("route-hike", "line-color", routeLineColor("hike", s.routeColorHike));
     if (map.getLayer("route-bike")) map.setPaintProperty("route-bike", "line-color", routeLineColor("bike", s.routeColorBike));

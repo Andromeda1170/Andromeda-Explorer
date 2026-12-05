@@ -154,24 +154,74 @@ const NIGHT_FILTER = (() => {
     [(e * k - f * h) / det, (c * h - bb * k) / det, (bb * f - c * e) / det],
     [(f * g - d * k) / det, (a * k - c * g) / det, (c * d - a * f) / det],
     [(d * h - e * g) / det, (bb * g - a * h) / det, (a * e - bb * d) / det]];
-  return { inv, b };
+  return { inv, b, A };
 })();
 
+/* Eine Farbe so umrechnen, dass sie nach dem Nachtfilter wie angegeben
+ * erscheint (so weit der Filter sie erreichen kann) */
+export function nightCompensate(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  const o = compensateRgb((v >> 16) & 255, (v >> 8) & 255, v & 255);
+  return "#" + o.map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
 const isNightMap = () => typeof document !== "undefined" && !!document.body && document.body.classList.contains("night");
+
+/* Eingabefarbe, die nach dem Nachtfilter als Zielfarbe erscheint. Der Filter
+ * erreicht nicht jede Farbe (kräftiges Dunkelrot etwa nicht). Dann wird in der
+ * Eingabe die Abweichung vom Grau verkleinert (Farbton bleibt) und die
+ * Helligkeit so gewählt, dass möglichst viel Farbe bei möglichst ähnlicher
+ * Helligkeit übrig bleibt: Weiß bleibt hell, Rot wird eher hellrot als braun. */
+const compCache = new Map();
+function compensateRgb(r, g, bl) {
+  const key = (r << 16) | (g << 8) | bl;
+  const hit = compCache.get(key);
+  if (hit) return hit;
+  const { inv, b, A } = NIGHT_FILTER;
+  const t = [r / 255, g / 255, bl / 255];
+  const d0 = t.map((x, i) => x - b[i]);
+  const x = inv.map(row => row[0] * d0[0] + row[1] * d0[1] + row[2] * d0[2]);
+  let out = x;
+  if (x.some(v => v < 0 || v > 1)) {
+    const mx = (x[0] + x[1] + x[2]) / 3, dev = x.map(v => v - mx);
+    const lumT = 0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2];
+    const rowSum = A[0][0] + A[0][1] + A[0][2];          // Grau bleibt Grau: m → b + rowSum·m
+    let best = null, bestScore = -Infinity;
+    for (let s = 0; s <= 40; s++) {
+      const m = s / 40;
+      let k = 1;                                          // größte Farbstärke, die in den Würfel passt
+      for (const dv of dev) {
+        if (dv > 1e-9) k = Math.min(k, (1 - m) / dv);
+        else if (dv < -1e-9) k = Math.min(k, (0 - m) / dv);
+      }
+      if (k < 0) continue;
+      const score = k - 1.2 * Math.abs(b[0] + rowSum * m - lumT);
+      if (score > bestScore) { bestScore = score; best = dev.map(dv => m + k * dv); }
+    }
+    out = best || x.map(v => Math.max(0, Math.min(1, v)));
+  }
+  const res = out.map(v => Math.max(0, Math.min(255, Math.round(v * 255))));
+  if (compCache.size > 20000) compCache.clear();
+  compCache.set(key, res);
+  return res;
+}
 
 /* Pixel so umrechnen, dass sie nach dem Nachtfilter wieder stimmen */
 function precompensate(g, w, h) {
   const img = g.getImageData(0, 0, w, h), d = img.data;
-  const { inv, b } = NIGHT_FILTER;
-  const cl = x => (x < 0 ? 0 : x > 255 ? 255 : Math.round(x));
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
-    const r = d[i] / 255 - b[0], gg = d[i + 1] / 255 - b[1], bl = d[i + 2] / 255 - b[2];
-    d[i] = cl((inv[0][0] * r + inv[0][1] * gg + inv[0][2] * bl) * 255);
-    d[i + 1] = cl((inv[1][0] * r + inv[1][1] * gg + inv[1][2] * bl) * 255);
-    d[i + 2] = cl((inv[2][0] * r + inv[2][1] * gg + inv[2][2] * bl) * 255);
+    const o = compensateRgb(d[i], d[i + 1], d[i + 2]);
+    d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2];
   }
   g.putImageData(img, 0, 0);
+}
+
+/* Ganzes Kartenbild nachts vorab umrechnen (Wegzeichen, Nummernschilder):
+ * Farben wie am Tag, Weiß bleibt weiß */
+export function nightCanvas(cv) {
+  if (isNightMap()) precompensate(cv.getContext("2d"), cv.width, cv.height);
+  return cv;
 }
 
 export function drawEmojiIcon(emoji, color, S = 44) {

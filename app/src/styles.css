@@ -27,7 +27,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .warn { color: var(--warn); font-weight: 600; }
 
 #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
-#stage { position: relative; flex: 1; overflow: hidden; }
+#stage { position: relative; flex: 1; overflow: hidden; overflow: clip; }   /* clip: auch Android darf hier nichts mitscrollen */
 #map { position: absolute; inset: 0; }
 
 /* ---------- Untere Leiste ---------- */
@@ -145,7 +145,8 @@ body:not(.on-map) .banner { display: none; }
 .btn:disabled { opacity: .45; }
 
 /* ---------- Bildschirme ---------- */
-.screen, .sub { position: absolute; inset: 0; background: var(--bg); overflow-y: auto; z-index: 5; padding-top: var(--safe-top); }
+.screen, .sub { position: absolute; inset: 0; background: var(--bg); overflow-y: auto; z-index: 5; padding-top: var(--safe-top);
+  overscroll-behavior: contain; }   /* am Ende nicht in die Umgebung weiterscrollen (Seite samt Kopf rutschte hoch) */
 .sub { z-index: 6; }
 .screen-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 8px; position: sticky; top: 0; background: var(--bg); z-index: 1; }
 .screen-head h1 { margin: 0; font-size: 22px; flex: 1; }
