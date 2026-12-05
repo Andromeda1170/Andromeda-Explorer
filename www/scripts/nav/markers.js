@@ -104,7 +104,7 @@ function addMarker({ lat, lon, color, tags, emoji }) {
       }
     }
     if (startMoved && !app.approachRoute.active) {
-      toast("Start verschoben — jetzt über 'Zu diesem Ort navigieren' ein Ziel wählen.", "success");
+      toast("Start verschoben. Ein Ziel kann über „Zu diesem Ort navigieren“ gewählt werden.", "success");
     }
   });
 
@@ -154,13 +154,13 @@ function removeMarker(id) {
         app.approachRoute.targets = remaining;
         app.approachRoute.finalTarget = remaining[remaining.length - 1];
         const activity = app.approachRoute.activity || "hiking";
-        toast("Ziel entfernt — Navigation wird neu berechnet.", "success");
+        toast("Ziel entfernt, Navigation wird neu berechnet.", "success");
         setTimeout(() => {
           navigateToTargets(activity, remaining, { mode: "custom", targetIsStart: false, silent: true });
         }, 0);
       } else {
         clearApproachRoute("manual");
-        toast("Navigation beendet — keine Ziele mehr.", "success");
+        toast("Navigation beendet, keine weiteren Ziele.", "success");
       }
     }
   }

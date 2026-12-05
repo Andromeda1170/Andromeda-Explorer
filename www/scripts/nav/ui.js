@@ -100,7 +100,7 @@ function recalcApproachIfActive(trigger) {
     ? app.approachRoute.targets.slice()
     : (app.approachRoute.finalTarget ? [app.approachRoute.finalTarget] : []);
   if (!targets.length) return;
-  toast("Einstellung geändert — Route wird neu berechnet.", "success");
+  toast("Einstellung geändert, Route wird neu berechnet.", "success");
   navigateToTargets(activity, targets, {
     mode: app.approachRoute.mode || "custom",
     targetIsStart: !!app.approachRoute.targetIsStart,

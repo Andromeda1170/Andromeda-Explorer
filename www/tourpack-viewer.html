@@ -642,10 +642,10 @@
                       background:#fff4e5;border:1px solid #f0c987;
                       color:#8a5a00;border-radius:6px;
                       font-size:12px;line-height:1.5;">
-            <strong>⚠️ Firefox auf Android:</strong> Die Ortung nutzt hier nur
-            das Netzwerk (WLAN/Mobilfunk), nicht das GPS. Die Position kann um
-            100–500 Meter abweichen. Für eine genaue Position bitte Chrome
-            verwenden.
+            <strong>⚠️ Firefox für Android:</strong> Die Position wird hier nur über
+          das Netzwerk (WLAN, Mobilfunk) und nicht über GPS bestimmt und kann
+          daher um 100 bis 500 m abweichen. Für eine genaue Position ist ein
+          anderer Browser, etwa Chrome, erforderlich.
           </div>
         </div>
 
@@ -1983,7 +1983,7 @@ async function doPrint() {
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>${escapeHtml(route.title || "Tour")} — Druck</title>
+<title>${escapeHtml(route.title || "Tour")} · Druck</title>
 <style>
   ${pageRule}
   * { box-sizing: border-box; }
@@ -2321,7 +2321,7 @@ async function startGeolocation() {
   }
   initMap();
   if (AndromedaUtils.IS_FIREFOX) {
-    toast("Firefox auf Android: Position wird ungenau (Netzwerk-basiert). Für GPS bitte Chrome verwenden.", "warn");
+    toast("Firefox für Android: Die Position ist ungenau, da sie nur über das Netzwerk bestimmt wird.", "warn");
   } else {
     toast("Standort wird ermittelt …", "warn");
   }

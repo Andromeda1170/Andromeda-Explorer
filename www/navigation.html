@@ -125,10 +125,11 @@
           📍 Dinge in der Umgebung suchen
         </button>
         <div class="hint-text" style="margin-top:0;margin-bottom:12px;">
-          Tipp: <b>Long-Press</b> (Handy) oder <b>Rechtsklick</b> (Desktop) auf die Karte,
-          um eine Markierung zu setzen. Über den Button <b>Online Ortsabfrage</b> im
-          Info-Fenster lassen sich optional OSM-Attribute dazu laden.<br>
-          Markierungen: <b>Einfach tippen</b> zeigt Infos, <b>Doppeltippen</b> entfernt sie.
+          <b>Langes Drücken</b> (Handy) oder <b>Rechtsklick</b> (Desktop) auf die
+          Karte setzt eine Markierung. Die Schaltfläche <b>Online Ortsabfrage</b>
+          im Infofenster lädt zusätzliche Angaben aus OpenStreetMap.<br>
+          Ein <b>Tipp</b> auf eine Markierung zeigt Informationen, ein
+          <b>Doppeltipp</b> entfernt sie.
         </div>
         <div id="searchResults" class="search-results">
           <div class="search-empty">Noch keine Suche durchgeführt.</div>
@@ -146,10 +147,10 @@
         </div>
 
         <div id="firefoxHint" style="display:none;">
-          <strong>⚠️ Firefox auf Android:</strong> Die Standortbestimmung nutzt hier
-          nur das Netzwerk (WLAN/Mobilfunk) und nicht das GPS. Die Position kann
-          dadurch um 100–500 Meter abweichen. Für eine genaue GPS-Position bitte
-          Chrome verwenden.
+          <strong>⚠️ Firefox für Android:</strong> Die Position wird hier nur über
+          das Netzwerk (WLAN, Mobilfunk) und nicht über GPS bestimmt und kann
+          daher um 100 bis 500 m abweichen. Für eine genaue Position ist ein
+          anderer Browser, etwa Chrome, erforderlich.
         </div>
 
         <div class="section gap">
@@ -339,8 +340,8 @@
           <div class="label-col"><strong id="cacheCountLabel">… Kacheln im Cache</strong><span id="cacheCountSub">Zwischengespeicherte Karten bleiben erhalten</span></div>
         </div>
         <div id="cacheWarning" class="hint-text warn" style="display:none;">
-          ⚠️ Der Cache ist sehr groß. Browser-Speicher ist begrenzt —
-          alte Kacheln manuell entfernen, um Platz zu schaffen.
+          ⚠️ Der Cache ist sehr groß. Da der Browserspeicher begrenzt ist,
+          sollten alte Kacheln entfernt werden.
         </div>
         <button class="btn-full danger" id="clearCacheBtn" style="margin-top:12px;">Gesamten Cache leeren</button>
       </div>
@@ -404,7 +405,7 @@
       </div>
     </div>
     <div id="approachStep2" style="display:none;">
-      <h3>Wie möchten Sie zur Route gelangen?</h3>
+      <h3>Weg zur Route</h3>
       <p>Bitte eine Fortbewegungsart wählen:</p>
       <div class="actions stacked">
         <button class="ok" id="approachActHiking">🥾 Wandern</button>
@@ -417,7 +418,7 @@
       </div>
     </div>
     <div id="approachStep3" style="display:none;">
-      <h3>Wohin möchten Sie navigieren?</h3>
+      <h3>Ziel der Navigation</h3>
       <p id="approachTargetHint">Zum nächsten Punkt der Route oder zum Start?</p>
       <div class="actions stacked">
         <button class="ok" id="approachToNearest">📍 Zum nächsten Punkt der Route</button>

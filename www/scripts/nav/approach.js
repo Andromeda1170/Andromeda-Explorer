@@ -30,9 +30,9 @@ function showApproachPrompt() {
   if (!app.userLastPos) { toast("Noch keine Position verfügbar.", "warn"); return; }
   if (!navigator.onLine) { toast("Für die Zustiegs-Route wird eine Internetverbindung benötigt.", "error"); return; }
   const res = distanceToRoute(app.userLastPos.lat, app.userLastPos.lon);
-  if (!res || res.distance < APPROACH_THRESHOLD_M) { toast("Sie sind bereits in der Nähe der Route.", "warn"); return; }
+  if (!res || res.distance < APPROACH_THRESHOLD_M) { toast("Die Position liegt bereits in der Nähe der Route.", "warn"); return; }
   $("approachDistText").textContent =
-    `Sie sind aktuell ${fmtKm(res.distance)} von der Route entfernt. ` +
+    `Abstand zur Route: ${fmtKm(res.distance)}. ` +
     `Soll der Weg zur Route berechnet werden?`;
   showApproachStep("approachStep1");
   $("approachModal").classList.add("show");
@@ -178,7 +178,7 @@ function setCustomStartFromMarker(entry) {
       : (app.approachRoute.finalTarget ? [app.approachRoute.finalTarget] : []);
     if (targets.length) {
       closePlaceDetail();
-      toast("Start aktualisiert — Navigation wird neu berechnet.", "success");
+      toast("Start aktualisiert, Navigation wird neu berechnet.", "success");
       navigateToTargets(activity, targets, { mode: "custom", targetIsStart: false });
       return;
     }
@@ -317,7 +317,7 @@ function clearApproachRoute(mode) {
   if (!wasActive) return;
   if (mode === true) return;
   if (mode === "manual") toast("Navigation zur Route beendet.", "success");
-  else toast("Route erreicht — Navigation zur Tour aktiv.", "success");
+  else toast("Route erreicht, Navigation entlang der Tour aktiv.", "success");
 }
 function endApproachManually() {
   if (!app.approachRoute.active) return;
@@ -476,6 +476,6 @@ function insertViaPointOnApproach(hit) {
   const activity = app.approachRoute.activity || "hiking";
   app.approachRoute.targets = newTargets;
   app.approachRoute.finalTarget = newTargets[newTargets.length - 1];
-  toast("Zwischenpunkt eingefügt — Route wird neu berechnet.", "success");
+  toast("Zwischenpunkt eingefügt, Route wird neu berechnet.", "success");
   navigateToTargets(activity, newTargets, { mode: "custom", targetIsStart: false, silent: true });
 }

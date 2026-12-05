@@ -498,7 +498,7 @@
               <input type="checkbox" id="roadbikeInput">
               <span>Rennradtauglich</span>
             </label>
-            <div class="hint">Aktivieren, wenn die Route für Rennräder geeignet ist — durchgehend asphaltiert, keine Schotterpassagen, keine groben Waldwege.</div>
+            <div class="hint">Für Routen, die durchgehend asphaltiert sind und weder Schotterabschnitte noch grobe Waldwege enthalten.</div>
           </div>
 
           <div class="stats-card">
@@ -846,16 +846,16 @@
 
     <div style="max-height:220px;overflow-y:auto;background:var(--bg);padding:12px 16px;border-radius:var(--radius-sm);margin-bottom:14px;">
       <ul style="padding-left:20px;margin:0;font-size:12.5px;line-height:1.6;">
-        <li>Alle Inhalte eines TourPacks müssen <strong>vollständig
-            selbst erstellt</strong> sein — Bilder, Texte und GPX-Daten.</li>
+        <li>Bilder, Texte und Routendaten eines TourPacks müssen <strong>selbst erstellt</strong> sein.</li>
         <li>Es dürfen <strong>keine Inhalte Dritter</strong> hochgeladen
             werden, auch nicht mit Quellenangabe.</li>
         <li>Mit dem Hochladen wird zugestimmt, dass das TourPack unter der
             <strong>CC BY-SA 4.0</strong> veröffentlicht wird.</li>
-        <li>Der Betreiber kann Uploads jederzeit ohne Angabe von Gründen
-            ablehnen oder löschen.</li>
-        <li>Keine personenbezogenen Daten Dritter ohne deren Einwilligung.
-            Keine rechtswidrigen Inhalte.</li>
+        <li>Personenbezogene Daten Dritter sind nur mit deren Einwilligung
+            zulässig. Rechtswidrige Inhalte sind ausgeschlossen.</li>
+        <li>Hochgeladene Touren können jederzeit ohne Angabe von Gründen
+            abgelehnt oder entfernt werden.</li>
+        <li><a href="rechtliches.html#urheberrecht" target="_blank" rel="noopener">Rechtliche Hinweise</a></li>
       </ul>
     </div>
 
@@ -880,13 +880,13 @@
      ============================================================ -->
 <div class="modal-backdrop" id="replanModal">
   <div class="modal replan-modal">
-    <h3>Aufgezeichnete Tour? Zuerst nachplanen!</h3>
-    <p>Diese GPX-Datei enthält nur die Linie — keine Abbiegeanweisungen und
-      keine Angaben zu Wegen und Oberflächen. Wurde sie mit einem GPS-Gerät
-      oder einer App aufgezeichnet, lohnt es sich, sie zuerst im
-      Routenplaner nachzuplanen. Dann zeigt die Navigation echte
-      Abbiegehinweise, und die Tour enthält Wegearten, Oberflächen und
-      SAC-Skala.</p>
+    <h3>Aufgezeichnete Tour: Nachplanen empfohlen</h3>
+    <p>Diese GPX-Datei enthält nur die Linie, jedoch keine Abbiegeanweisungen
+      und keine Angaben zu Wegen und Oberflächen. Bei Aufzeichnungen von
+      GPS-Geräten oder Apps ist es zweckmäßig, die Strecke zuerst im
+      Routenplaner nachzuplanen. Die Navigation erhält dadurch
+      Abbiegehinweise aus dem Wegenetz, die Tour Angaben zu Wegarten,
+      Oberflächen und SAC-Skala.</p>
 
     <ol class="replan-steps">
       <li><b>Routenplaner öffnen.</b> Der Knopf unten öffnet ihn in einem
@@ -899,19 +899,19 @@
       <li><b>Abweichung prüfen.</b> Die aufgezeichnete Strecke ist die
         <span class="replan-gpx-line" aria-hidden="true"></span>
         <b>violett gestrichelte</b> Linie, die berechnete Route die
-        durchgehende. Fahren Sie einmal die ganze Tour ab und zoomen Sie
-        hinein, wo die beiden auseinandergehen. Nimmt die Route einen
-        anderen Weg, ziehen Sie den nächsten Wegpunkt auf den richtigen Weg
-        oder tippen Sie auf die Route, um einen Zwischenpunkt einzufügen.</li>
-      <li><b>Plausibel?</b> Vergleichen Sie im Tab „Ergebnis“ Länge und
-        Höhenmeter mit der Aufzeichnung<span id="replanRecStats"></span>.
-        Größere Unterschiede deuten auf einen falschen Weg hin. Und: Führt
-        die Route nur über Wege, die es gibt und die man gehen darf? Weglose
-        Abkürzungen in der Aufzeichnung bitte bewusst entscheiden.</li>
+        durchgehende. Die gesamte Strecke sollte einmal verfolgt und dort
+        vergrößert werden, wo beide Linien auseinandergehen. Nimmt die Route
+        einen anderen Weg, wird der nächste Wegpunkt auf den richtigen Weg
+        gezogen oder durch einen Tipp auf die Route ein Zwischenpunkt
+        eingefügt.</li>
+      <li><b>Plausibel?</b> Länge und Höhenmeter im Tab „Ergebnis“ mit der Aufzeichnung vergleichen<span id="replanRecStats"></span>. Größere Unterschiede deuten auf einen falschen Weg hin. Außerdem
+        ist zu prüfen, ob die Route nur über bestehende und zugängliche Wege
+        führt. Weglose Abkürzungen der Aufzeichnung erfordern eine bewusste
+        Entscheidung.</li>
       <li><b>Zurück in den Editor.</b> Im Routenplaner „GPX exportieren“ und
-        die neue Datei hier mit „Nachgeplante GPX importieren“ laden. Texte,
-        Bilder und Wegpunkte, die Sie hier schon eingegeben haben, bleiben
-        erhalten — nur die Linie wird ersetzt.</li>
+        die neue Datei hier mit „Nachgeplante GPX importieren“ laden. Bereits
+        eingegebene Texte, Bilder und Wegpunkte bleiben erhalten, nur die
+        Linie wird ersetzt.</li>
     </ol>
 
     <div class="replan-next" id="replanNext">
@@ -1812,7 +1812,7 @@ function renderWpImages() {
     if (blob) {
       const img = document.createElement("img");
       img.src = URL.createObjectURL(blob);
-      const caption = `${wp.name || "Wegpunkt"} — Bild ${idx + 1}`;
+      const caption = `${wp.name || "Wegpunkt"}, Bild ${idx + 1}`;
       img.onclick = e => { e.stopPropagation(); showLightbox(img.src, caption); };
       cell.appendChild(img);
     } else {
@@ -2081,7 +2081,7 @@ function renderThumbnailArea() {
   if (!state.thumbnailPath) {
     const empty = document.createElement("div");
     empty.className = "thumb-empty";
-    empty.textContent = "Kein Thumbnail gesetzt. Unter den allgemeinen Bildern lässt sich eines als Thumbnail markieren.";
+    empty.textContent = "Kein Titelbild festgelegt. Eines der allgemeinen Bilder kann als Titelbild markiert werden.";
     area.appendChild(empty);
     return;
   }
@@ -2722,7 +2722,7 @@ async function loadTourpackFile(file) {
  * null bei Abbruch/Fehler. */
 async function buildTourpackBlob() {
   if (!state.coords.length && !state.waypoints.length) {
-    toast("Nichts zu speichern — bitte zuerst eine GPX-Datei laden oder Daten hinzufügen.", "error");
+    toast("Nichts zu speichern. Zuerst eine GPX-Datei laden oder Daten hinzufügen.", "error");
     return null;
   }
   if (!state.title.trim()) {
@@ -2765,8 +2765,8 @@ async function buildTourpackBlob() {
     const ok = confirm(
       `${brokenRefs.length} Bildverweis${brokenRefs.length === 1 ? "" : "e"} ` +
       `zeigen auf nicht vorhandene Bilder:\n\n${preview}${more}\n\n` +
-      `Diese Verweise werden beim Speichern entfernt — andernfalls ` +
-      `erscheinen sie im Viewer als „Bild fehlt".\n\nFortfahren?`
+      `Diese Verweise werden beim Speichern entfernt, da sie im Viewer sonst ` +
+      `als „Bild fehlt" erscheinen.\n\nFortfahren?`
     );
     if (!ok) return;
 
@@ -3038,7 +3038,7 @@ async function uploadTourpack() {
       : "Hochgeladen. Die Tour wird geprüft und danach veröffentlicht.";
     markSaved();
     toast("TourPack hochgeladen.", "success");
-    setStatus(direct ? "TourPack hochgeladen — veröffentlicht." : "TourPack hochgeladen — wird geprüft.");
+    setStatus(direct ? "TourPack hochgeladen und veröffentlicht." : "TourPack hochgeladen, die Prüfung steht aus.");
     setTimeout(() => closeUploadModal(), 2000);
   } catch (e) {
     console.error(e);

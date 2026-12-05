@@ -262,7 +262,7 @@ function turnSourceNote(source, what) {
     : what === "approach" ? "Der Routenserver hat keine Abbiegeanweisungen geliefert."
     : "Diese Tour enthält keine Abbiegeanweisungen.";
   div.innerHTML = `<b>Abbiegehinweise ungenauer</b><span>${escapeHtml(lead)}</span>` +
-    `<span>Sie werden aus der Form der Route berechnet: Ein Knick im Weg kann als Abbiegung gemeldet werden, eine Kreuzung ohne Knick fehlt.</span>`;
+    `<span>Die Hinweise werden aus der Form der Route abgeleitet. Knicke im Weg können als Abbiegung gemeldet werden, Kreuzungen ohne Knick fehlen.</span>`;
   return div;
 }
 
@@ -461,7 +461,7 @@ function showWaypointDetail(wp) {
     const items = [];
     for (let i = 0; i < rels.length; i++) {
       const url = await app.tourpackData.getImageURL(rels[i]);
-      items.push({ url: url || null, caption: `${wp.name || "Wegpunkt"} — Bild ${i + 1}` });
+      items.push({ url: url || null, caption: `${wp.name || "Wegpunkt"}, Bild ${i + 1}` });
     }
     const validItems = items.filter(x => x.url);
     const cards = el.querySelectorAll(".img-card");

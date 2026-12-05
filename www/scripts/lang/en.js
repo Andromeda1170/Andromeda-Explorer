@@ -45,12 +45,12 @@ AndromedaI18n.add("en", {
 
   // Directions
   "dir.title": "Directions to the start",
-  "dir.intro": "Choose a service to plan your route to the start of the tour.",
+  "dir.intro": "Select a service to calculate the route to the start of the tour.",
   "dir.car": "Car",
   "dir.transit": "Public transport",
   "dir.noStart": "Start of the tour could not be determined.",
-  "dir.noteNavigator": "To get to the start on foot, by bike or running, open the tour in the Navigator. It can guide you to the start.",
-  "dir.noteNavigatorActive": "To get to the start on foot, by bike or running, choose that mode of travel above.",
+  "dir.noteNavigator": "To reach the start on foot, by bike or running, the tour is best opened in the navigator, which offers navigation to the start.",
+  "dir.noteNavigatorActive": "To reach the start on foot, by bike or running, the corresponding mode of travel is selected above.",
 
   // Ways & surfaces
   "ways.title": "Ways & surfaces",

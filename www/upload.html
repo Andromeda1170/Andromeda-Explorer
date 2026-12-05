@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2a6fbf">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
-<title>TourPack veröffentlichen — Andromedaexplorer</title>
+<title>TourPack veröffentlichen · Andromeda-Explorer</title>
 
 <link rel="stylesheet" href="stylesheets/base.css">
 <link rel="stylesheet" href="stylesheets/components.css">
@@ -141,7 +141,7 @@
 <div class="page">
   <h1>TourPack veröffentlichen</h1>
   <p class="lead">
-    Hier können eigene Touren als <code>.tourpack</code>-Datei hochgeladen werden.
+    Eigene Touren werden als <code>.tourpack</code>-Datei hochgeladen.
   </p>
 
   <div class="card" id="accountLoading"><p class="hint" style="margin:0">Lade …</p></div>
@@ -158,37 +158,27 @@
   </div>
 
   <div class="card legal">
-    <h2>Rechtliche Hinweise</h2>
+    <h2>Bedingungen</h2>
     <ul>
-      <li>Alle Inhalte eines TourPacks müssen <strong>vollständig
-          selbst erstellt</strong> sein. Das betrifft insbesondere:
-          <ul>
-            <li>alle <strong>Bilder</strong> (eigene Aufnahmen, keine Bilder
-                aus dem Internet, keine Karten-Screenshots Dritter),</li>
-            <li>alle <strong>Texte</strong> (Titel, Beschreibung, Wegpunkt-Notizen,
-                Bildunterschriften),</li>
-            <li>alle <strong>GPX- und Routendaten</strong> (selbst aufgezeichnet
-                oder mit eigenen Wegpunkten selbst erstellt).</li>
-          </ul>
-      </li>
+      <li>Bilder, Texte und Routendaten eines TourPacks müssen <strong>selbst
+          erstellt</strong> sein: Bilder als eigene Aufnahmen, Routendaten
+          als selbst aufgezeichnete oder selbst geplante Routen.</li>
       <li>Es dürfen <strong>keine Inhalte Dritter</strong> hochgeladen werden,
           auch nicht mit Quellenangabe.</li>
+      <li>Personenbezogene Daten Dritter sind nur mit deren Einwilligung
+          zulässig. Rechtswidrige Inhalte sind ausgeschlossen.</li>
       <li>Mit dem Hochladen wird zugestimmt, dass das TourPack unter der
-          <strong>Creative Commons Namensnennung – Weitergabe unter gleichen
-          Bedingungen 4.0 (CC BY-SA 4.0)</strong> veröffentlicht wird. Andere
-          dürfen es — einschließlich der Bilder und Texte — frei verwenden,
-          verändern und weitergeben, auch kommerziell, solange sie die Quelle
-          nennen und abgeleitete Werke wieder unter derselben Lizenz
-          veröffentlichen.</li>
-      <li>Der Betreiber kann Uploads jederzeit ohne Angabe von Gründen
-          ablehnen oder löschen.</li>
-      <li>Keine personenbezogenen Daten Dritter ohne deren Einwilligung.
-          Keine rechtswidrigen Inhalte.</li>
+          <strong>CC BY-SA 4.0</strong> veröffentlicht wird. Es darf damit
+          unter Namensnennung und Weitergabe unter gleichen Bedingungen frei
+          verwendet werden, auch kommerziell.</li>
+      <li>Hochgeladene Touren können jederzeit ohne Angabe von Gründen
+          abgelehnt oder entfernt werden.</li>
     </ul>
+    <p class="hint"><a href="rechtliches.html#urheberrecht">Rechtliche Hinweise</a></p>
   </div>
 
   <div id="msgSuccess" class="success" style="display:none;">
-    <strong id="msgSuccessTitle">Danke für die Tour.</strong>
+    <strong id="msgSuccessTitle">Tour hochgeladen.</strong>
     <span id="msgSuccessText"></span>
   </div>
   <div id="msgError" class="error" style="display:none;"></div>
@@ -397,7 +387,7 @@ submit.addEventListener("click", async () => {
     }
     const d = res.data || {};
     document.getElementById("msgSuccessTitle").textContent =
-      d.mode === "update" ? "Änderung hochgeladen." : "Danke für die Tour.";
+      d.mode === "update" ? "Änderung hochgeladen." : "Tour hochgeladen.";
     document.getElementById("msgSuccessText").textContent = d.direct
       ? "Die Tour ist veröffentlicht und erscheint in Kürze in der Suche."
       : "Die Tour wird geprüft und danach veröffentlicht. Der Stand ist unter „Konto“ zu sehen.";

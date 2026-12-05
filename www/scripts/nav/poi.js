@@ -246,7 +246,7 @@ async function overpassQueryPoi(cat, area, onAttempt) {
   for (let i = 0; i < waits.length; i++) {
     if (i > 0) {
       const wait = (lastErr && lastErr.waitMs) || waits[i];
-      showPoiStatus(`Overpass ist gerade ausgelastet — neuer Versuch in ${Math.round(wait / 1000)} s …`, false);
+      showPoiStatus(`Overpass ist ausgelastet, neuer Versuch in ${Math.round(wait / 1000)} s …`, false);
       await new Promise(res => setTimeout(res, wait));
       if (onAttempt) onAttempt(i + 1);
     }

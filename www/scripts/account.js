@@ -138,7 +138,7 @@
     const w = window.open("", "_blank", "width=700,height=800");
     if (!w) return false;
     w.document.write(`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
-      <title>Andromeda-Explorer – Konto</title>
+      <title>Andromeda-Explorer · Konto</title>
       <style>
         body { font-family: system-ui, sans-serif; padding: 40px; color: #111; }
         h1 { font-size: 22px; margin: 0 0 4px 0; }
@@ -147,7 +147,7 @@
         .label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #555; }
         .val { font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 700; margin: 4px 0 16px 0; letter-spacing: 1px; }
       </style></head><body>
-      <h1>Andromeda-Explorer – Konto</h1>
+      <h1>Andromeda-Explorer · Konto</h1>
       <p>Erstellt am ${esc(date)}. Dieses Blatt sicher aufbewahren: Mit Name und Schlüssel lässt sich das Konto auf jedem Gerät öffnen.</p>
       <div class="box">
         <div class="label">Name</div><div class="val">${esc(name)}</div>

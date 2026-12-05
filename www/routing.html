@@ -288,13 +288,13 @@
             <div class="field">
               <label>Maximale SAC-Schwierigkeit</label>
               <select id="optSacLimit">
-                <option value="0">T0 – nur einfachste Wege</option>
-                <option value="1">T1 – Wandern</option>
-                <option value="2">T2 – Bergwandern</option>
-                <option value="3" selected>T3 – anspruchsvolles Bergwandern</option>
-                <option value="4">T4 – Alpinwandern</option>
-                <option value="5">T5 – anspruchsvolles Alpinwandern</option>
-                <option value="6">T6 – schwieriges Alpinwandern</option>
+                <option value="0">T0: nur einfachste Wege</option>
+                <option value="1">T1: Wandern</option>
+                <option value="2">T2: Bergwandern</option>
+                <option value="3" selected>T3: anspruchsvolles Bergwandern</option>
+                <option value="4">T4: Alpinwandern</option>
+                <option value="5">T5: anspruchsvolles Alpinwandern</option>
+                <option value="6">T6: schwieriges Alpinwandern</option>
               </select>
             </div>
             <div class="field">
@@ -543,7 +543,7 @@
         <button class="cancel" id="gpxCancel">Abbrechen</button>
       </div>
       <p style="margin:12px 0 0 0;font-size:11.5px;color:var(--text-muted);line-height:1.45;text-align:left;">
-        <b>Overlay:</b> Zeigt die Linie nur an, ohne Punkte zu setzen. Ideal zum Nachzeichnen.<br>
+        <b>Overlay:</b> Zeigt die Linie nur an, ohne Punkte zu setzen. Geeignet zum Nachzeichnen.<br>
         <b>Nachplanen:</b> Extrahiert Wegpunkte aus der GPX und berechnet die Route durch BRouter neu.
       </p>
     </div>
@@ -1942,7 +1942,7 @@ async function useCurrentLocationAsStart() {
     toast("Standort nur über HTTPS möglich.", "error"); return;
   }
   if (AndromedaUtils.IS_FIREFOX) {
-    toast("Firefox auf Android: Position wird ungenau (Netzwerk-basiert). Für GPS bitte Chrome verwenden.", "warn");
+    toast("Firefox für Android: Die Position ist ungenau, da sie nur über das Netzwerk bestimmt wird.", "warn");
   } else {
     toast("Standort wird ermittelt …", "warn");
   }
@@ -2119,7 +2119,7 @@ async function openInNavigator() {
       toast("Route konnte nicht gespeichert werden. Bitte den GPX-Download verwenden.", "error");
       return;
     }
-    toast("Route bereit — Navigator wird geöffnet …", "success");
+    toast("Route bereit, Navigator wird geöffnet …", "success");
     setTimeout(() => { window.location.href = NAV_URL; }, 500);
   } catch (e) {
     console.error(e);
@@ -2361,7 +2361,7 @@ function checkGpxHandoff() {
   // Parameter entfernen, damit ein Neuladen nichts wiederholt
   try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
   if (!data || !Array.isArray(data.coords) || data.coords.length < 2 || Date.now() - (data.t || 0) > 30 * 60 * 1000) {
-    toast("Keine Aufzeichnung übergeben – bitte „GPX importieren“ verwenden.", "error");
+    toast("Keine Aufzeichnung übergeben. „GPX importieren“ verwenden.", "error");
     return;
   }
   openGpxImportModal(data.coords);

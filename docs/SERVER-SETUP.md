@@ -1,705 +1,352 @@
-# Server setup
+# Operating a tour host
 
-This guide takes a fresh Ubuntu 24.04 server to a running Andromeda-Explorer
-instance: hardened base system, Caddy with automatic HTTPS, BRouter with map
-data, all services, the admin login and the website.
-
-Commands are meant to be run one block at a time. Lines starting with `#` are
-comments. Replace `example.com` with your domain and `<you>` with your GitHub
-user name.
-
----
+This document describes the server side of Andromeda-Explorer: the
+architecture, the services and their security model, and the installation of
+an own instance. It presupposes familiarity with Linux server administration,
+systemd, a reverse proxy and DNS. General hardening of the base system (SSH,
+firewall, automatic updates) is not covered and should be in place before the
+installation.
 
 ## Contents
 
-1. [What you need](#1-what-you-need)
-2. [Base system](#2-base-system)
-3. [Get the code](#3-get-the-code)
-4. [Users, directories and services](#4-users-directories-and-services)
-5. [BRouter](#5-brouter)
-6. [Configuration](#6-configuration)
-7. [Admin login](#7-admin-login)
-8. [Website](#8-website)
-9. [Caddy](#9-caddy)
-10. [Start everything](#10-start-everything)
-11. [Map data for BRouter](#11-map-data-for-brouter)
-12. [Check that it works](#12-check-that-it-works)
-13. [Day-to-day operations](#13-day-to-day-operations)
-14. [Backups](#14-backups)
-15. [Troubleshooting](#15-troubleshooting)
-16. [Reference: files, users and permissions](#16-reference-files-users-and-permissions)
+- [Architecture](#architecture)
+- [Services](#services)
+- [Accounts](#accounts)
+- [Publication of uploaded tours](#publication-of-uploaded-tours)
+- [Security model](#security-model)
+- [Use of OpenStreetMap services](#use-of-openstreetmap-services)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Map data](#map-data)
+- [Operation](#operation)
+- [Local development](#local-development)
+- [Reference](#reference)
 
 ---
 
-## 1. What you need
+## Architecture
 
-- A server (VPS) with **Ubuntu 24.04 LTS**.
-  - **RAM:** BRouter needs about 700 MB–1 GB per routing thread. The default
-    configuration uses three threads and a 3.5 GB Java heap, so plan for
-    **6 GB RAM** in total. With one thread, 2 GB RAM are enough (see
-    [5.4](#54-memory-and-threads)).
-  - **Disk:** the BRouter segment files are 5°×5° tiles of 50–400 MB each. A
-    region like Austria plus surroundings (3–4 tiles) needs about 1–1.5 GB;
-    keep the same amount free for updates. Everything else is small.
-  - **CPU:** 2 cores or more.
-- A **domain name** with DNS `A` (and optionally `AAAA`) records pointing to
-  the server. Caddy needs this to obtain a TLS certificate.
-- SSH access with a **key**.
-
----
-
-## 2. Base system
-
-### 2.1 Updates and an admin user
-
-Log in as the user your provider created (often `ubuntu` or `root`):
-
-```bash
-sudo apt update && sudo apt full-upgrade -y
-
-# Optional: your own admin user (skip if you already have one with sudo)
-sudo adduser alice
-sudo usermod -aG sudo alice
-sudo mkdir -p /home/alice/.ssh
-sudo cp ~/.ssh/authorized_keys /home/alice/.ssh/
-sudo chown -R alice:alice /home/alice/.ssh && sudo chmod 700 /home/alice/.ssh
+```
+                   ┌──────────────────────────── one Linux server ────────────────────────────┐
+                   │                                                                          │
+ Browser / App ──▶ │ Caddy :443 ─┬─ /                        static website  /opt/andromeda/www  │
+      HTTPS        │             │                                                            │
+                   │             ├─ /brouter /profile/*  ─▶ geo-gateway :8080 ─▶ BRouter :17777  │
+                   │             │  /nominatim/* /overpass │                 └─▶ Nominatim /      │
+                   │             │                         │                     Overpass (cached)│
+                   │             ├─ /search /lines         ─▶ tours-api :8081                     │
+                   │             │  /thumbnail/* /tourpack/*    reads tours/published            │
+                   │             │  /touren/ /sitemap.xml                                        │
+                   │             ├─ /account/api/*         ─▶ tours-account :8086 (SQLite)        │
+                   │             ├─ /upload                ─▶ tours-upload :8083 ─▶ tours/inbox   │
+                   │             │                               tours-sanitizer (no network)    │
+                   │             ├─ /admin*                ─▶ tours-admin :8082                   │
+                   │             └─ /maps/*   (forward_auth: map-guard :8085)  offline packages   │
+                   │                                                                          │
+                   │  brouter-updater :8084 keeps the routing segments current                │
+                   │  map-import / map-manifest publish uploaded map packages                 │
+                   └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-Open a **second** terminal and check that `ssh alice@example.com` works before
-continuing.
+All services are written in Python using only the standard library and
+Pillow. They listen exclusively on `127.0.0.1`, Caddy is the only component
+reachable from outside and terminates TLS. Services communicate through the
+file system wherever possible. For example, `tours-admin` touches
+`tours/published/.changed`, whereupon `tours-api` rebuilds its index. Internal
+account checks (`/internal/*`) are accepted only from local callers.
 
-### 2.2 SSH: keys only
+## Services
+
+| Service | Port | Purpose |
+|---|---|---|
+| geo-gateway | 8080 | Forwards route requests to BRouter through a fair queue: never more concurrent requests than BRouter threads, one slot reserved for short routes, abandoned requests discarded. `POST /profile/prepare` creates a temporary profile copy with validated parameters, removed after 30 minutes. Proxies Nominatim (`/search`, `/reverse`) and Overpass with per-IP limits, global pacing, daily quotas and an SQLite cache. |
+| brouter-updater | 8084 | Checks the installed `.rd5` files weekly with `If-Modified-Since`, downloads only changed files, replaces them atomically while BRouter is idle and requests a restart. Local only. |
+| tours-api | 8081 | Indexes the published tours and answers searches. Serves tour files, thumbnails, simplified preview lines for map views (`/lines`), static tour pages, the tour list and the sitemap. Read-only access to published tours. |
+| tours-account | 8086 | Accounts, sessions and device linking, stored in SQLite. |
+| tours-upload | 8083 | Upload for signed-in accounts. Checks only the structure (ZIP, permitted entries, sizes, mimetype, manifest, route) and never decodes an image. Limits: 30 MB per file, 1 GB in the inbox. Assigns the tour ID or confirms ownership in case of an update. |
+| tours-sanitizer | none | Runs without network access. Re-serialises every JSON file, checks the Markdown, decodes, rotates, scales and re-encodes every image without metadata. |
+| tours-admin | 8082 | Administration: review, publication, rejection, suspension of accounts, rollback over five versions, trash with a retention of 30 days, automatic publication for established accounts. |
+| BRouter | 17777 | Routing engine (Java). |
+| map-packager | none | `map-import` verifies and publishes uploaded map packages, `map-manifest` rewrites the catalogue when routing segments change. |
+| map-guard | 8085 | Caddy `forward_auth` for `/maps/*`: at most 40 GB per client in 24 hours and 240 requests in 10 minutes. |
+
+## Accounts
+
+An account consists only of a generated name (for example `brave-otter-12`)
+and a secret key. There is no email address, no password and no display name.
+
+- The key has 16 characters including a check character and is stored only as
+  an scrypt hash.
+- Registration is protected by a proof-of-work challenge, a honeypot field and
+  a limit of three new accounts per IP address and day.
+- Sessions use an `HttpOnly`, `Secure`, `SameSite=Strict` cookie on the
+  website and a bearer token in the application. Further devices are linked
+  with a short-lived code of eight characters.
+- A device signed in with the key alone remains in a probation period of seven
+  days.
+- Tours of new accounts are reviewed before publication. Accounts with five
+  published tours publish directly.
+
+## Publication of uploaded tours
+
+1. `tours-upload` asks `tours-account` whether the session is valid and the
+   tour belongs to the account, then stores the file with a job file in
+   `tours/inbox/`.
+2. `tours-sanitizer` rewrites the content into `tours/staging/<job>/` and
+   deletes the original upload.
+3. Tours of new accounts await review, tours of established accounts are
+   published automatically.
+4. `tours-admin` copies the tour read-only into `tours/published/<id>/`,
+   retains the previous version and signals the change.
+5. `tours-api` updates its index. The tour becomes searchable, receives a
+   static page and is listed in the sitemap.
+
+## Security model
+
+The design assumes that the source code is public and known to an attacker.
+
+- **One system user per service.** Each service can write only its own
+  directories, enforced by file permissions and by systemd `ReadWritePaths`
+  together with `ProtectSystem=strict`.
+
+  | Service | User | May write | Network |
+  |---|---|---|---|
+  | geo-gateway | andromeda-geo | `geo-cache/`, `brouter/profiles2/` | OSM services |
+  | brouter-updater, BRouter | brouter | `brouter/` (updater only) | brouter.de, localhost |
+  | tours-api | andromeda-tours | `tours-api/` | localhost |
+  | tours-account | andromeda-account | `accounts/` | localhost |
+  | tours-upload | andromeda-upload | `tours/inbox/`, `tours/jobs/` | localhost |
+  | tours-sanitizer | andromeda-sanitizer | `tours/inbox/`, `jobs/`, `staging/` | none (`PrivateNetwork`) |
+  | tours-admin | andromeda-admin | `tours/*` | localhost |
+  | map-import, map-guard | andromeda-maps, andromeda-guard | `maps/`, own state | localhost |
+
+- **systemd hardening** of every unit: `NoNewPrivileges`, empty capability
+  set, `PrivateTmp`, `PrivateDevices`, `ProtectHome`, kernel and cgroup
+  protection, `RestrictNamespaces`, `SystemCallFilter=@system-service`,
+  `MemoryDenyWriteExecute` (except for Java), IP allow lists.
+- **Untrusted images are decoded only by the sanitizer**, which has no
+  network access, cannot read published tours and runs with memory and CPU
+  limits.
+- **No secrets in the repository.** Administrator credentials are kept in
+  `/etc/andromeda/admin.json`, all data under `/var/lib/andromeda`. The imprint
+  (`www/impressum.html`) is excluded as well, a template is provided as
+  `impressum.example.html`.
+- **Administrator login** with PBKDF2-SHA256 and TOTP, single-use codes, rate
+  limits, a strict session cookie and CSRF protection through a required
+  header and an origin check.
+- **Input validation** with strict whitelists for TourPack entries, IDs, file
+  names, BRouter parameters and profile values. Path traversal is excluded by
+  construction.
+- **Rate limits** per client IP, taken from the last `X-Forwarded-For` entry
+  set by Caddy.
+
+## Use of OpenStreetMap services
+
+The project relies on community services and follows their usage policies.
+
+- [Nominatim](https://operations.osmfoundation.org/policies/nominatim/): at
+  most one request per second in total, an identifying `User-Agent`, a cache
+  of 30 days, only `/search` and `/reverse`. The application queries Nominatim
+  only on explicit request.
+- [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API): pacing,
+  limits per IP address and globally per day, a cache of seven days. Bulk
+  queries are not made.
+- Map data for the offline packages is taken exclusively from
+  [Geofabrik](https://download.geofabrik.de) extracts.
+- Raster tiles on the website are loaded by the browser directly from the
+  providers.
+
+Every instance has to set its own contact address in `ANDROMEDA_CONTACT`.
+
+## Requirements
+
+- Ubuntu 24.04 or another systemd distribution with Python 3.10 or newer,
+  Pillow and OpenJDK 21.
+- Memory: BRouter needs about 1 GB per routing thread. The default of three
+  threads and a 3.5 GB heap corresponds to about 6 GB in total, a single
+  thread runs with 2 GB.
+- Disk space: routing segments occupy 50 to 400 MB per tile, map packages
+  considerably more. The same amount should be kept free for updates.
+- A domain whose DNS records point to the server, ports 80 and 443 open.
+
+## Installation
+
+The repository is cloned as root to `/opt/andromeda/app`, so that no service
+can modify its own code:
 
 ```bash
-# A file starting with 00- is read first. In sshd the FIRST value wins,
-# so this overrides cloud-init's 50-cloud-init.conf, which often enables passwords.
-printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n' \
-  | sudo tee /etc/ssh/sshd_config.d/00-hardening.conf
-
-# Stop cloud-init from turning password login back on
-echo 'ssh_pwauth: false' | sudo tee /etc/cloud/cloud.cfg.d/99-no-ssh-password.cfg
-
-sudo sshd -t && echo "config ok"
-sudo sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)'
-sudo systemctl restart ssh
-```
-
-Expected output: `passwordauthentication no`, `kbdinteractiveauthentication no`,
-`permitrootlogin no`. Keep your current session open and test from your own
-computer:
-
-```bash
-# must fail immediately with "Permission denied (publickey)."
-ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive alice@example.com
-# must work
-ssh alice@example.com
-```
-
-### 2.3 Firewall
-
-```bash
-sudo ufw allow OpenSSH
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw enable
-sudo ufw status verbose
-```
-
-Only these three ports are ever needed from outside. All Andromeda services
-and BRouter listen on `127.0.0.1`.
-
-### 2.4 Automatic security updates
-
-```bash
-sudo apt install -y unattended-upgrades
-sudo dpkg-reconfigure -plow unattended-upgrades     # answer "Yes"
-systemctl is-enabled unattended-upgrades
-```
-
-Because the services use Ubuntu's own `python3` and `python3-pil` (no pip, no
-virtualenv), security fixes for Python and Pillow arrive through this
-automatically.
-
-### 2.5 Basic tools
-
-```bash
-sudo apt install -y git rsync curl unzip
-```
-
----
-
-## 3. Get the code
-
-The repository is cloned to `/opt/andromeda/app` and owned by root, so no
-service can modify its own code.
-
-```bash
-sudo mkdir -p /opt/andromeda
-sudo git clone https://github.com/<you>/Andromeda-Explorer.git /opt/andromeda/app
-```
-
----
-
-## 4. Users, directories and services
-
-```bash
+sudo git clone https://github.com/Andromeda1170/Andromeda-Explorer.git /opt/andromeda/app
 sudo /opt/andromeda/app/deploy/setup.sh
 ```
 
-`setup.sh` is idempotent — run it again whenever you like; it only creates
-what is missing and repairs ownership and permissions. It:
+`setup.sh` is idempotent and can be repeated at any time. It installs missing
+packages (`python3-pil`, `python3-qrcode`, OpenJDK, `osmium-tool`, `pmtiles`),
+creates one system user per service and the shared group
+`andromeda-pipeline`, creates the directories under `/var/lib/andromeda` with
+their owners and modes, creates `/etc/andromeda/andromeda.env` from the
+template, creates `/opt/andromeda/www` owned by the invoking user, compiles
+BRouter from `third_party/brouter/` and the trails tool from
+`services/trails/`, and installs the systemd units. It does not start any
+service. Warnings about a missing `lookups.dat` and `admin.json` are expected
+at this stage.
 
-- installs `python3-pil`, `python3-qrcode` and `openjdk-21-jre-headless` if
-  missing,
-- creates one system user per service (no login shell, no home directory)
-  and the shared group `andromeda-pipeline`,
-- creates `/var/lib/andromeda/…` with the right owners and modes,
-- creates `/etc/andromeda/` and `/etc/andromeda/andromeda.env` from the
-  template,
-- creates `/opt/andromeda/www` owned by the user who ran `sudo` (for rsync
-  uploads of the website),
-- installs the systemd units to `/etc/systemd/system/`.
+**BRouter profiles.** The standard profiles and `lookups.dat` are taken from
+the [BRouter release](https://github.com/abrensch/brouter/releases) matching
+the version in `third_party/brouter/` (currently 1.7.9). The content of its
+`profiles2` directory is copied to `/var/lib/andromeda/brouter/profiles2/`,
+after which `setup.sh` is run again to correct the owners. `lookups.dat` and
+the segment files must share the same format version. If BRouter reports
+`lookup version mismatch`, a current `lookups.dat` from `misc/profiles2` of
+the BRouter repository is required.
 
-It does not start anything. Warnings about a missing `brouter.jar`,
-`lookups.dat` and `admin.json` are expected at this point — the next steps
-fix them.
+**Administrator login.** `deploy/admin-init.sh` asks for a password of at
+least twelve characters, displays a TOTP secret as a QR code and writes
+`/etc/andromeda/admin.json`. The argument `password` changes only the password,
+`--force` creates both anew. TOTP requires a synchronised system clock.
 
----
+**Website.** The content of `www/` is copied to `/opt/andromeda/www`, which
+belongs to the administrating user and can therefore be updated with rsync
+without root privileges. The imprint is created from
+`impressum.example.html`. Domain-specific texts (legal notes, canonical links)
+have to be adapted, a `robots.txt` referring to `/sitemap.xml` is advisable.
 
-## 5. BRouter
+**Caddy.** `deploy/Caddyfile` contains the complete configuration for the
+domain `andromeda-explorer.com`, which has to be replaced. The services expect
+the full request path, so `handle` is used throughout, not `handle_path`.
 
-### 5.1 Program and standard profiles
-
-The BRouter program is **built from source**: the repository contains the
-BRouter source code (currently v1.7.9, MIT licence) in `third_party/brouter/`.
-`deploy/setup.sh` compiles it with `services/build-brouter.sh` into
-`/opt/andromeda/brouter/brouter.jar` whenever the source has changed
-(checksum in `brouter.src.sha256`) and restarts BRouter if it is running.
-Only a JDK is needed; setup.sh installs `openjdk-21-jdk-headless` if `javac`
-is missing.
-
-The standard profiles including `lookups.dat` still come from the release zip
-on [github.com/abrensch/brouter/releases](https://github.com/abrensch/brouter/releases):
-
-```bash
-cd /tmp
-curl -LO https://github.com/abrensch/brouter/releases/download/v1.7.9/brouter-1.7.9.zip
-unzip -q brouter-1.7.9.zip -d brouter-release
-P2=$(find brouter-release -type d -name profiles2 | head -1); echo "$P2"
-sudo cp "$P2"/* /var/lib/andromeda/brouter/profiles2/
-rm -rf /tmp/brouter-release /tmp/brouter-*.zip
-sudo /opt/andromeda/app/deploy/setup.sh       # builds brouter.jar, fixes owners and modes
-```
-
-Check that the server class is there and accepts a bind address:
-
-```bash
-java -cp /opt/andromeda/brouter/brouter.jar btools.server.RouteServer 2>&1 | grep usage
-# usage: java RouteServer <segmentdir> <profiledir> <customprofiledir> <port> <maxthreads> [bindaddress]
-```
-
-### 5.2 What goes where
-
-| Path | Content | Owner |
-|---|---|---|
-| `/opt/andromeda/brouter/brouter.jar` | the program | root |
-| `/var/lib/andromeda/brouter/profiles2/` | standard profiles, `lookups.dat`, and the temporary `tourpack_*.brf` that geo-gateway creates | andromeda-geo, group brouter |
-| `/var/lib/andromeda/brouter/segments4/` | map data (`*.rd5`) | brouter |
-| `/var/lib/andromeda/brouter/segments4_backup/` | previous versions (hard links) | brouter |
-| `/opt/andromeda/app/services/profiles/` | Andromeda's profile templates (part of the repo) | root |
-
-The website never asks BRouter for a profile template directly:
-`geo-gateway` copies the template (`wandern`, `trekking`, `rennrad`, `laufen`)
-with the user's settings into `profiles2/tourpack_<…>.brf` and deletes those
-copies after 30 minutes.
-
-### 5.3 lookups.dat and segment versions
-
-`lookups.dat` (from the release) and the segment files (from brouter.de) must
-belong to the same format version. The weekly segments on brouter.de are built
-for the current release, so use the latest release. If BRouter logs
-`lookup version mismatch`, take a current `lookups.dat` from
-[misc/profiles2 in the BRouter repository](https://github.com/abrensch/brouter/tree/master/misc/profiles2)
-and copy it to `/var/lib/andromeda/brouter/profiles2/`.
-
-### 5.4 Memory and threads
-
-The default in `deploy/systemd/brouter.service` is 3 threads and a 3.5 GB
-heap. To change it, use a systemd override (it survives updates of the repo):
-
-```bash
-sudo systemctl edit brouter
-```
-
-Example for a small server (1 thread, 1 GB heap) — paste between the comment
-lines:
-
-```ini
-[Service]
-ExecStart=
-ExecStart=/usr/bin/java -Xms1g -Xmx1g -XX:+UseG1GC -DmaxRunningTime=300 \
-  -cp /opt/andromeda/brouter/brouter.jar btools.server.RouteServer \
-  /var/lib/andromeda/brouter/segments4 /var/lib/andromeda/brouter/profiles2 \
-  /var/lib/andromeda/brouter/customprofiles 17777 1 127.0.0.1
-```
-
-and tell geo-gateway about it in `/etc/andromeda/andromeda.env`:
-
-```bash
-ANDROMEDA_BROUTER_THREADS=1
-```
-
-geo-gateway never sends BRouter more parallel requests than this; additional
-requests wait in its fair queue.
-
----
-
-## 6. Configuration
-
-```bash
-sudo nano /etc/andromeda/andromeda.env
-```
-
-For your own instance set at least:
-
-```bash
-ANDROMEDA_ORIGIN=https://example.com
-ANDROMEDA_CONTACT=you@example.com
-```
-
-`ANDROMEDA_ORIGIN` is used for CORS and for links in the generated tour pages
-and sitemap. `ANDROMEDA_CONTACT` goes into the `User-Agent` sent to Nominatim
-and Overpass — their usage policies require a way to reach you. The file
-contains no secrets and is readable by all services. The other variables are
-described in the file itself and in the README.
-
----
-
-## 7. Admin login
-
-```bash
-sudo /opt/andromeda/app/deploy/admin-init.sh
-```
-
-You are asked for a password (at least 12 characters). Then a TOTP secret and
-a QR code are shown — add it to an authenticator app (Aegis, 2FAS, Google
-Authenticator, 1Password, Bitwarden …) and enter the current code to confirm.
-The result is written to `/etc/andromeda/admin.json`
-(`root:andromeda-admin`, mode 0640).
-
-Later:
-
-```bash
-sudo /opt/andromeda/app/deploy/admin-init.sh password   # change only the password
-sudo /opt/andromeda/app/deploy/admin-init.sh --force    # new password and new TOTP secret
-sudo systemctl restart tours-admin
-```
-
-Make sure the server clock is correct (`timedatectl` should show
-`System clock synchronized: yes`), otherwise TOTP codes are rejected.
-
----
-
-## 8. Website
-
-The static website is served from `/opt/andromeda/www`, which belongs to your
-admin user so you can update it with rsync without sudo.
-
-From the copy on the server:
-
-```bash
-rsync -a /opt/andromeda/app/www/ /opt/andromeda/www/
-```
-
-or from your own computer (inside the repository):
-
-```bash
-rsync -av www/ alice@example.com:/opt/andromeda/www/
-```
-
-Don't use `--delete` if you keep extra files in `/opt/andromeda/www` that are
-not in the repository (e.g. `robots.txt`, downloads).
-
-A minimal `robots.txt` that points crawlers to the sitemap:
-
-```bash
-printf 'User-agent: *\nDisallow: /admin\nSitemap: https://example.com/sitemap.xml\n' \
-  > /opt/andromeda/www/robots.txt
-```
-
-The imprint (`impressum.html`) contains personal data and is therefore not
-part of the repository. Create your own from the template:
-
-```bash
-cp /opt/andromeda/www/impressum.example.html /opt/andromeda/www/impressum.html
-nano /opt/andromeda/www/impressum.html
-```
-
-If you use your own domain, adapt the domain-specific texts in the HTML
-(legal notice, canonical links) as well.
-
----
-
-## 9. Caddy
-
-Ubuntu 24.04 ships Caddy in its repositories:
-
-```bash
-sudo apt install -y caddy
-```
-
-(For the newest version, use the official Caddy repository described at
-[caddyserver.com/docs/install](https://caddyserver.com/docs/install).)
-
-Install the configuration from the repository and replace the domain:
-
-```bash
-sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.default
-sudo cp /opt/andromeda/app/deploy/Caddyfile /etc/caddy/Caddyfile
-sudo sed -i 's/andromeda-explorer\.com/example.com/g' /etc/caddy/Caddyfile
-sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-sudo systemctl reload caddy
-```
-
-What the Caddyfile does:
-
-| Path | Goes to |
+| Path | Target |
 |---|---|
-| `/brouter`, `/profile/*`, `/nominatim/*`, `/overpass` | geo-gateway (8080) |
-| `/search`, `/lines`, `/thumbnail/*`, `/tourpack/*`, `/touren`, `/touren/*`, `/sitemap.xml` | tours-api (8081) |
-| `/account/api/*` | tours-account (8086) |
-| `/upload` (max. 31 MB) | tours-upload (8083) |
-| `/maps/*` | offline map packages, checked by map-guard (8085) |
-| `/admin*` (max. 106 MB) | tours-admin (8082) |
-| everything else | static files from `/opt/andromeda/www` |
+| `/brouter`, `/profile/*`, `/nominatim/*`, `/overpass` | geo-gateway |
+| `/search`, `/lines`, `/thumbnail/*`, `/tourpack/*`, `/touren`, `/touren/*`, `/sitemap.xml` | tours-api |
+| `/account/api/*` | tours-account |
+| `/upload` (at most 31 MB) | tours-upload |
+| `/admin*` (at most 106 MB) | tours-admin |
+| `/maps/*` | offline map packages, checked by map-guard |
+| all other paths | static files from `/opt/andromeda/www` |
 
-Use `handle`, not `handle_path` — the services need the full path. Never point
-the site root at `/opt/andromeda` itself.
-
-Caddy obtains the TLS certificate automatically on the first request, as soon
-as DNS points to the server and ports 80/443 are open.
-
----
-
-## 10. Start everything
+**Start.**
 
 ```bash
-sudo systemctl daemon-reload
 sudo systemctl enable --now brouter brouter-restart.path geo-gateway brouter-updater \
      tours-api tours-account tours-upload tours-sanitizer tours-admin map-guard
-
-systemctl --no-pager status brouter geo-gateway brouter-updater tours-api \
-     tours-account tours-upload tours-sanitizer tours-admin map-guard | grep -E '●|Active'
 ```
 
-All should show `active (running)`. BRouter takes a few seconds to start
-(it pre-allocates its memory). Without segment files it runs, but cannot
-calculate routes yet — that's the next step.
+## Configuration
 
----
+Settings are read from `/etc/andromeda/andromeda.env`
+(template: [`deploy/andromeda.env.example`](../deploy/andromeda.env.example)).
+The file contains no secrets.
 
-## 11. Map data for BRouter
+| Variable | Default | Meaning |
+|---|---|---|
+| `ANDROMEDA_ORIGIN` | `https://andromeda-explorer.com` | public URL, used for CORS and for links in generated pages and the sitemap |
+| `ANDROMEDA_CONTACT` | project address | contact in the `User-Agent` towards Nominatim and Overpass, to be changed for every instance |
+| `ANDROMEDA_DATA` | `/var/lib/andromeda` | data directory |
+| `ANDROMEDA_CONFIG_DIR` | `/etc/andromeda` | directory of `admin.json` |
+| `ANDROMEDA_TRUST_PROXY` | `1` | client IP taken from `X-Forwarded-For` |
+| `ANDROMEDA_BROUTER_THREADS` | `3` | concurrent BRouter calculations, must match `brouter.service` |
+| `ANDROMEDA_MAPGUARD_DAY_GB`, `ANDROMEDA_MAPGUARD_REQ_10MIN` | `40`, `240` | download limits for map packages |
 
-BRouter's map data comes as 5°×5° tiles named after their south-west corner:
-`E15_N45.rd5` covers 15°–20° E and 45°–50° N. Find the tiles you need on the
-map at [brouter.de/brouter/segments4](https://brouter.de/brouter/segments4/).
-Examples:
+Memory and thread count of BRouter are changed with a systemd override of
+`brouter.service` (`ExecStart` with different `-Xmx` and thread arguments)
+together with `ANDROMEDA_BROUTER_THREADS`. Requests beyond the thread count
+wait in the queue of geo-gateway.
 
-| Region | Tiles |
-|---|---|
-| Austria | `E5_N45`, `E10_N45`, `E15_N45` |
-| Slovenia | `E10_N45`, `E15_N45` |
-| Croatia | `E10_N40`, `E10_N45`, `E15_N40`, `E15_N45` |
-| Hungary | `E15_N45`, `E20_N45` |
+## Map data
 
-Register them through brouter-updater (one at a time; the updater downloads
-politely, waits until BRouter is idle, then restarts it):
+**Routing segments** for the server are registered individually and are kept
+current by brouter-updater from then on:
 
 ```bash
-python3 /opt/andromeda/app/services/brouter-updater.py register E10_N45
 python3 /opt/andromeda/app/services/brouter-updater.py register E15_N45
 python3 /opt/andromeda/app/services/brouter-updater.py status
-journalctl -u brouter-updater -f        # watch progress, Ctrl+C to stop
 ```
 
-From then on, brouter-updater checks all installed tiles once a week and
-downloads only those that changed. After replacing files it writes
-`/var/lib/andromeda/brouter/restart-request`; the systemd path unit
-`brouter-restart.path` notices this and restarts BRouter (at most four times
-per hour). No sudo rule is needed for this.
+After replacing files, the updater writes `brouter/restart-request`, the path
+unit `brouter-restart.path` then restarts BRouter at most four times per hour.
 
----
+**Map packages for the application** are built on a separate machine and
+transferred through a restricted rsync account. The server checks size and
+SHA-256, publishes the files under `/maps/` and rewrites the catalogue
+`manifest.json`. The procedure is described in
+[MAP-BUILDER.md](MAP-BUILDER.md). Building on the server itself
+(`map-packager.py build-osm --tile E15_N45`) is possible but requires
+considerably more memory and time.
 
-## 11a. Offline map packages for the app (optional, test stage)
+## Operation
 
-`map-packager` prepares a download package for every installed BRouter tile:
-a vector basemap and terrain data, cut out of the public
-[Protomaps](https://protomaps.com) and [Mapterhorn](https://mapterhorn.com)
-world files with `pmtiles extract` (nothing is rendered on the server).
-`setup.sh` installs the `pmtiles` tool to `/opt/andromeda/bin/pmtiles`.
-
-It also builds a small **trails layer** per tile with a small Java tool
-(`services/trails/`):
-
-- paths by SAC scale and via ferratas, read directly from the BRouter
-  segment with BRouter's own classes (the same data the router uses);
-- hiking, cycling and MTB routes with name, number (`ref`) and waymark
-  (`osmc:symbol`) from OpenStreetMap. Regularly the
-  [Geofabrik](https://download.geofabrik.de) country/state extracts that
-  touch the registered tiles are downloaded one after another, filtered to
-  route relations with `osmium` (package `osmium-tool`, installed by
-  `setup.sh`) and deleted right away; only `maps/.routes/` (a few hundred
-  MB at most) stays. See which extracts would be used with
-  `sudo -u andromeda-maps python3 /opt/andromeda/app/services/map-packager.py routes --list`.
-  Set `ANDROMEDA_ROUTES=0` to skip this; routes are then taken from the
-  segment flags (without names).
-
-`setup.sh` installs `openjdk-21-jdk-headless` (for the compiler) and builds
-it to `/opt/andromeda/lib/andromeda-trails.jar`. The layer is rebuilt
-whenever the segment file changes (weekly with the BRouter updates); it
-takes a few minutes per tile and `ANDROMEDA_TRAILS_HEAP` (default `768m`)
-of memory.
-
-```bash
-# expected sizes (downloads nothing)
-sudo -u andromeda-maps python3 /opt/andromeda/app/services/map-packager.py estimate
-df -h /var/lib/andromeda
-
-# manual run (takes a while). Regular builds are done by the map-builder
-# machine, see docs/MAP-BUILDER.md
-sudo systemctl start map-packager
-journalctl -u map-packager -f
-python3 /opt/andromeda/app/services/map-packager.py status
-```
-
-**Building map packages from OSM (test stage).** Instead of cutting the
-Protomaps basemap, a tile can be built completely from Geofabrik extracts:
-
-```bash
-sudo -u andromeda-maps python3 /opt/andromeda/app/services/map-packager.py build-osm --tile E15_N45
-```
-
-This keeps the Geofabrik extracts in `maps/.osm/` (refreshed after 30 days),
-cuts the tile with osmium, builds the basemap with Planetiler and the
-unmodified Protomaps profile (`/opt/andromeda/lib/protomaps-basemap.jar`,
-built by `deploy/install-basemap-builder.sh`; Planetiler downloads coastline
-and Natural Earth data once into `maps/.planetiler/`) and adds trails,
-routes and POIs (the same categories as the navigator's nearby search) plus a
-search file (`search/<tile>.tsv.gz`: places, peaks, huts, lakes, passes,
-streets and all POIs) plus the house numbers (`addr/<tile>.addr.bin`, one
-gzip block per street, read on demand) for the app's offline search.
-The house numbers also go into the trails layer (`addr`, zoom 14 only) for
-the map. Memory for the search step: `ANDROMEDA_SEARCH_HEAP` (default
-`1536m`), for the trails layer `ANDROMEDA_TRAILS_HEAP` (default `1g`).
-Such tiles are marked `map_src=osm` and left alone by the regular run.
-Memory: `ANDROMEDA_PLANETILER_HEAP` (default `2g`); a swap file is
-recommended on small servers.
-
-The packages are published by Caddy under `https://example.com/maps/`
-(`manifest.json`, `map/<tile>.pmtiles`, `terrain/<tile>.pmtiles`,
-`trails/<tile>.pmtiles`, `segments4/<tile>.rd5`). Zoom depth can be reduced to save space with
-`ANDROMEDA_MAP_MAXZOOM` / `ANDROMEDA_TERRAIN_MAXZOOM` in
-`/etc/andromeda/andromeda.env`.
-
-## 12. Check that it works
-
-On the server:
-
-```bash
-curl -s 'http://127.0.0.1:8081/search?q=a' | head -c 200; echo
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/touren/
-curl -s 'http://127.0.0.1:8080/brouter?lonlats=16.37,48.21|16.40,48.20&profile=trekking&format=geojson' | head -c 200; echo
-curl -s http://127.0.0.1:8084/status; echo
-```
-
-(Use coordinates inside a tile you installed.)
-
-Only SSH and Caddy may listen on public addresses:
-
-```bash
-sudo ss -tlnp | grep -v '127.0.0.1\|127.0.0.5\|\[::1\]'
-```
-
-Security rating of the units (values around 1 are very good):
-
-```bash
-for u in geo-gateway brouter-updater tours-api tours-account tours-upload tours-sanitizer tours-admin brouter; do
-  printf '%-16s ' $u; systemd-analyze security $u | tail -1
-done
-```
-
-In the browser:
-
-- [ ] Home page loads; searching returns nothing yet (no tours published) without errors
-- [ ] Route planner: calculate a route with each profile, place search, POI search
-- [ ] Navigator: open a planned route
-- [ ] TourPack editor: create a tour from a GPX and download the `.tourpack`
-- [ ] `/admin/`: log in with password + code, upload your `.tourpack` → it
-      appears on the home page, at `/touren/` and in `/sitemap.xml`
-- [ ] Upload page: submit a TourPack → it appears in the admin under uploads;
-      *Prepare*, view, *Publish* or *Reject*
-
----
-
-## 13. Day-to-day operations
-
-### Logs
-
-```bash
-journalctl -u tours-api -n 100 --no-pager
-journalctl -u geo-gateway -f
-journalctl -u 'tours-*' -u geo-gateway -u brouter* --since today
-```
-
-### Updating the code
+**Updating the code**
 
 ```bash
 sudo git -C /opt/andromeda/app pull
-sudo /opt/andromeda/app/deploy/setup.sh        # applies changed units and permissions
+sudo /opt/andromeda/app/deploy/setup.sh
 sudo systemctl restart geo-gateway brouter-updater tours-api tours-account tours-upload tours-sanitizer tours-admin
 rsync -a /opt/andromeda/app/www/ /opt/andromeda/www/
 ```
 
-After changes to the navigator or viewer, `CACHE_NAME` in
-`www/tourpack-nav-sw.js` must be bumped, otherwise installed clients keep the
-old files. Reload the page twice to get the new version.
+`setup.sh` rebuilds BRouter and the trails tool when their sources have
+changed. After changes to the navigator or the viewer, `CACHE_NAME` in
+`www/tourpack-nav-sw.js` has to be increased, otherwise installed clients keep
+the previous files. `third_party/brouter/update.sh <tag>` replaces the BRouter
+source with another release, the application has to be rebuilt in that case
+as well.
 
-### Updating BRouter
+**Tours** are managed in `/admin/`. Published tours are plain directories in
+`/var/lib/andromeda/tours/published/<id>/`. tours-api detects changes within
+ten minutes, immediately after touching `tours/published/.changed`. Deleting
+the content of `/var/lib/andromeda/tours-api` while the service is stopped
+causes index, thumbnails and pages to be rebuilt.
 
-On a working copy with internet access, `third_party/brouter/update.sh v1.7.10`
-replaces the BRouter source with another release tag. Deploy the repository
-and run `sudo /opt/andromeda/app/deploy/setup.sh`: it rebuilds `brouter.jar`,
-restarts BRouter and recompiles the trail layer. Rebuild the app as well, it
-compiles the same source. Replace `lookups.dat` only if the release changed it
-and the map segments were built for it.
+**Backups.** Only the administrator login (`/etc/andromeda/`), the published
+tours (`/var/lib/andromeda/tours/published/`) and the accounts
+(`/var/lib/andromeda/accounts/`) are irreplaceable. Indexes, thumbnails, caches
+and segments are recreated automatically. After a restore, `setup.sh`
+corrects owners and modes.
 
-### Managing tours
+**Diagnosis.** Most faults are visible in `journalctl -u <service>`.
+"Permission denied" usually indicates lost ownership and is corrected by
+`setup.sh`. HTTP 502 on route requests means that BRouter is not running or
+has no segment for the area, HTTP 503 that the queue is full. If BRouter fails
+with "bad system call", the installed Java version uses system calls outside
+the filter, an override with an empty `SystemCallFilter=` resolves this.
+Tours with an invalid `manifest.json` or `route.json` are skipped by tours-api
+with a log entry.
 
-Everything happens in `/admin/`. Published tours live as plain directories in
-`/var/lib/andromeda/tours/published/<id>/`; deleting one there by hand also
-works — tours-api notices within ten minutes, immediately after
-`sudo touch /var/lib/andromeda/tours/published/.changed`.
+## Local development
 
-To rebuild the search index, thumbnails and pages from scratch:
-
-```bash
-sudo systemctl stop tours-api
-sudo -u andromeda-tours find /var/lib/andromeda/tours-api -type f -delete
-sudo systemctl start tours-api
-```
-
----
-
-## 14. Backups
-
-Only three things are irreplaceable:
-
-| What | Path |
-|---|---|
-| Admin login | `/etc/andromeda/admin.json` (+ `andromeda.env` if changed) |
-| Published tours (+ promoted list) | `/var/lib/andromeda/tours/published/` |
-| Accounts (SQLite) | `/var/lib/andromeda/accounts/` |
-
-Optional: pending uploads (`/var/lib/andromeda/tours/{inbox,jobs,staging}`)
-and files you added to `/opt/andromeda/www` that are not in the repository.
-Everything else (index, thumbnails, caches, BRouter segments) is rebuilt or
-downloaded automatically.
+The website recognises `localhost` and `file://` and then addresses the
+services directly:
 
 ```bash
-sudo tar -czf ~/andromeda-backup-$(date +%F).tar.gz \
-     /etc/andromeda /var/lib/andromeda/tours/published /var/lib/andromeda/accounts
+cd www && python3 -m http.server 8000
+
+export ANDROMEDA_DATA=/tmp/andromeda-data ANDROMEDA_ORIGIN=http://localhost:8000
+python3 services/tours-api.py
+python3 services/tours-account.py
+python3 services/geo-gateway.py      # requires BRouter on 127.0.0.1:17777 for routing
 ```
 
-Restore on a new server: follow this guide up to step 7 (you can skip
-`admin-init.sh`), then
-
-```bash
-sudo tar -xzf andromeda-backup-*.tar.gz -C /
-sudo /opt/andromeda/app/deploy/setup.sh       # fixes owners and modes
-sudo systemctl restart tours-api tours-admin tours-account
-```
-
----
-
-## 15. Troubleshooting
-
-**A service doesn't start.** `journalctl -u <name> -n 50 --no-pager` shows
-why. "Permission denied" usually means ownership got lost (e.g. after copying
-files by hand) — run `sudo /opt/andromeda/app/deploy/setup.sh`.
-
-**BRouter doesn't start, log mentions "bad system call" or "Operation not
-permitted".** Some Java versions use system calls outside the filter. Add an
-override with `sudo systemctl edit brouter`:
-
-```ini
-[Service]
-SystemCallFilter=
-```
-
-**Routes fail with HTTP 502.** BRouter isn't running or has no segment for
-that area: check `systemctl status brouter`, `ls /var/lib/andromeda/brouter/segments4`
-and `journalctl -u brouter -n 50`.
-
-**"Routenberechnung ausgelastet" (HTTP 503).** More requests than the queue
-accepts. Increase threads/RAM ([5.4](#54-memory-and-threads)) or live with it —
-it protects the server.
-
-**Place search or POI search fails.** `journalctl -u geo-gateway` shows the
-upstream status. Nominatim and Overpass are volunteer services and are
-sometimes overloaded; responses are cached, so repeated searches still work.
-
-**Admin: "Code ungültig oder abgelaufen" with the right code.** Check the
-clock (`timedatectl`). Each code works only once — wait for the next one.
-
-**Admin shows "Admin noch nicht eingerichtet".** `/etc/andromeda/admin.json`
-is missing or unreadable for `andromeda-admin`; run `admin-init.sh` or
-`setup.sh`.
-
-**A new tour doesn't show up.** `journalctl -u tours-api -n 20` — tours with
-an invalid `manifest.json`/`route.json` are skipped with a message.
-
-**Caddy has no certificate.** DNS must point to the server, ports 80 and 443
-must be open; `journalctl -u caddy -n 50`.
-
----
-
-## 16. Reference: files, users and permissions
-
-### Users and groups
-
-| User | Runs | Groups |
-|---|---|---|
-| `andromeda-geo` | geo-gateway | – |
-| `andromeda-tours` | tours-api | – |
-| `andromeda-account` | tours-account | – |
-| `andromeda-upload` | tours-upload | andromeda-pipeline |
-| `andromeda-sanitizer` | tours-sanitizer | andromeda-pipeline |
-| `andromeda-admin` | tours-admin | andromeda-pipeline |
-| `brouter` | BRouter, brouter-updater | – |
-
-All are system users without a login shell or home directory. Your own admin
-user needs only `sudo` and ownership of `/opt/andromeda/www`.
+## Reference
 
 ### Directories
 
 | Path | Owner : group | Mode | Written by | Read by |
 |---|---|---|---|---|
-| `/opt/andromeda/app` | root : root | 755 | (git, as root) | all services |
-| `/opt/andromeda/www` | your user | 755 | you (rsync) | Caddy |
-| `/opt/andromeda/brouter/brouter.jar` | root : root | 644 | – | BRouter |
-| `/etc/andromeda/andromeda.env` | root : root | 644 | – | all services |
+| `/opt/andromeda/app` | root : root | 755 | git (root) | all services |
+| `/opt/andromeda/www` | administrating user | 755 | rsync | Caddy |
+| `/etc/andromeda/andromeda.env` | root : root | 644 | | all services |
 | `/etc/andromeda/admin.json` | root : andromeda-admin | 640 | admin-init.sh | tours-admin |
-| `/var/lib/andromeda/tours/inbox` | andromeda-upload : andromeda-pipeline | 2770 | upload, sanitizer, admin | sanitizer, admin |
-| `/var/lib/andromeda/tours/jobs` | andromeda-upload : andromeda-pipeline | 2770 | upload, sanitizer, admin | sanitizer, admin |
+| `/var/lib/andromeda/tours/inbox`, `jobs` | andromeda-upload : andromeda-pipeline | 2770 | upload, sanitizer, admin | sanitizer, admin |
 | `/var/lib/andromeda/tours/staging` | andromeda-sanitizer : andromeda-pipeline | 2770 | sanitizer, admin | admin |
 | `/var/lib/andromeda/tours/published` | andromeda-admin : andromeda-tours | 2750 | admin | tours-api |
-| `/var/lib/andromeda/tours-api` | andromeda-tours | 750 | tours-api | – |
-| `/var/lib/andromeda/geo-cache` | andromeda-geo | 750 | geo-gateway | – |
+| `/var/lib/andromeda/tours-api` | andromeda-tours | 750 | tours-api | |
+| `/var/lib/andromeda/geo-cache` | andromeda-geo | 750 | geo-gateway | |
 | `/var/lib/andromeda/brouter` | brouter | 755 | brouter-updater | BRouter |
 | `/var/lib/andromeda/brouter/profiles2` | andromeda-geo : brouter | 2750 | geo-gateway | BRouter |
 
-The 2 in `2770`/`2750` is the setgid bit: new files inherit the directory's
-group, so the next service in the chain can read them.
+The setgid bit (`2770`, `2750`) ensures that new files inherit the group of
+the directory and remain readable for the next service in the chain.
 
 ### Ports (all on 127.0.0.1)
 
@@ -709,7 +356,7 @@ group, so the next service in the chain can read them.
 | 8081 | tours-api |
 | 8082 | tours-admin |
 | 8083 | tours-upload |
-| 8084 | brouter-updater (not exposed through Caddy) |
-| 8085 | map-guard (only for Caddy forward_auth) |
+| 8084 | brouter-updater (not exposed) |
+| 8085 | map-guard (Caddy forward_auth only) |
 | 8086 | tours-account |
 | 17777 | BRouter |

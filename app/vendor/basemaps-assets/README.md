@@ -2,7 +2,7 @@
 
 Fonts (glyphs) and map symbols (sprites) for the Protomaps map style, from
 [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets).
-They are part of the repository so that the app build needs no internet.
+They are part of the repository so that the build requires no network access.
 
 - `fonts/`: Noto Sans Regular, Medium and Italic as MapLibre glyphs (PBF),
   range U+0000 to U+2FFF. Noto Sans: SIL Open Font License 1.1.
@@ -14,8 +14,8 @@ They are part of the repository so that the app build needs no internet.
 
 Only the place dots ("townspot") and, in the tile overview, the Protomaps
 POI symbols are used from the sprites. The POI symbols on the main map are
-emoji drawn at runtime with the device's emoji font; they are not part of
-the app.
+drawn at runtime and are not taken from these sprites.
 
-Refresh (needs internet): `npm run assets:fetch` in `app/`. Existing files
-are kept; delete the folder first for a complete refresh.
+Refresh (requires network access): `npm run assets:fetch` in `app/`.
+Existing files are kept, a complete refresh requires deleting the folder
+beforehand.

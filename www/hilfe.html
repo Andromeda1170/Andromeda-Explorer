@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2a6fbf">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
-<title>Hilfe — Andromeda-Explorer</title>
+<title>Hilfe · Andromeda-Explorer</title>
 
 <!-- Shared CSS -->
 <link rel="stylesheet" href="stylesheets/base.css">
@@ -117,166 +117,167 @@
     <div class="toc">
       <h2>Inhalt</h2>
       <ol>
-        <li><a href="#worum">Was ist der Andromeda-Explorer?</a></li>
+        <li><a href="#worum">Überblick</a></li>
         <li><a href="#karte">Bedienung der Karte</a></li>
         <li><a href="#touren-suchen">Touren suchen</a></li>
         <li><a href="#viewer">Touren ansehen</a></li>
         <li><a href="#routen">Routen planen</a></li>
         <li><a href="#navigator">Navigator</a></li>
-        <li><a href="#offline">Offline nutzen</a></li>
-        <li><a href="#tourpack">TourPacks im Detail</a></li>
-        <li><a href="#erstellen">TourPack erstellen</a></li>
+        <li><a href="#offline">Nutzung ohne Internetverbindung</a></li>
+        <li><a href="#tourpack">Das TourPack-Format</a></li>
+        <li><a href="#erstellen">TourPacks erstellen</a></li>
         <li><a href="#sprache">Sprache und Nachtmodus</a></li>
         <li><a href="#quellcode">Quellcode</a></li>
-        <li><a href="#unterstuetzen">Projekt unterstützen</a></li>
+        <li><a href="#unterstuetzen">Unterstützung des Projekts</a></li>
       </ol>
     </div>
 
     <section id="worum">
-      <h2>Was ist der Andromeda-Explorer?</h2>
+      <h2>Überblick</h2>
       <p>
-        Der Andromeda-Explorer ist eine Website zum Suchen, Planen und
-        Navigieren von <strong>Wander-, Rad- und Lauftouren</strong>.
-        Vorgeplante Touren können auf der Startseite gesucht, angesehen und
-        im <code>.tourpack</code>-Format heruntergeladen, gespeichert und
-        versendet werden — so stehen sie auch offline zur Verfügung.
+        Der Andromeda-Explorer dient der Suche, Planung und Navigation von
+        <strong>Wander-, Rad- und Lauftouren</strong> auf Grundlage von
+        <strong>OpenStreetMap</strong>. Die Wegfindung erfolgt mit
+        <strong>BRouter</strong>.
       </p>
       <p>
-        Im Routenplaner geplante Routen lassen sich als <strong>Link</strong>
-        versenden und auf jedem Gerät mit Webbrowser öffnen. Auf GPS-fähigen
-        Geräten kann eine Route im <strong>Navigator</strong> geöffnet werden;
-        dieser zeigt Route und eigene Position auf der Karte und gibt
-        Abbiegehinweise.
+        Veröffentlichte Touren können auf der Startseite gesucht, angesehen
+        und im Format <code>.tourpack</code> heruntergeladen werden. Eine
+        solche Datei enthält Route, Beschreibung, Wegpunkte und Bilder und
+        bleibt ohne Internetverbindung lesbar. Im Routenplaner erstellte
+        Routen lassen sich als Link weitergeben und im Navigator auf
+        GPS-fähigen Geräten mit Abbiegehinweisen verfolgen.
       </p>
       <p>
-        Die Kartendaten stammen von <strong>OpenStreetMap</strong>, die
-        Wegfindung übernimmt <strong>BRouter</strong>. Ein Konto braucht es
-        nur zum Hochladen eigener Touren.
+        Für die Nutzung ohne Mobilfunkempfang steht eine Android-App zur
+        Verfügung, in der Karten, Suche, Routenplanung und Navigation
+        vollständig auf dem Gerät ausgeführt werden. Ein Konto ist nur für
+        das Hochladen eigener Touren erforderlich.
       </p>
     </section>
 
     <section id="karte">
       <h2>Bedienung der Karte</h2>
       <p>
-        Alle Karten des Andromeda-Explorers funktionieren gleich:
+        Alle Karten der Website werden gleich bedient.
       </p>
       <ul>
         <li><strong>Verschieben</strong> mit einem Finger oder der Maus,
-            <strong>zoomen</strong> mit zwei Fingern, dem Mausrad, einem
-            Doppeltipp/Doppelklick oder den Knöpfen <strong>+</strong> /
-            <strong>−</strong>.</li>
+            <strong>Zoomen</strong> mit zwei Fingern, Mausrad, Doppeltipp
+            beziehungsweise Doppelklick oder den Schaltflächen
+            <strong>+</strong> und <strong>−</strong>.</li>
         <li><strong>Drehen</strong> mit zwei Fingern (auf der Startseite
-            ausgeschaltet). Sobald die Karte gedreht ist, erscheint oben
-            rechts eine kleine <strong>Kompassnadel</strong>. Die rote Spitze
-            zeigt nach Norden; ein Tipp darauf richtet die Karte wieder nach
-            Norden aus.</li>
-        <li><strong>🎯</strong>: zeigt die geladene Route bildfüllend.</li>
-        <li><strong>⛶</strong>: startet den Vollbildmodus.</li>
-        <li><strong>🗺️</strong>: wählt den Kartenstil. OpenTopoMap zeigt zum
-            Beispiel Höhenlinien, CyclOSM Radwege. Zusätzlich lassen sich
-            offizielle Wander- und Radwege als Overlay einblenden.</li>
+            deaktiviert). Bei gedrehter Karte erscheint oben rechts eine
+            <strong>Kompassnadel</strong>, deren rote Spitze nach Norden
+            weist. Ein Tipp darauf richtet die Karte wieder nach Norden
+            aus.</li>
+        <li><strong>🎯</strong> zeigt die geladene Route vollständig an.</li>
+        <li><strong>⛶</strong> schaltet in den Vollbildmodus.</li>
+        <li><strong>🗺️</strong> wählt den Kartenstil, etwa OpenTopoMap mit
+            Höhenlinien oder CyclOSM mit Radinfrastruktur. Markierte Wander-
+            und Radrouten können zusätzlich eingeblendet werden.</li>
       </ul>
     </section>
 
     <section id="touren-suchen">
       <h2>Touren suchen</h2>
       <p>
-        Auf der Startseite können veröffentlichte Touren nach
-        <strong>Titel</strong>, <strong>Region</strong>, <strong>Ort</strong>
-        oder <strong>Tags</strong> (Schlagwörtern) gesucht werden. Über das
-        Zahnrad gibt es eine <strong>detaillierte Suche</strong> mit Länge,
-        Schwierigkeit, Region sowie Filtern für <strong>Rundtouren</strong>
-        und <strong>rennradtaugliche Touren</strong>.
+        Die Suche auf der Startseite erfasst <strong>Titel</strong>,
+        <strong>Region</strong>, <strong>Ort</strong> und
+        <strong>Tags</strong>. Das Zahnrad öffnet die
+        <strong>erweiterte Suche</strong> mit Filtern für Länge,
+        Schwierigkeit, Region, <strong>Rundtouren</strong> und
+        <strong>Rennradtauglichkeit</strong>.
       </p>
       <p>
-        Damit die Seite beim Scrollen nicht an der Karte hängen bleibt, ist
-        die Karte zunächst gesperrt. Mit <strong>„Karte bewegen“</strong>
-        wird sie freigegeben. <strong>„Im Umkreis suchen“</strong> zeigt die
-        Touren rund um das Kartenzentrum, <strong>„Standort“</strong> springt
-        zur eigenen Position.
+        Die Karte ist zunächst gesperrt, damit sie beim Scrollen der Seite
+        keine Gesten abfängt. <strong>„Karte bewegen“</strong> hebt die
+        Sperre auf, <strong>„Im Umkreis suchen“</strong> listet die Touren um
+        die Kartenmitte, <strong>„Standort“</strong> zentriert die Karte auf
+        die eigene Position.
       </p>
       <p>
-        Ein Tipp auf eine Tour in der Karte zeigt ihren Verlauf und ein
-        kleines Fenster mit <strong>„Im Viewer öffnen“</strong>. Verschieben
-        oder Zoomen über einer Tour öffnet nichts — nur ein gezielter Tipp.
-        Mit 📌 lassen sich Touren merken; sie erscheinen dann unter
-        „Gespeicherte Touren“.
+        Ein Tipp auf eine Tour in der Karte hebt ihren Verlauf hervor und
+        zeigt ein Fenster mit <strong>„Im Viewer öffnen“</strong>.
+        Verschieben oder Zoomen über einer Tour löst keine Auswahl aus.
+        Mit 📌 markierte Touren erscheinen unter „Gespeicherte Touren“.
       </p>
     </section>
 
     <section id="viewer">
       <h2>Touren ansehen</h2>
       <p>
-        Der <strong>Viewer</strong> zeigt eine Tour auf der Karte, dazu
-        Strecke, Höhenmeter, Dauer, Schwierigkeit, Region, Beschreibung,
-        Wegpunkte und Bilder.
+        Der <strong>Viewer</strong> stellt eine Tour auf der Karte dar und
+        enthält Strecke, Höhenmeter, Dauer, Schwierigkeit, Region,
+        Beschreibung, Wegpunkte und Bilder.
       </p>
       <ul>
-        <li><strong>Wegpunkte:</strong> ein Tipp öffnet Notiz und Bilder des
-            Wegpunkts, 🗺 zeigt ihn auf der Karte.</li>
-        <li><strong>Bilder</strong> öffnen sich groß. Mit zwei Fingern,
-            Doppeltipp oder Mausrad lässt sich hineinzoomen und das Bild
-            verschieben; ungezoomt wechselt Wischen zum nächsten Bild.</li>
-        <li><strong>Wege &amp; Oberflächenstatistik:</strong> ein Tipp auf
-            eine Wegeart (z. B. Bergwanderweg oder Asphalt) hebt alle diese
-            Abschnitte hervor und zoomt die Karte darauf. Am Handy schließt
-            sich dazu das Menü.</li>
-        <li><strong>📈</strong> zeigt das Höhenprofil mit Steigungsfarben.</li>
+        <li><strong>Wegpunkte:</strong> Ein Tipp öffnet Notiz und Bilder,
+            🗺 zeigt den Wegpunkt auf der Karte.</li>
+        <li><strong>Bilder</strong> werden vergrößert angezeigt und lassen
+            sich mit zwei Fingern, Doppeltipp oder Mausrad zoomen und
+            verschieben. In der ungezoomten Ansicht wechselt eine
+            Wischbewegung zum nächsten Bild.</li>
+        <li><strong>Wege und Oberflächen:</strong> Ein Tipp auf eine
+            Kategorie, etwa Bergwanderweg oder Asphalt, hebt die
+            betreffenden Abschnitte hervor und zoomt auf sie.</li>
+        <li><strong>📈</strong> zeigt das Höhenprofil, eingefärbt nach
+            Steigung.</li>
         <li><strong>Anfahrt</strong> öffnet die Route zum Startpunkt in
-            Google Maps oder OpenStreetMap (Auto oder Öffis).</li>
+            Google Maps oder OpenStreetMap, mit dem Auto oder mit
+            öffentlichen Verkehrsmitteln.</li>
         <li><strong>Navigation</strong> öffnet die Tour im Navigator,
             <strong>GPX</strong> und <strong>TourPack</strong> laden sie
-            herunter, <strong>Drucken</strong> erstellt einen Ausdruck oder
-            ein PDF.</li>
+            herunter, <strong>Drucken</strong> erzeugt einen Ausdruck oder
+            eine PDF-Datei.</li>
       </ul>
     </section>
 
     <section id="routen">
       <h2>Routen planen</h2>
       <p>
-        Der <strong>Routenplaner</strong> hat drei Bereiche:
+        Der <strong>Routenplaner</strong> gliedert sich in die Bereiche
         <strong>Route</strong>, <strong>Parameter</strong> und
         <strong>Ergebnis</strong>.
       </p>
       <ul>
         <li>
           <strong>Route:</strong> Fortbewegungsart (Wandern, Rad, Laufen),
-          Ortssuche und Aktionen: aktuellen Standort als Start verwenden,
-          Richtung umkehren, Wegpunkte als <strong>Off-Grid</strong> markieren
-          (Verbindung als Luftlinie, etwa querfeldein) und eine
-          <strong>GPX-Datei importieren</strong> — entweder nur als Overlay
-          zum Nachzeichnen oder zum Nachplanen mit BRouter. Beim Nachplanen
-          werden Wegpunkte entlang des Tracks gesetzt; weicht die berechnete
-          Route dann noch irgendwo vom Track ab, kommen dort automatisch
-          weitere Wegpunkte dazu.
+          Ortssuche, Übernahme des aktuellen Standorts als Start, Umkehr der
+          Richtung und Kennzeichnung von Punkten als <strong>Off-Grid</strong>,
+          die dann in Luftlinie verbunden werden. Eine
+          <strong>GPX-Datei</strong> kann als Overlay angezeigt oder mit
+          BRouter nachgeplant werden. Beim Nachplanen werden Zwischenpunkte
+          entlang des Tracks gesetzt und überall dort ergänzt, wo die
+          berechnete Route noch vom Track abweicht.
         </li>
         <li>
-          <strong>Parameter:</strong> persönliche Fitness (ändert nur die
-          Zeitangabe), maximale und bevorzugte Schwierigkeit von Wanderwegen
-          sowie weitere Vorlieben. Beim Rad gibt es <em>Trekkingrad</em>
-          (Nebenstraßen und Schotterwege) und <em>Rennrad</em> (gute
-          Asphaltstraßen).
+          <strong>Parameter:</strong> persönliches Tempo (wirkt sich nur auf
+          die Zeitangabe aus), maximale und bevorzugte Schwierigkeit von
+          Wanderwegen sowie weitere Präferenzen. Für das Rad stehen die
+          Profile <em>Trekkingrad</em> (Nebenstraßen und Schotterwege) und
+          <em>Rennrad</em> (asphaltierte Straßen) zur Auswahl.
         </li>
         <li>
           <strong>Ergebnis:</strong> Länge, Höhenmeter, geschätzte Dauer und
-          Höhenprofil. Die Route kann als <strong>Link</strong> geteilt
-          (schreibgeschützt), im <strong>Navigator</strong> geöffnet oder als
-          <strong>GPX</strong> exportiert werden. Die GPX enthält die
-          Abbiegeanweisungen aus dem Wegenetz (Kreuzungen, Abzweigungen,
-          Kreisverkehre) im Format von OsmAnd — sie funktionieren also auch
-          dort beim Folgen des Tracks.
+          Höhenprofil. Die Route kann als schreibgeschützter
+          <strong>Link</strong> geteilt, im <strong>Navigator</strong>
+          geöffnet oder als <strong>GPX</strong> exportiert werden. Die
+          GPX-Datei enthält Abbiegeanweisungen aus dem Wegenetz im Format von
+          OsmAnd, die dort ebenfalls beim Folgen des Tracks ausgegeben
+          werden.
         </li>
         <li>
           <strong>Plandatei:</strong> „Plan exportieren“ speichert Punkte und
-          Einstellungen als <code>.tourplan</code>-Datei; „Plandatei öffnen“
-          lädt eine solche Datei wieder, auch eine aus der App.
+          Einstellungen als <code>.tourplan</code>-Datei, „Plandatei öffnen“
+          lädt eine solche Datei, auch aus der App.
         </li>
       </ul>
       <p>
-        Auf der Karte: <strong>tippen</strong> setzt Start- und
-        Zwischenpunkte, ein Tipp auf einen <strong>Punkt</strong> löscht
-        ihn, Punkte lassen sich <strong>ziehen</strong>, und ein Tipp auf die
-        <strong>Route</strong> fügt dort einen Zwischenpunkt ein.
+        Auf der Karte setzt ein <strong>Tipp</strong> Start- und
+        Zwischenpunkte, ein Tipp auf einen <strong>Punkt</strong> entfernt
+        ihn. Punkte lassen sich <strong>ziehen</strong>, ein Tipp auf die
+        <strong>Route</strong> fügt an dieser Stelle einen Zwischenpunkt ein.
       </p>
     </section>
 
@@ -284,113 +285,114 @@
       <h2>Navigator</h2>
 
       <div class="warn-note">
-        <strong>Achtung:</strong> Im Firefox auf Android ist die
-        Positionsbestimmung sehr ungenau (nur über das Netzwerk). Zum
-        Navigieren ist zum Beispiel Chrome deutlich besser geeignet.
+        <strong>Hinweis:</strong> Firefox für Android ermittelt die Position
+        nur über das Netzwerk und damit sehr ungenau. Für die Navigation ist
+        ein anderer Browser, etwa Chrome, wesentlich besser geeignet.
       </div>
 
       <p>
-        Der Navigator führt entlang einer Tour. Er startet direkt aus dem
-        Routenplaner oder dem Viewer, kann aber auch <code>.gpx</code>- und
-        <code>.tourpack</code>-Dateien öffnen. Im Menü unter
-        <strong>Übersicht</strong> stehen Strecke, Höhenmeter und bei
-        TourPacks auch Dauer, Schwierigkeit, Beschreibung, Wegpunkte und
-        Bilder.
+        Der Navigator führt entlang einer Route. Er wird aus dem Routenplaner
+        oder dem Viewer gestartet und öffnet außerdem <code>.gpx</code>- und
+        <code>.tourpack</code>-Dateien. Der Bereich <strong>Übersicht</strong>
+        im Menü enthält Strecke und Höhenmeter, bei TourPacks zusätzlich
+        Dauer, Schwierigkeit, Beschreibung, Wegpunkte und Bilder.
       </p>
 
       <h3>Karte und Position</h3>
       <ul>
         <li><strong>🧭</strong> zentriert die Karte auf die eigene Position
-            und folgt ihr. Die Zoomstufe dafür lässt sich in den Optionen
-            einstellen.</li>
-        <li>Mit <strong>„Karte in Kompassrichtung drehen“</strong> zeigt die
-            Karte beim Folgen immer in Blickrichtung.</li>
-        <li>Wer die Karte von Hand verschiebt, zoomt oder dreht, beendet das
-            Folgen; die gewählte Ausrichtung bleibt dabei erhalten. Die
-            <strong>Kompassnadel</strong> oben rechts dreht die Karte wieder
-            nach Norden.</li>
+            und folgt ihr in der in den Optionen festgelegten Zoomstufe.</li>
+        <li><strong>„Karte in Kompassrichtung drehen“</strong> richtet die
+            Karte beim Folgen nach der Blickrichtung aus.</li>
+        <li>Manuelles Verschieben, Zoomen oder Drehen beendet das Folgen, die
+            Ausrichtung bleibt erhalten. Die <strong>Kompassnadel</strong>
+            dreht die Karte wieder nach Norden.</li>
         <li><strong>📈</strong> zeigt das Höhenprofil.</li>
       </ul>
 
       <h3>Abbiegehinweise</h3>
       <ul>
-        <li>Vor einer Abzweigung erscheint oben ein Hinweis mit der
-            Restdistanz in Metern (beim Wandern und Laufen ab 200 m, beim
-            Radfahren ab 1 km). Kurz vor der Abzweigung (etwa 5 m) steht nur
-            noch die Anweisung, z. B. „rechts abbiegen“.</li>
-        <li>Routen aus dem Routenplaner bringen <strong>echte
-            Abbiegeanweisungen</strong> aus dem Wegenetz mit: Der Hinweis kommt
-            dort, wo sich der Weg tatsächlich teilt, auch an Gabelungen
-            („links halten“) und in Kreisverkehren („2. Ausfahrt“).</li>
-        <li>Enthält eine GPX oder Tour keine Abbiegeanweisungen, werden die
-            Hinweise aus der Form der Route berechnet. Das ist ungenauer
-            (ein Knick im Weg kann als Abbiegung gemeldet werden); im
-            Bereich <strong>Übersicht</strong> steht dann ein entsprechender
-            Hinweis.</li>
-        <li>Bei Routen, die zurückführen, kommt der Hinweis
+        <li>Vor einer Abzweigung erscheint ein Hinweis mit der verbleibenden
+            Distanz, beim Wandern und Laufen ab 200 m, beim Radfahren ab
+            1 km. Etwa 5 m davor wird nur noch die Anweisung angezeigt, zum
+            Beispiel „rechts abbiegen“.</li>
+        <li>Routen aus dem Routenplaner enthalten <strong>Abbiegeanweisungen
+            aus dem Wegenetz</strong>. Hinweise erfolgen daher genau an
+            Verzweigungen, auch an Gabelungen („links halten“) und in
+            Kreisverkehren („2. Ausfahrt“).</li>
+        <li>Fehlen solche Anweisungen in einer GPX-Datei oder Tour, werden die
+            Hinweise aus der Form der Route abgeleitet. Dieses Verfahren ist
+            ungenauer, da auch Knicke im Wegverlauf als Abbiegung erkannt
+            werden können. Die <strong>Übersicht</strong> weist in diesem
+            Fall darauf hin.</li>
+        <li>An Stellen, an denen die Route zurückführt, lautet der Hinweis
             <strong>„umdrehen“</strong>.</li>
-        <li>Ist man mehr als 30 m von der Route entfernt, warnt ein roter
-            Hinweis mit der Entfernung. Geht man auf der Route in die
-            falsche Richtung, erscheint <strong>„Falsche Richtung“</strong>.</li>
+        <li>Ab einer Entfernung von mehr als 30 m zur Route erscheint eine
+            rote Warnung mit der Entfernung. Bei Bewegung gegen die
+            Routenrichtung erscheint <strong>„Falsche Richtung“</strong>.</li>
       </ul>
 
-      <h3>Zur Route und zu Markierungen navigieren</h3>
+      <h3>Navigation zur Route und zu Markierungen</h3>
       <p>
-        Ist man beim Start nicht auf der Route, fragt der Navigator, ob zum
-        Start oder zum nächsten Punkt der Route navigiert werden soll. Unter
-        <strong>Übersicht</strong> lässt sich die Navigation zur Route auch
-        später starten, etwa wenn man vom Weg abgekommen ist.
+        Befindet sich die Position beim Start abseits der Route, bietet der
+        Navigator die Navigation zum Start oder zum nächstgelegenen Punkt der
+        Route an. Unter <strong>Übersicht</strong> lässt sich diese
+        Navigation auch später starten, etwa nach Verlassen des Weges.
       </p>
       <p>
-        Diese Zusatz-Navigation ist <strong>orange</strong> und hat Vorrang,
-        solange sie aktiv ist; danach geht es mit der Tour weiter. Ihre
-        Einstellungen (bevorzugte und maximale SAC-Skala, Radtyp) stehen
-        unter <strong>Optionen</strong>.
+        Die Zusatznavigation wird <strong>orange</strong> dargestellt und hat
+        Vorrang, bis das Ziel erreicht ist. Danach wird die Führung entlang der
+        Tour fortgesetzt. Bevorzugte und maximale SAC-Skala sowie der Radtyp
+        der Zusatznavigation werden unter <strong>Optionen</strong>
+        festgelegt.
       </p>
 
-      <h3>Suchen und Markierungen</h3>
+      <h3>Suche und Markierungen</h3>
       <ul>
         <li><strong>Langes Drücken</strong> (am Desktop Rechtsklick) setzt
-            eine Markierung. Einmal tippen zeigt Infos und Aktionen, z. B.
-            <strong>„Zu diesem Ort navigieren“</strong> oder
-            <strong>„Online Ortsabfrage“</strong> (Öffnungszeiten, Links und
-            weitere Angaben aus OpenStreetMap). Doppeltippen entfernt die
+            eine Markierung. Ein Tipp darauf zeigt Informationen und
+            Aktionen, etwa <strong>„Zu diesem Ort navigieren“</strong> oder
+            <strong>„Online Ortsabfrage“</strong> mit Öffnungszeiten, Links
+            und weiteren Angaben aus OpenStreetMap. Doppeltipp entfernt die
             Markierung, Ziehen verschiebt sie.</li>
-        <li>Unter <strong>Suche</strong> lassen sich Orte suchen und als
-            Markierung setzen.</li>
-        <li><strong>„Dinge in der Umgebung suchen“</strong> findet etwa
-            Trinkwasser, Supermärkte, Hütten, Aussichtspunkte, Bahnhöfe oder
-            Parkplätze rund um die Kartenmitte (je nach Kartenausschnitt bis
-            15 km). Liegen mehrere Treffer übereinander, zeigt ein Marker die
-            Anzahl; ein Tippen darauf fächert sie auf.</li>
+        <li>Unter <strong>Suche</strong> gefundene Orte werden als Markierung
+            gesetzt.</li>
+        <li><strong>„Dinge in der Umgebung suchen“</strong> findet Kategorien
+            wie Trinkwasser, Supermärkte, Hütten, Aussichtspunkte, Bahnhöfe
+            oder Parkplätze um die Kartenmitte, je nach Kartenausschnitt im
+            Umkreis von bis zu 15 km. Übereinanderliegende Treffer werden zu
+            einem Marker mit Anzahl zusammengefasst, ein Tipp darauf fächert
+            sie auf.</li>
       </ul>
     </section>
 
     <section id="offline">
-      <h2>Offline nutzen</h2>
+      <h2>Nutzung ohne Internetverbindung</h2>
       <p>
         Navigator und Viewer funktionieren nach dem ersten Aufruf auch ohne
-        Internet (im Viewer für geöffnete <code>.tourpack</code>-Dateien). Kartenausschnitte, die im Navigator angesehen wurden,
-        werden auf dem Gerät gespeichert (abschaltbar unter
-        <strong>Weitere Optionen → Offline-Karten</strong>). Fehlt ein
-        Ausschnitt in der gewählten Zoomstufe, zeigt die Karte stattdessen
-        einen gröberen gespeicherten Ausschnitt vergrößert an.
+        Internetverbindung, der Viewer für bereits geöffnete
+        <code>.tourpack</code>-Dateien. Im Navigator angezeigte
+        Kartenausschnitte werden auf dem Gerät zwischengespeichert
+        (abschaltbar unter <strong>Weitere Optionen → Offline-Karten</strong>).
+        Fehlt ein Ausschnitt in der gewählten Zoomstufe, wird ein gröberer
+        gespeicherter Ausschnitt vergrößert dargestellt.
       </p>
       <p>
-        Tipp: Vor einer Tour mit schlechtem Empfang die Strecke einmal im
-        Navigator in den Zoomstufen abfahren, die später gebraucht werden.
-        Routenberechnung, Ortssuche und Ortsabfrage brauchen weiterhin eine
-        Internetverbindung.
+        Vor Touren in Gebieten mit schlechtem Empfang empfiehlt es sich, die
+        Strecke im Navigator in den später benötigten Zoomstufen einmal
+        anzusehen. Routenberechnung, Ortssuche und Ortsabfrage setzen
+        weiterhin eine Internetverbindung voraus. Für eine vollständige
+        Offline-Nutzung ist die Android-App vorgesehen.
       </p>
     </section>
 
     <section id="tourpack">
-      <h2>TourPacks im Detail</h2>
+      <h2>Das TourPack-Format</h2>
       <p>
         Ein <strong>TourPack</strong> ist eine einzelne Datei mit der Endung
-        <code>.tourpack</code> — technisch eine <strong>ZIP-Datei</strong> mit
-        festgelegtem Aufbau. So lässt sich eine Tour als eine Datei
-        speichern, verschicken und weitergeben.
+        <code>.tourpack</code>. Technisch handelt es sich um ein
+        <strong>ZIP-Archiv</strong> mit festgelegtem Aufbau, sodass eine Tour
+        als eine Datei gespeichert und weitergegeben werden kann.
       </p>
       <h3>Inhalt</h3>
       <ul>
@@ -404,51 +406,50 @@
         <li><strong>allgemeine Bilder</strong> mit Bildunterschrift und ein
             <strong>Titelbild</strong>,</li>
         <li>technische <strong>Metadaten</strong> wie Erstellungsdatum,
-            Formatversion und eine eindeutige ID.</li>
+            Formatversion und eine eindeutige Kennung.</li>
       </ul>
       <h3>Aufbau der Datei</h3>
       <ul>
-        <li><code>mimetype</code> — Format-Kennung,</li>
-        <li><code>manifest.json</code> — ID, Titel, Erstellungsdatum,
+        <li><code>mimetype</code>: Formatkennung,</li>
+        <li><code>manifest.json</code>: Kennung, Titel, Erstellungsdatum,
             Formatversion,</li>
-        <li><code>route.json</code> — alle strukturierten Daten zur Tour,</li>
-        <li><code>geometry.geojson</code> — die Route als GeoJSON,</li>
-        <li><code>description.md</code> — die Beschreibung,</li>
-        <li><code>media/images/…</code> — die Bilder.</li>
+        <li><code>route.json</code>: strukturierte Daten der Tour,</li>
+        <li><code>geometry.geojson</code>: Route als GeoJSON,</li>
+        <li><code>description.md</code>: Beschreibung,</li>
+        <li><code>media/images/…</code>: Bilder.</li>
       </ul>
       <p>
-        Das Format lässt sich erweitern, ohne ältere Dateien ungültig zu
-        machen; fehlende Felder werden beim Öffnen ergänzt.
+        Das Format ist erweiterbar, ohne ältere Dateien ungültig zu machen.
+        Fehlende Felder werden beim Öffnen ergänzt. Eine vollständige
+        Beschreibung enthält der <a href="https://github.com/Andromeda1170/Andromeda-Explorer#the-tourpack-format" target="_blank" rel="noopener">Quellcode</a>.
       </p>
     </section>
 
     <section id="erstellen">
-      <h2>TourPack erstellen</h2>
+      <h2>TourPacks erstellen</h2>
       <p>
-        Mit dem <strong>TourPack-Editor</strong> entstehen neue
-        <code>.tourpack</code>-Dateien; vorhandene lassen sich laden und
-        weiterbearbeiten.
+        Der <strong>TourPack-Editor</strong> erstellt neue
+        <code>.tourpack</code>-Dateien und bearbeitet vorhandene.
       </p>
       <ol>
-        <li><strong>Route laden</strong> über „GPX importieren“.</li>
+        <li><strong>Route</strong> über „GPX importieren“ laden.</li>
         <li><strong>Grunddaten:</strong> Titel, Aktivität, geschätzte Dauer
-            und ob die Tour rennradtauglich ist.</li>
-        <li><strong>Region automatisch ermitteln:</strong> Region, Bezirk,
-            Gemeinde und Ort aus Start-, Mittel- und Endpunkt.</li>
-        <li><strong>Schwierigkeit und Tags:</strong> Sterne für
-            Schwierigkeit, Technik und Kondition, dazu eine kurze
-            Einschätzung und Schlagwörter.</li>
-        <li><strong>Beschreibung</strong> in Markdown (Überschriften, fett,
-            kursiv, Listen, Links).</li>
+            und Rennradtauglichkeit.</li>
+        <li><strong>Region:</strong> Region, Bezirk, Gemeinde und Ort werden
+            aus Start-, Mittel- und Endpunkt ermittelt.</li>
+        <li><strong>Schwierigkeit und Tags:</strong> Bewertung von
+            Gesamtschwierigkeit, Technik und Kondition mit ein bis fünf
+            Sternen, eine kurze Einschätzung und Schlagwörter.</li>
+        <li><strong>Beschreibung</strong> in Markdown mit Überschriften,
+            Hervorhebungen, Listen und Links.</li>
         <li><strong>Wegpunkte</strong> auf der Karte setzen, verschieben,
-            sortieren und mit Notiz und Bildern versehen.</li>
+            ordnen und mit Notiz und Bildern versehen.</li>
         <li><strong>Bilder</strong> hinzufügen und eines als Titelbild
-            markieren.</li>
-        <li><strong>Speichern</strong> lädt die fertige
-            <code>.tourpack</code>-Datei herunter;
-            <strong>Hochladen</strong> reicht sie zur Veröffentlichung ein.
-            Touren neuer Konten werden vor der Freigabe kurz gesichtet;
-            alle Touren werden unter der Lizenz
+            festlegen.</li>
+        <li><strong>Speichern</strong> lädt die <code>.tourpack</code>-Datei
+            herunter, <strong>Hochladen</strong> reicht sie zur
+            Veröffentlichung ein. Touren neuer Konten werden vor der Freigabe
+            geprüft. Alle Touren werden unter der Lizenz
             <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>
             veröffentlicht.</li>
       </ol>
@@ -457,12 +458,12 @@
     <section id="sprache">
       <h2>Sprache und Nachtmodus</h2>
       <p>
-        Die Oberfläche gibt es auf <strong>Deutsch</strong> und
-        <strong>Englisch</strong>. Beim ersten Besuch richtet sie sich nach
-        der Spracheinstellung des Browsers; umschalten lässt sie sich am
-        Desktop oben rechts neben dem Nachtmodus, am Handy im Menü bzw. in
-        den Optionen. Touren bleiben in der Sprache, in der sie erstellt
-        wurden.
+        Die Oberfläche ist auf <strong>Deutsch</strong> und
+        <strong>Englisch</strong> verfügbar. Beim ersten Aufruf richtet sie
+        sich nach der Spracheinstellung des Browsers. Die Umschaltung erfolgt
+        am Desktop oben rechts neben dem Nachtmodus, auf dem Handy im Menü
+        beziehungsweise in den Optionen. Touren bleiben in der Sprache, in der
+        sie verfasst wurden.
       </p>
       <p>
         Der <strong>Nachtmodus</strong> (🌙) gilt für alle Seiten.
@@ -472,51 +473,48 @@
     <section id="quellcode">
       <h2>Quellcode</h2>
       <p>
-        Der gesamte Quellcode des Andromeda-Explorers – die Website, die
-        Server-Dienste und die BRouter-Profile – steht unter der
+        Der Quellcode des Andromeda-Explorers, bestehend aus Website,
+        Android-App, Serverdiensten und BRouter-Profilen, steht unter der
         <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPLv3</a>.
         Er darf verwendet, verändert und weitergegeben werden, auch
-        kommerziell, solange abgeleitete Werke wieder unter derselben Lizenz
-        und mitsamt Quellcode veröffentlicht werden.
+        kommerziell, sofern abgeleitete Werke unter derselben Lizenz und
+        mitsamt Quellcode veröffentlicht werden.
       </p>
       <p>
-        Nicht davon umfasst sind die Kartendaten (© OpenStreetMap-Mitwirkende,
-        ODbL), die Routing-Software BRouter (eigene Lizenz) und die Inhalte
-        der Touren (CC BY-SA 4.0, siehe <a href="rechtliches.html">Rechtliche Hinweise</a>).
+        Davon ausgenommen sind die Kartendaten (© OpenStreetMap-Mitwirkende,
+        ODbL), die Routing-Software BRouter (MIT-Lizenz) und die Inhalte der
+        Touren (CC BY-SA 4.0, siehe <a href="rechtliches.html">Rechtliche Hinweise</a>).
       </p>
       <div class="note" style="margin-top: 20px;">
         <strong>Quellcode auf GitHub</strong><br>
-        Der Quellcode samt Anleitung zum Aufsetzen eines eigenen Servers ist
-        öffentlich auf GitHub einsehbar:
+        Der Quellcode und die Dokumentation zum Betrieb eines eigenen Servers
+        sind öffentlich zugänglich.
         <br><br>
         <a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener" style="display: inline-block; background: var(--primary); color: white; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: bold; margin-top: 5px;">
-          GitHub: Andromeda-Explorer-Web
+          GitHub: Andromeda-Explorer
         </a>
       </div>
     </section>
 
     <section id="unterstuetzen">
-      <h2>Projekt unterstützen</h2>
+      <h2>Unterstützung des Projekts</h2>
       <p>
-        Der Andromeda-Explorer ist ein privates Hobbyprojekt. Er ist
-        kostenlos, enthält weder Werbung noch Tracking
-        und braucht zum Nutzen kein Konto. Daran soll sich nichts ändern.
+        Der Andromeda-Explorer ist ein privates, nicht kommerzielles Projekt.
+        Er ist kostenlos, enthält weder Werbung noch Tracking und ist ohne
+        Konto nutzbar.
       </p>
       <p>
-        Laufende Kosten entstehen trotzdem, vor allem für den Server, auf
-        dem Routenberechnung, Tour-Suche und Kartendaten laufen. Wer das
-        Projekt unterstützen möchte, kann über Ko-fi einen kleinen Beitrag
-        leisten — einmalig und ohne Anmeldung. Alle Funktionen bleiben
-        selbstverständlich für alle frei nutzbar.
+        Laufende Kosten entstehen vor allem für den Server, der
+        Routenberechnung, Tourensuche und Kartendaten bereitstellt. Ein
+        freiwilliger Beitrag ist über Ko-fi möglich, einmalig und ohne
+        Registrierung. Der Funktionsumfang hängt davon nicht ab.
+      </p>
+      <p>
+        Ebenso hilfreich sind veröffentlichte Touren und Fehlermeldungen.
       </p>
       <div class="note" style="margin-top: 20px;">
-        <strong>Danke!</strong><br>
-        Auch ohne Spende hilft es sehr, eigene Touren als TourPack zu
-        veröffentlichen, Fehler zu melden oder den Andromeda-Explorer
-        weiterzuempfehlen.
-        <br><br>
         <a href="https://ko-fi.com/andromeda1170" target="_blank" rel="noopener" style="display: inline-block; background: var(--primary); color: white; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: bold; margin-top: 5px;">
-          ❤️ Auf Ko-fi unterstützen
+          Beitrag über Ko-fi
         </a>
       </div>
     </section>
@@ -533,15 +531,15 @@
     <div class="toc">
       <h2>Contents</h2>
       <ol>
-        <li><a href="#en-about">What is Andromeda-Explorer?</a></li>
-        <li><a href="#en-map">Using the map</a></li>
+        <li><a href="#en-about">Overview</a></li>
+        <li><a href="#en-map">Map controls</a></li>
         <li><a href="#en-search">Searching for tours</a></li>
         <li><a href="#en-viewer">Viewing tours</a></li>
         <li><a href="#en-routes">Planning routes</a></li>
         <li><a href="#en-navigator">Navigator</a></li>
-        <li><a href="#en-offline">Using it offline</a></li>
-        <li><a href="#en-tourpack">TourPacks in detail</a></li>
-        <li><a href="#en-create">Creating a TourPack</a></li>
+        <li><a href="#en-offline">Use without an internet connection</a></li>
+        <li><a href="#en-tourpack">The TourPack format</a></li>
+        <li><a href="#en-create">Creating TourPacks</a></li>
         <li><a href="#en-language">Language and night mode</a></li>
         <li><a href="#en-source">Source code</a></li>
         <li><a href="#en-support">Supporting the project</a></li>
@@ -549,148 +547,146 @@
     </div>
 
     <section id="en-about">
-      <h2>What is Andromeda-Explorer?</h2>
+      <h2>Overview</h2>
       <p>
-        Andromeda-Explorer is a website for finding, planning and navigating
-        <strong>hiking, cycling and running tours</strong>. Tours can be
-        searched and viewed on the home page and downloaded, saved and
-        shared in the <code>.tourpack</code> format — so they are also
-        available offline.
+        Andromeda-Explorer serves the search, planning and navigation of
+        <strong>hiking, cycling and running tours</strong> on the basis of
+        <strong>OpenStreetMap</strong>. Routing is performed by
+        <strong>BRouter</strong>.
       </p>
       <p>
-        Routes planned in the route planner can be shared as a
-        <strong>link</strong> and opened on any device with a web browser.
-        On GPS-enabled devices a route can be opened in the
-        <strong>Navigator</strong>, which shows the route and your position
-        on the map and gives turn instructions.
+        Published tours can be searched and viewed on the home page and
+        downloaded in the <code>.tourpack</code> format. Such a file contains
+        route, description, waypoints and images and remains readable without
+        an internet connection. Routes created in the route planner can be
+        shared as a link and followed with turn notices in the navigator on
+        devices with GPS.
       </p>
       <p>
-        Map data comes from <strong>OpenStreetMap</strong>, routing is done
-        by <strong>BRouter</strong>. An account is only needed for uploading your own tours.
-      </p>
-      <p>
-        The interface is available in English. Tours themselves stay in the
-        language they were written in — most of them are in German.
+        For use without mobile reception, an Android application is
+        available in which maps, search, route planning and navigation run
+        entirely on the device. An account is required only for uploading
+        tours.
       </p>
     </section>
 
     <section id="en-map">
-      <h2>Using the map</h2>
-      <p>All maps on Andromeda-Explorer work the same way:</p>
+      <h2>Map controls</h2>
+      <p>
+        All maps on the website are operated in the same way.
+      </p>
       <ul>
-        <li><strong>Move</strong> the map with one finger or the mouse;
-            <strong>zoom</strong> with two fingers, the mouse wheel, a double
-            tap/double click or the <strong>+</strong> / <strong>−</strong>
-            buttons.</li>
-        <li><strong>Rotate</strong> with two fingers (switched off on the
-            home page). As soon as the map is rotated, a small
-            <strong>compass needle</strong> appears at the top right. Its red
-            tip points north; tap it to turn the map back to north.</li>
-        <li><strong>🎯</strong>: fits the loaded route to the screen.</li>
-        <li><strong>⛶</strong>: switches to full screen.</li>
-        <li><strong>🗺️</strong>: chooses the map style. OpenTopoMap, for
-            example, shows contour lines, CyclOSM shows cycle routes. Official
-            hiking and cycle routes can also be shown as an overlay.</li>
+        <li><strong>Panning</strong> with one finger or the mouse,
+            <strong>zooming</strong> with two fingers, the mouse wheel, a
+            double tap or double click, or the buttons <strong>+</strong>
+            and <strong>−</strong>.</li>
+        <li><strong>Rotating</strong> with two fingers (disabled on the home
+            page). When the map is rotated, a <strong>compass needle</strong>
+            appears at the top right, its red tip pointing north. A tap on it
+            turns the map back to north.</li>
+        <li><strong>🎯</strong> shows the loaded route in full.</li>
+        <li><strong>⛶</strong> switches to full screen.</li>
+        <li><strong>🗺️</strong> selects the map style, for example
+            OpenTopoMap with contour lines or CyclOSM with cycling
+            infrastructure. Waymarked hiking and cycling routes can be shown
+            as an additional layer.</li>
       </ul>
     </section>
 
     <section id="en-search">
       <h2>Searching for tours</h2>
       <p>
-        On the home page, published tours can be searched by
-        <strong>title</strong>, <strong>region</strong>,
-        <strong>place</strong> or <strong>tags</strong>. The gear icon opens
-        a <strong>detailed search</strong> with length, difficulty and region
-        as well as filters for <strong>round trips</strong> and tours
-        <strong>suitable for road bikes</strong>.
+        The search on the home page covers <strong>title</strong>,
+        <strong>region</strong>, <strong>place</strong> and
+        <strong>tags</strong>. The gear icon opens the
+        <strong>advanced search</strong> with filters for length, difficulty,
+        region, <strong>round trips</strong> and <strong>road-bike
+        suitability</strong>.
       </p>
       <p>
-        So that scrolling the page doesn’t get stuck on the map, the map is
-        locked at first. <strong>“Move map”</strong> unlocks it.
-        <strong>“Search nearby”</strong> shows tours around the centre of the
-        map, <strong>“Location”</strong> jumps to your own position.
+        The map is initially locked so that it does not capture gestures
+        while the page is scrolled. <strong>“Move map”</strong> releases it,
+        <strong>“Search nearby”</strong> lists the tours around the map
+        centre, <strong>“Location”</strong> centres the map on the current
+        position.
       </p>
       <p>
-        Tapping a tour on the map shows its route and a small window with
-        <strong>“Open in viewer”</strong>. Moving or zooming over a tour
-        doesn’t open anything — only a deliberate tap does. Use 📌 to save
-        tours; they then appear under “Saved tours”.
+        A tap on a tour in the map highlights its course and shows a window
+        with <strong>“Open in viewer”</strong>. Panning or zooming over a tour
+        does not select it. Tours marked with 📌 appear under “Saved tours”.
       </p>
     </section>
 
     <section id="en-viewer">
       <h2>Viewing tours</h2>
       <p>
-        The <strong>viewer</strong> shows a tour on the map together with
-        distance, elevation gain, duration, difficulty, region, description,
+        The <strong>viewer</strong> displays a tour on the map together with
+        distance, ascent, duration, difficulty, region, description,
         waypoints and images.
       </p>
       <ul>
-        <li><strong>Waypoints:</strong> tap one to see its note and images,
-            🗺 shows it on the map.</li>
-        <li><strong>Images</strong> open full size. Zoom in with two fingers,
-            a double tap or the mouse wheel and drag the image around; when
-            not zoomed, swipe to get to the next image.</li>
-        <li><strong>Ways &amp; surface statistics:</strong> tapping a way
-            type (e.g. mountain trail or asphalt) highlights all those
-            sections and zooms the map to them. On a phone the menu closes
-            for this.</li>
+        <li><strong>Waypoints:</strong> a tap opens note and images,
+            🗺 shows the waypoint on the map.</li>
+        <li><strong>Images</strong> are shown enlarged and can be zoomed and
+            panned with two fingers, a double tap or the mouse wheel. In the
+            unzoomed view, a swipe changes to the next image.</li>
+        <li><strong>Paths and surfaces:</strong> a tap on a category, such as
+            mountain path or asphalt, highlights the corresponding sections
+            and zooms to them.</li>
         <li><strong>📈</strong> shows the elevation profile, coloured by
             gradient.</li>
-        <li><strong>Directions</strong> opens the route to the start in
-            Google Maps or OpenStreetMap (car or public transport).</li>
-        <li><strong>Navigation</strong> opens the tour in the Navigator,
+        <li><strong>Directions</strong> opens the route to the starting point
+            in Google Maps or OpenStreetMap, by car or by public
+            transport.</li>
+        <li><strong>Navigation</strong> opens the tour in the navigator,
             <strong>GPX</strong> and <strong>TourPack</strong> download it,
-            <strong>Print</strong> creates a printout or a PDF.</li>
+            <strong>Print</strong> produces a printout or a PDF file.</li>
       </ul>
     </section>
 
     <section id="en-routes">
       <h2>Planning routes</h2>
       <p>
-        The <strong>route planner</strong> has three sections:
+        The <strong>route planner</strong> is divided into the sections
         <strong>Route</strong>, <strong>Parameters</strong> and
         <strong>Result</strong>.
       </p>
       <ul>
         <li>
-          <strong>Route:</strong> mode of travel (hiking, bike, running),
-          place search and actions: use your current location as the start,
-          reverse the direction, mark waypoints as <strong>off-grid</strong>
-          (connected by a straight line, e.g. cross-country) and
-          <strong>import a GPX file</strong> — either just as an overlay to
-          trace, or to re-plan it with BRouter. When re-planning, waypoints
-          are placed along the track; wherever the calculated route still
-          deviates from the track, further waypoints are added
-          automatically.
+          <strong>Route:</strong> activity (hiking, cycling, running), place
+          search, use of the current location as start, reversal of
+          direction and marking of points as <strong>off-grid</strong>, which
+          are then connected in a straight line. A <strong>GPX file</strong>
+          can be shown as an overlay or re-planned with BRouter. When
+          re-planning, via points are placed along the track and added
+          wherever the calculated route still deviates from it.
         </li>
         <li>
-          <strong>Parameters:</strong> personal fitness (only changes the
-          time estimate), maximum and preferred difficulty of hiking trails
-          and further preferences. For bikes there is <em>trekking bike</em>
-          (minor roads and gravel tracks) and <em>road bike</em> (good
-          asphalt roads).
+          <strong>Parameters:</strong> personal pace (affects only the time
+          estimate), maximum and preferred difficulty of hiking paths and
+          further preferences. For cycling, the profiles <em>trekking
+          bike</em> (minor roads and gravel tracks) and <em>road bike</em>
+          (paved roads) are available.
         </li>
         <li>
-          <strong>Result:</strong> distance, elevation gain, estimated
-          duration and elevation profile. The route can be shared as a
-          <strong>link</strong> (read-only), opened in the
-          <strong>Navigator</strong> or exported as <strong>GPX</strong>.
-          The GPX contains the turn instructions from the path network
-          (junctions, forks, roundabouts) in OsmAnd format, so they also
-          work there when following the track.
+          <strong>Result:</strong> length, ascent, estimated duration and
+          elevation profile. The route can be shared as a read-only
+          <strong>link</strong>, opened in the <strong>navigator</strong> or
+          exported as <strong>GPX</strong>. The GPX file contains turn
+          instructions derived from the path network in OsmAnd format, which
+          are announced there as well when following the track.
         </li>
         <li>
-          <strong>Plan file:</strong> “Export plan” saves the points and
-          settings as a <code>.tourplan</code> file; “Open plan file” loads
-          such a file again, including one from the app.
+          <strong>Plan file:</strong> “Export plan” saves points and settings
+          as a <code>.tourplan</code> file, “Open plan file” loads such a
+          file, including files from the app.
         </li>
       </ul>
       <p>
-        On the map: <strong>tap</strong> to set start and via points, tap a
-        <strong>point</strong> to delete it, <strong>drag</strong> points to
-        move them, and tap the <strong>route</strong> to insert a via point
-        there.
+        On the map, a <strong>tap</strong> sets start and via points, a tap on
+        a <strong>point</strong> removes it. Points can be
+        <strong>dragged</strong>, and a tap on the <strong>route</strong>
+        inserts a via point at that position.
       </p>
     </section>
 
@@ -698,164 +694,169 @@
       <h2>Navigator</h2>
 
       <div class="warn-note">
-        <strong>Note:</strong> in Firefox on Android, positioning is very
-        inaccurate (network only). For navigating, Chrome for example works
-        much better.
+        <strong>Note:</strong> Firefox for Android determines the position
+        only from the network and is therefore very imprecise. Another
+        browser, such as Chrome, is considerably better suited for
+        navigation.
       </div>
 
       <p>
-        The Navigator guides you along a tour. It starts directly from the
-        route planner or the viewer, and it can also open
-        <code>.gpx</code> and <code>.tourpack</code> files. In the menu under
-        <strong>Overview</strong> you’ll find distance and elevation gain, and
-        for TourPacks also duration, difficulty, description, waypoints and
-        images.
+        The navigator guides along a route. It is started from the route
+        planner or the viewer and also opens <code>.gpx</code> and
+        <code>.tourpack</code> files. The <strong>Overview</strong> section
+        of the menu contains distance and ascent, and for TourPacks also
+        duration, difficulty, description, waypoints and images.
       </p>
 
       <h3>Map and position</h3>
       <ul>
-        <li><strong>🧭</strong> centres the map on your position and follows
-            it. The zoom level for this can be set in the options.</li>
-        <li>With <strong>“Rotate map to compass heading”</strong> the map
-            always points in your viewing direction while following.</li>
-        <li>Moving, zooming or rotating the map by hand stops following; the
-            chosen orientation is kept. The <strong>compass needle</strong>
-            at the top right turns the map back to north.</li>
+        <li><strong>🧭</strong> centres the map on the current position and
+            follows it at the zoom level set in the options.</li>
+        <li><strong>“Rotate map to compass heading”</strong> aligns the map
+            with the viewing direction while following.</li>
+        <li>Panning, zooming or rotating by hand ends following, the
+            orientation is retained. The <strong>compass needle</strong>
+            turns the map back to north.</li>
         <li><strong>📈</strong> shows the elevation profile.</li>
       </ul>
 
-      <h3>Turn instructions</h3>
+      <h3>Turn notices</h3>
       <ul>
-        <li>Before a junction, a notice with the remaining distance in metres
-            appears at the top (from 200 m when hiking and running, from 1 km
-            when cycling). Shortly before the junction (about 5 m) only the
-            instruction is shown, e.g. “turn right”.</li>
-        <li>Routes from the route planner come with <strong>real turn
-            instructions</strong> from the path network: the notice appears
-            where the path actually splits, including forks (“keep left”)
-            and roundabouts (“exit 2”).</li>
-        <li>If a GPX file or tour has no turn instructions, the notices are
-            calculated from the shape of the route. This is less accurate
-            (a bend in the path may be reported as a turn); a note in the
-            <strong>Overview</strong> section points this out.</li>
-        <li>On routes that double back, you get a <strong>“make a
-            U-turn”</strong> notice.</li>
-        <li>If you are more than 30 m away from the route, a red notice warns
-            you and shows the distance. If you walk along the route in the
-            wrong direction, <strong>“Wrong direction”</strong> appears.</li>
+        <li>Before a junction, a notice with the remaining distance appears,
+            from 200 m for hiking and running and from 1 km for cycling.
+            About 5 m before the junction only the instruction is shown, for
+            example “turn right”.</li>
+        <li>Routes from the route planner contain <strong>turn instructions
+            from the path network</strong>. Notices are therefore given
+            exactly at junctions, including forks (“keep left”) and
+            roundabouts (“2nd exit”).</li>
+        <li>If a GPX file or tour contains no such instructions, notices are
+            derived from the shape of the route. This method is less
+            precise, since bends in the path may be recognised as turns. The
+            <strong>Overview</strong> indicates this.</li>
+        <li>Where the route doubles back, the notice reads
+            <strong>“make a U-turn”</strong>.</li>
+        <li>At a distance of more than 30 m from the route, a red warning
+            with the distance appears. Movement against the direction of the
+            route triggers <strong>“Wrong direction”</strong>.</li>
       </ul>
 
       <h3>Navigating to the route and to markers</h3>
       <p>
-        If you are not on the route when you start, the Navigator asks
-        whether to navigate to the start or to the nearest point of the
-        route. Under <strong>Overview</strong> you can also start navigating
-        to the route later, for example if you have left the path.
+        If the position at the start lies away from the route, the navigator
+        offers navigation to the start or to the nearest point of the route.
+        This navigation can also be started later under
+        <strong>Overview</strong>, for instance after leaving the path.
       </p>
       <p>
-        This additional navigation is shown in <strong>orange</strong> and
-        takes priority while it is active; afterwards the tour continues. Its
-        settings (preferred and maximum SAC scale, bike type) are under
+        The additional navigation is shown in <strong>orange</strong> and
+        takes precedence until its destination is reached, after which
+        guidance along the tour continues. Preferred and maximum SAC scale
+        and the bicycle type for this navigation are set under
         <strong>Options</strong>.
       </p>
 
       <h3>Search and markers</h3>
       <ul>
-        <li>A <strong>long press</strong> (right-click on a desktop) sets a
-            marker. Tap it once for info and actions, e.g.
+        <li>A <strong>long press</strong> (right click on the desktop) sets a
+            marker. A tap on it shows information and actions, such as
             <strong>“Navigate to this place”</strong> or <strong>“Online place
-            lookup”</strong> (opening hours, links and more details from
-            OpenStreetMap). Double-tap removes the marker, dragging moves
-            it.</li>
-        <li>Under <strong>Search</strong> you can look for places and set
-            them as markers.</li>
-        <li><strong>“Search for things nearby”</strong> finds e.g. drinking
-            water, supermarkets, huts, viewpoints, railway stations or car
-            parks around the map centre (up to 15 km, depending on the map
-            view). If several results overlap, one marker shows the number;
-            tap it to fan them out.</li>
+            lookup”</strong> with opening hours, links and further
+            details from OpenStreetMap. A double tap removes the marker,
+            dragging moves it.</li>
+        <li>Places found under <strong>Search</strong> are set as
+            markers.</li>
+        <li><strong>“Search for things nearby”</strong> finds categories such
+            as drinking water, supermarkets, huts, viewpoints, stations or
+            car parks around the map centre, within up to 15 km depending on
+            the map view. Overlapping results are combined into one marker
+            with a count, a tap on it spreads them out.</li>
       </ul>
     </section>
 
     <section id="en-offline">
-      <h2>Using it offline</h2>
+      <h2>Use without an internet connection</h2>
       <p>
-        After the first visit, the Navigator and the viewer also work without
-        internet (the viewer for <code>.tourpack</code> files you open). Map tiles you have looked at in the Navigator are stored on
-        your device (can be switched off under <strong>More options →
-        Offline maps</strong>). If a tile is missing at the current zoom
-        level, the map shows an enlarged, coarser tile that is stored
-        instead.
+        After the first visit, navigator and viewer also work without an
+        internet connection, the viewer for <code>.tourpack</code> files
+        already opened. Map sections displayed in the navigator are cached
+        on the device (can be disabled under <strong>More options → Offline
+        maps</strong>). If a section is missing at the selected zoom level, a
+        coarser cached section is shown enlarged.
       </p>
       <p>
-        Tip: before a tour with poor reception, go through the route once in
-        the Navigator at the zoom levels you will need. Route calculation,
-        place search and place lookup still need an internet connection.
+        Before tours in areas with poor reception, viewing the route once in
+        the navigator at the zoom levels needed later is advisable. Route
+        calculation, place search and place lookup still require an
+        internet connection. Complete offline use is provided by the Android
+        application.
       </p>
     </section>
 
     <section id="en-tourpack">
-      <h2>TourPacks in detail</h2>
+      <h2>The TourPack format</h2>
       <p>
         A <strong>TourPack</strong> is a single file with the extension
-        <code>.tourpack</code> — technically a <strong>ZIP file</strong> with a
-        fixed structure. This way a tour can be saved, sent and shared as a
-        single file.
+        <code>.tourpack</code>. Technically it is a <strong>ZIP
+        archive</strong> with a fixed structure, so that a tour can be stored
+        and passed on as one file.
       </p>
-      <h3>Contents</h3>
+      <h3>Content</h3>
       <ul>
-        <li>the <strong>route</strong> as a line, with elevations if
+        <li>the <strong>route</strong> as a line, with elevation values where
             available,</li>
         <li><strong>waypoints</strong> with name, coordinates, notes and
             images,</li>
-        <li>a <strong>description</strong> in Markdown format,</li>
+        <li>a <strong>description</strong> in Markdown,</li>
         <li><strong>title, activity, difficulty, tags, region and
             place</strong>,</li>
         <li><strong>general images</strong> with captions and a
             <strong>cover image</strong>,</li>
         <li>technical <strong>metadata</strong> such as creation date, format
-            version and a unique ID.</li>
+            version and a unique identifier.</li>
       </ul>
       <h3>File structure</h3>
       <ul>
-        <li><code>mimetype</code> — format identifier,</li>
-        <li><code>manifest.json</code> — ID, title, creation date, format
-            version,</li>
-        <li><code>route.json</code> — all structured data of the tour,</li>
-        <li><code>geometry.geojson</code> — the route as GeoJSON,</li>
-        <li><code>description.md</code> — the description,</li>
-        <li><code>media/images/…</code> — the images.</li>
+        <li><code>mimetype</code>: format identifier,</li>
+        <li><code>manifest.json</code>: identifier, title, creation date,
+            format version,</li>
+        <li><code>route.json</code>: structured tour data,</li>
+        <li><code>geometry.geojson</code>: route as GeoJSON,</li>
+        <li><code>description.md</code>: description,</li>
+        <li><code>media/images/…</code>: images.</li>
       </ul>
       <p>
-        The format can be extended without making older files invalid;
-        missing fields are filled in when a file is opened.
+        The format can be extended without invalidating older files. Missing
+        fields are completed when a file is opened. A complete specification
+        is part of the <a href="https://github.com/Andromeda1170/Andromeda-Explorer#the-tourpack-format" target="_blank" rel="noopener">source code</a>.
       </p>
     </section>
 
     <section id="en-create">
-      <h2>Creating a TourPack</h2>
+      <h2>Creating TourPacks</h2>
       <p>
         The <strong>TourPack editor</strong> creates new
-        <code>.tourpack</code> files; existing ones can be loaded and edited.
+        <code>.tourpack</code> files and edits existing ones.
       </p>
       <ol>
-        <li><strong>Load the route</strong> via “Import GPX”.</li>
+        <li>Load the <strong>route</strong> with “Import GPX”.</li>
         <li><strong>Basic data:</strong> title, activity, estimated duration
-            and whether the tour is suitable for road bikes.</li>
-        <li><strong>Detect region automatically:</strong> region, district,
-            municipality and place from the start, middle and end point.</li>
-        <li><strong>Difficulty and tags:</strong> stars for difficulty,
-            technique and fitness, plus a short assessment and keywords.</li>
-        <li><strong>Description</strong> in Markdown (headings, bold, italic,
-            lists, links).</li>
-        <li>Set <strong>waypoints</strong> on the map, move and reorder them
-            and add notes and images.</li>
-        <li>Add <strong>images</strong> and mark one as the cover image.</li>
-        <li><strong>Save</strong> downloads the finished
-            <code>.tourpack</code> file; <strong>Upload</strong> submits it
-            for publication. Tours of new accounts are briefly looked over before
-            release; all tours are published under the
-            <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.en" target="_blank" rel="noopener">CC BY-SA 4.0</a>
+            and road-bike suitability.</li>
+        <li><strong>Region:</strong> region, district, municipality and place
+            are determined from start, middle and end point.</li>
+        <li><strong>Difficulty and tags:</strong> ratings of overall
+            difficulty, technique and fitness with one to five stars, a short
+            assessment and keywords.</li>
+        <li><strong>Description</strong> in Markdown with headings,
+            emphasis, lists and links.</li>
+        <li>Set, move and order <strong>waypoints</strong> on the map and add
+            notes and images.</li>
+        <li>Add <strong>images</strong> and select one as cover image.</li>
+        <li><strong>Save</strong> downloads the <code>.tourpack</code> file,
+            <strong>Upload</strong> submits it for publication. Tours of new
+            accounts are reviewed before release. All tours are published
+            under the
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>
             licence.</li>
       </ol>
     </section>
@@ -864,10 +865,10 @@
       <h2>Language and night mode</h2>
       <p>
         The interface is available in <strong>German</strong> and
-        <strong>English</strong>. On your first visit it follows your
-        browser’s language setting; you can switch it at the top right next
-        to night mode on a desktop, and in the menu or the options on a phone.
-        Tours stay in the language they were written in.
+        <strong>English</strong>. On the first visit it follows the language
+        setting of the browser. It is switched at the top right next to the
+        night mode on the desktop, and in the menu or the options on a phone.
+        Tours remain in the language in which they were written.
       </p>
       <p>
         <strong>Night mode</strong> (🌙) applies to all pages.
@@ -877,25 +878,25 @@
     <section id="en-source">
       <h2>Source code</h2>
       <p>
-        The entire source code of Andromeda-Explorer – the website, the
-        server services and the BRouter profiles – is licensed under the
-        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPLv3</a>.
-        It may be used, modified and shared, including commercially, as long
-        as derived works are published under the same licence together with
-        their source code.
+        The source code of Andromeda-Explorer, comprising website, Android
+        application, server services and BRouter profiles, is licensed under
+        the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPLv3</a>.
+        It may be used, modified and distributed, including commercially,
+        provided that derived works are published under the same licence
+        together with their source code.
       </p>
       <p>
-        This does not cover the map data (© OpenStreetMap contributors, ODbL),
-        the BRouter routing software (its own licence) or the content of the
-        tours (CC BY-SA 4.0, see <a href="rechtliches.html">Legal information</a>).
+        Excluded are the map data (© OpenStreetMap contributors, ODbL), the
+        routing software BRouter (MIT licence) and the content of the tours
+        (CC BY-SA 4.0, see <a href="rechtliches.html">Legal information</a>).
       </p>
       <div class="note" style="margin-top: 20px;">
         <strong>Source code on GitHub</strong><br>
-        The source code, including a guide for setting up your own server, is
-        publicly available on GitHub:
+        The source code and the documentation for operating an own server are
+        publicly accessible.
         <br><br>
         <a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener" style="display: inline-block; background: var(--primary); color: white; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: bold; margin-top: 5px;">
-          GitHub: Andromeda-Explorer-Web
+          GitHub: Andromeda-Explorer
         </a>
       </div>
     </section>
@@ -903,24 +904,22 @@
     <section id="en-support">
       <h2>Supporting the project</h2>
       <p>
-        Andromeda-Explorer is a private hobby project. It is free, has no
-        ads and no tracking, and needs no account to use. That
-        is not going to change.
+        Andromeda-Explorer is a private, non-commercial project. It is free
+        of charge, contains neither advertising nor tracking and can be used
+        without an account.
       </p>
       <p>
-        There are running costs nonetheless, mainly for the server that
-        does the route calculation, tour search and map data. If you would
-        like to support the project, you can make a small contribution via
-        Ko-fi — one-off and without signing up. All features of course stay
-        free for everyone.
+        Running costs arise mainly for the server that provides route
+        calculation, tour search and map data. A voluntary contribution is
+        possible via Ko-fi, as a one-off payment and without registration.
+        The range of functions does not depend on it.
+      </p>
+      <p>
+        Published tours and bug reports are equally helpful.
       </p>
       <div class="note" style="margin-top: 20px;">
-        <strong>Thank you!</strong><br>
-        Even without a donation it helps a lot to publish your own tours as
-        TourPacks, report bugs or recommend Andromeda-Explorer to others.
-        <br><br>
         <a href="https://ko-fi.com/andromeda1170" target="_blank" rel="noopener" style="display: inline-block; background: var(--primary); color: white; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: bold; margin-top: 5px;">
-          ❤️ Support on Ko-fi
+          Contribute via Ko-fi
         </a>
       </div>
     </section>
