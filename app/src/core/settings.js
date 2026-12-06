@@ -4,7 +4,6 @@ export const DEFAULT_MANIFEST = "https://andromeda-explorer.com/maps/manifest.js
 
 const DEFAULTS = {
   manifestUrl: DEFAULT_MANIFEST,   // Kartenquelle (erweiterte Einstellungen)
-  onlineFallback: false,           // Online-Karte, wo keine Offline-Karte installiert ist (beim ersten Start gefragt)
   mapUpdateHint: true,             // Hinweis auf der Karte, wenn es eine neuere Grundkarte gibt
   hillshade: true,                 // Schummerung aus den Höhendaten
   contours: true,                  // Höhenlinien (im Gerät aus den Höhendaten berechnet)

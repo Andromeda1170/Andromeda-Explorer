@@ -5,6 +5,7 @@
  *  1. BRouter-Profilvorlagen aus ../services/profiles (wie am Server)
  *  2. Schriften (Glyphen) für die Kartenbeschriftung
  *  3. Kartensymbole (Sprites) für den Protomaps-Kartenstil
+ *  4. grobe Übersichtskarte (vendor/overview, siehe build-overview.mjs)
  *
  * Schriften und Sprites liegen im Repo unter vendor/basemaps-assets und
  * werden beim Bauen nur kopiert, ohne Internet (wichtig für F-Droid).
@@ -63,6 +64,17 @@ async function copyVendor() {
   console.log("Schriften und Sprites kopiert");
 }
 
+// Übersichtskarte (Länder, Grenzen, Namen) für Gebiete ohne Offline-Karte
+async function copyOverview() {
+  const src = join(ROOT, "vendor", "overview", "overview.geojson");
+  if (!(await exists(src))) {
+    throw new Error("vendor/overview/overview.geojson fehlt: mit scripts/build-overview.mjs erzeugen und einchecken.");
+  }
+  await mkdir(PUBLIC, { recursive: true });
+  await copyFile(src, join(PUBLIC, "overview.geojson"));
+  console.log("Übersichtskarte kopiert");
+}
+
 // Schon geladene Dateien aus public/ übernehmen, statt sie neu zu laden
 async function adoptFromPublic() {
   for (const dir of ["fonts", "sprites"]) {
@@ -106,4 +118,5 @@ if (process.argv.includes("--fetch")) {
   await fetchSprites();
 }
 await copyVendor();
+await copyOverview();
 console.log("Fertig.");

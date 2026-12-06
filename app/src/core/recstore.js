@@ -5,6 +5,7 @@
  * den Höhendaten|null]; Abschnitte (segs) entstehen durch Pausen. */
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { isSafeId, safeText } from "./safe.js";
+import { toast } from "./ui.js";
 
 const KEY = "ae.recs";
 const DIR = "recordings";
@@ -14,7 +15,7 @@ function read() {
   try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 function write(list) {
-  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { toast("Speichern fehlgeschlagen: Der App-Speicher ist voll. Nicht mehr benötigte Routen, Orte oder Aufnahmen entfernen.", "error"); }
   listeners.forEach(fn => { try { fn(); } catch {} });
 }
 

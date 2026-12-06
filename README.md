@@ -56,6 +56,11 @@ For regions not offered by a server, the same files can be produced on a
 personal computer (see [docs/MAP-LOCAL.md](docs/MAP-LOCAL.md)) and added in the
 application under *More → Settings → Advanced → Custom map segments*.
 
+Outside installed tiles, the application shows a coarse overview map with
+countries, national borders and country names. It is shipped with the
+application (`app/vendor/overview/`, derived from Natural Earth 1:110 million,
+public domain) and needs no download.
+
 ### Map display
 
 The map is rendered with [MapLibre GL JS](https://maplibre.org) directly from
@@ -144,7 +149,11 @@ large gaps between consecutive points are flagged, because the line between
 them does not follow any path. GPX files, TourPacks and plan files opened
 from other applications through the Android sharing function are recognised
 by their content. For GPX files, a choice between re-planning in the planner
-and direct navigation is offered.
+and direct navigation is offered. Links of the website can be pasted under
+*More → Open link*: route planner links (`routing.html?r=…`) open the route
+with profile, parameters and waypoints in the planner, tour links
+(`/tourpack/<id>/` or `tourpack-viewer.html?open=<id>`) open the tour, provided
+it comes from a known tour host.
 
 ### Recordings
 
@@ -179,9 +188,8 @@ exclusively on the device. They can be exported into a single file and imported
 on another device, entries already present are skipped and the account is
 never included. The application contains no advertising, no analytics and no
 third-party libraries that transmit data. Network connections are made only to
-the map catalogue, to the selected tour host, to the OpenStreetMap tile server
-when the online map is enabled, and to the server for explicitly requested
-place searches.
+the map catalogue, to the selected tour host and to the server for explicitly
+requested place searches.
 
 ---
 
@@ -294,6 +302,7 @@ v3.0, see [LICENSE](LICENSE).
 - Routing: [BRouter](https://github.com/abrensch/brouter) by Arndt Brenschede and contributors (MIT), version 1.7.9 included as source in `third_party/brouter/`
 - Base map schema and style: [Protomaps](https://protomaps.com), built with [Planetiler](https://github.com/onthegomap/planetiler)
 - Elevation data: [Mapterhorn](https://mapterhorn.com) and its sources
+- Overview map in the application: [Natural Earth](https://www.naturalearthdata.com) (public domain)
 - Map display: [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), [PMTiles](https://github.com/protomaps/PMTiles)
 - Application framework: [Capacitor](https://capacitorjs.com) (MIT)
 - Geocoding: [Nominatim](https://nominatim.org), points of interest on the website: [Overpass API](https://overpass-api.de)

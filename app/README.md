@@ -24,6 +24,7 @@ app/
     web.js                  substitute for development in the browser
   scripts/                  asset preparation, version transfer to Android, cleanup
   vendor/basemaps-assets/   fonts and map sprites (Protomaps)
+  vendor/overview/          overview map shown outside installed tiles (Natural Earth 1:110 million)
   android/                  Android project, generated once by Capacitor and kept in the repository
 ```
 
@@ -51,11 +52,29 @@ Studio. Changes to Java files additionally require *Build → Clean Project*.
 
 Apart from the npm and Gradle dependencies, the build requires no network
 access: BRouter is compiled from `third_party/brouter`, fonts and sprites are
-contained in `vendor/basemaps-assets`.
+contained in `vendor/basemaps-assets`, the overview map in `vendor/overview`.
+The overview map is regenerated with
+`node scripts/build-overview.mjs ne_110m_admin_0_countries.geojson` from the
+Natural Earth GeoJSON file (land, national borders as shared edges, country
+names in German and English, coordinates rounded to 0.01°).
 
 The version is maintained in `package.json` and in `APP_VERSION` in
 `src/screens/more.js`. The `versionCode` is derived as
-major × 1 000 000 + minor × 1 000 + patch, so 0.11.109 → 11109.
+major × 1 000 000 + minor × 1 000 + patch, so 0.12.3 → 12003.
+
+## Release build
+
+Installation files for distribution are built in Android Studio with
+*Build → Generate Signed App Bundle or APK → APK*, variant `release`. The
+signing key (`.jks`) is kept outside the repository and backed up
+separately. Android installs updates only if they are signed with the same
+key, so every published version has to use this key. Losing it means that
+users can only switch to a new key by uninstalling, which deletes all data
+stored in the application.
+
+The SHA-256 fingerprint of the signing certificate is printed by
+`keytool -list -v -keystore <file>.jks` and can be published together with
+the checksum of the APK (`sha256sum`), so that downloads can be verified.
 
 ## Testing
 

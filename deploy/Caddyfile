@@ -80,6 +80,14 @@ andromeda-explorer.com {
 		}
 	}
 
+	# --- App-Download: richtiger Typ, damit Android die Datei als App erkennt
+	handle /downloads/*.apk {
+		header Content-Type "application/vnd.android.package-archive"
+		header Content-Disposition "attachment"
+		root * /opt/andromeda/www
+		file_server
+	}
+
 	# --- statische Website --------------------------------------------
 	handle {
 		root * /opt/andromeda/www

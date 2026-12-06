@@ -148,6 +148,7 @@ body:not(.on-map) .banner { display: none; }
 .screen, .sub { position: absolute; inset: 0; background: var(--bg); overflow-y: auto; z-index: 5; padding-top: var(--safe-top);
   overscroll-behavior: contain; }   /* am Ende nicht in die Umgebung weiterscrollen (Seite samt Kopf rutschte hoch) */
 .sub { z-index: 6; }
+.screen.sub-open { overflow: hidden; overflow: clip; }   /* clip: auch nicht per Programm/Fokus scrollbar */
 .screen-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 8px; position: sticky; top: 0; background: var(--bg); z-index: 1; }
 .screen-head h1 { margin: 0; font-size: 22px; flex: 1; }
 .back, .head-btn { border: 0; background: none; font-size: 28px; line-height: 1; padding: 0 8px 4px 0; color: var(--primary); }

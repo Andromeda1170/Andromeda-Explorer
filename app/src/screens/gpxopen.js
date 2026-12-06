@@ -12,6 +12,8 @@
  * ============================================================ */
 import { $, toast, openSheet, closeSheet, escapeHtml, fmtKm } from "../core/ui.js";
 import { ACTIVITIES } from "../core/routing.js";
+import { parseLink } from "../core/linkopen.js";
+import { openRemote } from "./tourview.js";
 
 let ctx = null;
 
@@ -122,8 +124,39 @@ function startGpxNav(g, act, reverse) {
   });
 }
 
+/* Mehr → Link öffnen: Routenplaner-Link → Planer, Tour-Link → Tour-Ansicht */
+function linkSheet() {
+  openSheet({
+    title: "Link öffnen",
+    html: `<p class="muted">Link aus dem Routenplaner der Website oder Link zu einer Tour.</p>
+      <label class="field"><span>Link</span><input type="url" id="openLinkInput" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="note warn" id="openLinkErr" hidden></p>`,
+    actions: [
+      { label: "Abbrechen", onClick: closeSheet },
+      { label: "Öffnen", primary: true, onClick: openLink },
+    ],
+  });
+  const inp = $("openLinkInput");
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); openLink(); } });
+  setTimeout(() => inp.focus(), 50);
+}
+async function openLink() {
+  const inp = $("openLinkInput"), err = $("openLinkErr");
+  if (!inp) return;
+  let r;
+  try { r = parseLink(inp.value); } catch (e) {
+    err.textContent = e.message || String(e);
+    err.hidden = false;
+    return;
+  }
+  closeSheet();
+  if (r.kind === "plan") await ctx.plan.openPlanFile(r.text);
+  else await openRemote({ id: r.id, host: r.host, version: null });
+}
+
 export function initGpxOpen(c) {
   ctx = c;
+  $("moreOpenLink").addEventListener("click", linkSheet);
   const input = $("gpxNavFile");
   $("moreGpxNav").addEventListener("click", () => input.click());
   input.addEventListener("change", async () => {

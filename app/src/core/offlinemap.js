@@ -10,8 +10,8 @@
  *   aecontour://{z}/{x}/{y}  Höhenlinien, im Gerät aus den Höhendaten berechnet
  * Für jede angefragte Kachel wird das installierte Paket gesucht, das
  * sie abdeckt; die PMTiles-Datei wird über das native Plugin gelesen.
- * Fehlt ein Paket, bleibt die Kachel leer — darunter liegt (wenn
- * erlaubt) die Online-Karte als Notlösung, sonst ein neutraler Grund.
+ * Fehlt ein Paket, bleibt die Kachel leer. Darunter liegt die grobe
+ * Übersichtskarte (Länder, Grenzen, Namen), die fix in der App steckt.
  * ============================================================ */
 import maplibregl from "maplibre-gl";
 import { PMTiles } from "pmtiles";
@@ -19,6 +19,7 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 import { Tiles } from "andromeda-native";
 import { availableNames as installedNames, pathFor, onPackagesChange, hasKind } from "./packages.js";
 import { tileBounds, xyzBounds, boundsIntersect } from "./tilemath.js";
+import { uiLang } from "./i18n-start.js";
 import { getSettings, setSetting } from "./settings.js";
 import { toast } from "./ui.js";
 import { contourTile, decodeTerrarium, CONTOUR_MINZOOM, CONTOUR_MAXZOOM } from "./contours.js";
@@ -270,7 +271,8 @@ export const POI_LAYERS = ["poi"];
 const num = k => ["coalesce", ["get", k], 0];
 /* Wege mit access=no|private: Protomaps legt sie erst ab Zoom 15 in die Karte,
  * unsere Grundkarte endet bei 14 → kommen aus der Wege-Ebene (prv=1). Gezeichnet
- * wie die öffentlichen Gegenstücke, Straßen etwas grauer. */
+ * wie die öffentlichen Gegenstücke, aber grau und schmäler, und unter den
+ * öffentlichen Straßen (an Einmündungen sonst über Landes- und Bundesstraßen). */
 const PRV = ["all", ["==", num("prv"), 1], ["!=", num("acc"), 1]];
 const PRV_PATHS = ["path", "footway", "bridleway", "steps", "cycleway"];
 const hwIn = list => ["in", ["get", "hw"], ["literal", list]];
@@ -385,9 +387,10 @@ function overlayLayers(s) {
   const sacOverWidth = ["interpolate", ["linear"], ["zoom"], 11, 0.5, 13, 1, 16, 1.7];
   const round = { "line-cap": "round", "line-join": "round" };
   return {
+    // Privatwege: auf Höhe der Protomaps-Pfade, unter allen öffentlichen Straßen
+    prv: privateWayLayers(T),
     // unter allen Beschriftungen
     lines: [
-      ...privateWayLayers(T),
       {
         // Forstweg in schlechtem Zustand (tracktype grade4/5, smoothness very_bad
         // und schlechter): ohne braunen Rand — deckt die Grundkarte genau ab
@@ -724,18 +727,18 @@ function privateWayLayers(T) {
   const zw = stops => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops];
   return [
     { id: "prv-road-casing", type: "line", ...T, minzoom: 13, filter: PRV_ROAD, layout: round,
-      paint: { "line-color": "#d3cec6", "line-width": zw([13, 1.4, 15, 3.2, 18, 9]) } },
+      paint: { "line-color": "#d4d1cc", "line-width": zw([13, 1.1, 15, 2.6, 18, 7]) } },
     { id: "prv-road", type: "line", ...T, minzoom: 13, filter: PRV_ROAD, layout: round,
-      paint: { "line-color": "#f5f3ef", "line-width": zw([13, 0.7, 15, 2.2, 18, 7.4]) } },
+      paint: { "line-color": "#e9e7e3", "line-width": zw([13, 0.5, 15, 1.7, 18, 5.6]) } },
     { id: "prv-track-casing", type: "line", ...T, minzoom: 13, filter: PRV_TRACK, layout: round,
-      paint: { "line-color": "#cdbf9f", "line-width": zw(TRACK_CASING_W) } },
+      paint: { "line-color": "#d2cdc3", "line-width": zw(TRACK_CASING_W) } },
     { id: "prv-track", type: "line", ...T, minzoom: 13, filter: PRV_TRACK, layout: round,
-      paint: { "line-color": "#fbf8ef", "line-width": zw([12, 0.4, 14, 1, 16, 2.2, 18, 4.6]) } },
+      paint: { "line-color": "#eeece7", "line-width": zw([12, 0.4, 14, 1, 16, 2.2, 18, 4.6]) } },
     { id: "prv-path-base", type: "line", ...T, minzoom: 13, filter: PRV_PATH, layout: round,
-      paint: { "line-color": "#ffffff", "line-opacity": 0.9, "line-width": zw([13, 1.2, 15, 2, 18, 3.8]) } },
+      paint: { "line-color": "#f2f1ee", "line-opacity": 0.8, "line-width": zw([13, 1.1, 15, 1.8, 18, 3.4]) } },
     { id: "prv-path", type: "line", ...T, minzoom: 13, filter: PRV_PATH, layout: { "line-join": "round" },
-      paint: { "line-color": ["match", ["get", "hw"], "cycleway", "#6d9bd3", "#dc8ea2"],
-        "line-width": zw([13, 0.8, 15, 1.3, 18, 2.4]), "line-dasharray": [2.5, 1.6] } },
+      paint: { "line-color": ["match", ["get", "hw"], "cycleway", "#a9b8c9", "#c4adb3"],
+        "line-width": zw([13, 0.7, 15, 1.1, 18, 2]), "line-dasharray": [2.5, 1.6] } },
   ];
 }
 
@@ -849,6 +852,52 @@ function adjustNature(basemap) {
   return out;
 }
 
+/* ---------- Übersichtskarte ----------
+ * public/overview.geojson (aus vendor/overview, Natural Earth 1:110 Mio.):
+ * k = "l" Landflächen, "b" Staatsgrenzen, "n" Ländernamen (de, en, Rang r,
+ * Lage x/y). Liegt unter der Grundkarte: wo ein Paket installiert ist,
+ * deckt dessen Landfläche sie zu. Ländernamen dort ausblenden, damit sie
+ * die Beschriftung der Offline-Karte nicht verdrängen. */
+const FLAVOR = namedFlavor("light");
+const OVERVIEW_COLORS = { earth: FLAVOR.earth || "#e2dfda", water: FLAVOR.water || "#80deea" };
+
+function overviewName() {
+  return uiLang() === "en" ? ["coalesce", ["get", "en"], ["get", "de"]] : ["coalesce", ["get", "de"], ["get", "en"]];
+}
+
+function overviewLabelFilter() {
+  const boxes = installedNames().map(tileBounds).filter(Boolean).map(([w, s, e, n]) =>
+    ["all", [">=", ["get", "x"], w], ["<", ["get", "x"], e], [">=", ["get", "y"], s], ["<", ["get", "y"], n]]);
+  const isName = ["==", ["get", "k"], "n"];
+  return boxes.length ? ["all", isName, ["!", ["any", ...boxes]]] : isName;
+}
+
+function overviewLayers() {
+  return [
+    { id: "overview-land", type: "fill", source: "overview", filter: ["==", ["get", "k"], "l"],
+      paint: { "fill-color": OVERVIEW_COLORS.earth } },
+    { id: "overview-border", type: "line", source: "overview", filter: ["==", ["get", "k"], "b"],
+      layout: { "line-join": "round" },
+      paint: { "line-color": "#7d5a8c", "line-opacity": 0.6,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.5, 5, 1, 8, 1.4] } },
+    { id: "overview-label", type: "symbol", source: "overview", filter: overviewLabelFilter(), maxzoom: 7,
+      layout: {
+        "text-field": overviewName(), "text-font": ["Noto Sans Medium"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 1, ["match", ["get", "r"], [1, 2], 11, 9], 5, ["match", ["get", "r"], [1, 2], 15, 12]],
+        "text-max-width": 7, "symbol-sort-key": ["get", "r"], "text-padding": 4,
+      },
+      paint: { "text-color": "#5b5560", "text-halo-color": "rgba(255,255,255,0.85)", "text-halo-width": 1.2 } },
+  ];
+}
+
+function updateOverview(map) {
+  try {
+    if (!map.getLayer("overview-label")) return;
+    map.setFilter("overview-label", overviewLabelFilter());
+    map.setLayoutProperty("overview-label", "text-field", overviewName());
+  } catch (e) { console.warn("Übersichtskarte", e); }
+}
+
 /* Ids aller Ebenen, die aus buildStyle stammen (Grundkarte, Wege-Ebene …);
  * alles andere sind später hinzugefügte Ebenen (Routen, Markierungen) */
 const BASE_IDS = new Set();
@@ -897,6 +946,10 @@ export function buildStyle({ overlays = true } = {}) {
   if (waterIdx < 0) waterIdx = basemap.length;
   basemap.splice(waterIdx, 0, ...under);
   if (overlays) {
+    // Privatwege vor die eigenen Forstweg-/Pfadebenen (Höhe der Protomaps-Pfade)
+    let prvIdx = basemap.findIndex(l => l.id === "ae-track-casing");
+    if (prvIdx < 0) prvIdx = basemap.findIndex(l => l.type === "symbol");
+    basemap.splice(prvIdx < 0 ? basemap.length : prvIdx, 0, ...ov.prv);
     // Wege und Routen über den Straßen, aber unter allen Beschriftungen
     let symIdx = basemap.findIndex(l => l.type === "symbol");
     if (symIdx < 0) symIdx = basemap.length;
@@ -904,12 +957,7 @@ export function buildStyle({ overlays = true } = {}) {
   }
 
   const sources = {
-    online: {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      tileSize: 256, maxzoom: 19,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    },
+    overview: { type: "geojson", data: base + "overview.geojson", attribution: "Natural Earth" },
     protomaps: {
       type: "vector", tiles: ["aemap://{z}/{x}/{y}"], maxzoom: 14,
       attribution: ATTRIBUTION,
@@ -933,12 +981,8 @@ export function buildStyle({ overlays = true } = {}) {
     sprite: base + "sprites/v4/light",
     sources,
     layers: [
-      { id: "background", type: "background", paint: { "background-color": "#e9e7e2" } },
-      {
-        id: "online", type: "raster", source: "online",
-        layout: { visibility: vis(s.onlineFallback) },
-        paint: { "raster-saturation": -0.15 },
-      },
+      { id: "background", type: "background", paint: { "background-color": OVERVIEW_COLORS.water } },
+      ...overviewLayers(),
       ...basemap,
     ],
   };
@@ -972,6 +1016,9 @@ export function createMap(container, opts = {}) {
     return addLayer(layer, before);
   };
   map.once("load", () => { map.__aeReady = true; });
+  // Ländernamen der Übersichtskarte: Sprache und installierte Pakete
+  onPackagesChange(() => updateOverview(map));
+  window.addEventListener("andromeda:langchange", () => updateOverview(map));
   // Markierungszeichen und Nummernschilder erst bei Bedarf zeichnen
   // Wegzeichen und Nummernschilder: beim Tag/Nacht-Wechsel neu zeichnen (darkmodechange)
   ICON_MAKERS.set("osmc:", id => nightCanvas(drawOsmc(id.slice(5), 36)));
@@ -1011,7 +1058,7 @@ export function createMap(container, opts = {}) {
   // Fehlende Kacheln sind normal (keine Offline-Karte, kein Netz) — nicht ins Log
   map.on("error", e => {
     const msg = String(e?.error?.message || e?.error || "");
-    if (/keine Höhendaten|ungültige Kachel|Failed to fetch|NetworkError|tile\.openstreetmap/i.test(msg)) return;
+    if (/keine Höhendaten|ungültige Kachel|Failed to fetch|NetworkError/i.test(msg)) return;
     console.warn("Karte:", msg);
   });
   return map;
@@ -1020,7 +1067,6 @@ export function createMap(container, opts = {}) {
 export function applyMapSettings(map) {
   const s = getSettings();
   if (!map.isStyleLoaded()) { map.once("idle", () => applyMapSettings(map)); return; }
-  if (map.getLayer("online")) map.setLayoutProperty("online", "visibility", vis(s.onlineFallback));
   for (const [key, ids] of Object.entries(LAYER_GROUPS)) {
     for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis(s[key]));
   }

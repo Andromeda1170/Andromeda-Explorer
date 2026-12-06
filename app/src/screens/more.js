@@ -15,7 +15,7 @@ import { openSheet, closeSheet } from "../core/ui.js";
 import { onFoldersChange } from "../core/listtools.js";
 import { listHosts, selectedHost, selectHost, addHost, removeHost, hostOf } from "../core/tourhosts.js";
 
-const APP_VERSION = "0.11.109";
+const APP_VERSION = "0.12.3";
 
 export function initMore(c) {
   // Menü „Mehr“
@@ -41,7 +41,6 @@ export function initMore(c) {
     el.addEventListener("change", () => { setSetting(key, el.checked); after && after(); });
     onSettingChange(k => { if (k === key) el.checked = !!getSettings()[key]; });   // z. B. aus dem Ebenen-Menü
   };
-  bindToggle("setOnline", "onlineFallback", c.applyMapSettings);
   bindToggle("setMapUpdateHint", "mapUpdateHint", packagesChanged);
   bindToggle("setHillshade", "hillshade", c.applyMapSettings);
   bindToggle("setAutoRec", "autoRecord");

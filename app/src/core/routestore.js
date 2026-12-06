@@ -1,6 +1,7 @@
 /* Gespeicherte Planungen („Meine Routen“), lokal im Gerät */
 import { isSafeId, safeId, safeText } from "./safe.js";
 import { sanitizeNogos } from "./nogo.js";
+import { toast } from "./ui.js";
 
 const KEY = "ae.routes";
 const listeners = new Set();
@@ -9,7 +10,9 @@ function load() {
   try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v.filter(r => r && isSafeId(r.id)) : []; } catch { return []; }
 }
 function save(list) {
-  localStorage.setItem(KEY, JSON.stringify(list));
+  // Speicher voll: melden und abbrechen, damit nichts als gespeichert gilt
+  try { localStorage.setItem(KEY, JSON.stringify(list)); }
+  catch (e) { toast("Speichern fehlgeschlagen: Der App-Speicher ist voll. Nicht mehr benötigte Routen, Orte oder Aufnahmen entfernen.", "error"); throw e; }
   listeners.forEach(fn => { try { fn(); } catch {} });
 }
 

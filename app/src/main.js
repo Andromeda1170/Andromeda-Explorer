@@ -113,9 +113,26 @@ function showTab(tab) {
   updateBanner();
 }
 
+/* Unterseiten liegen in ihrem Bildschirm (.screen). Solange eine offen ist,
+ * darf dieser nicht mitscrollen: sonst verrutscht die Unterseite (etwa wenn
+ * Android ein Auswahlfeld beim Antippen in den sichtbaren Bereich schiebt)
+ * und darunter erscheint der Bildschirm. */
+function lockParent(el, on) {
+  const p = el.parentElement && el.parentElement.closest(".screen");
+  if (!p) return;
+  if (on) {
+    if (!p.classList.contains("sub-open")) { p.dataset.keepScroll = String(p.scrollTop); p.scrollTop = 0; }
+    p.classList.add("sub-open");
+  } else if (!p.querySelector(":scope > .sub:not([hidden])")) {
+    p.classList.remove("sub-open");
+    p.scrollTop = +p.dataset.keepScroll || 0;
+  }
+}
+
 function openSub(name, arg) {
   const el = $(`sub-${name}`);
   el.hidden = false;
+  lockParent(el, true);
   subStack.push(name);
   if (name === "tiles") showTilesScreen(arg);
   if (name === "places") onPlacesShown();
@@ -126,7 +143,7 @@ function openSub(name, arg) {
 
 function closeSub() {
   const name = subStack.pop();
-  if (name) $(`sub-${name}`).hidden = true;
+  if (name) { const el = $(`sub-${name}`); el.hidden = true; lockParent(el, false); }
 }
 
 function openTiles(name) {

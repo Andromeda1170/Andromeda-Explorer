@@ -1024,7 +1024,8 @@ function render() {
 
   const info = $("planInfo");
   const n = state.points.length;
-  const title = state.savedName ? `<div class="plan-title">📌 ${escapeHtml(state.savedName)}</div>` : "";
+  // 📌 nur für gespeicherte Routen, sonst (Plandatei) nur der Name
+  const title = state.savedName ? `<div class="plan-title">${state.savedId ? "📌 " : ""}${escapeHtml(state.savedName)}</div>` : "";
   if (state.missing && state.missing.length) {
     const m = getManifest();
     const rows = state.missing.map(name => {
@@ -1753,12 +1754,12 @@ export async function openPlanFile(text) {
     const mine = +standardOptions(state.activity).SAC_scale_limit, theirs = +opts().SAC_scale_limit;
     if (isFoot() && theirs > mine) {
       openSheet({
-        title: `„${d.name}“`,
+        title: d.name ? `„${d.name}“` : "Route",
         html: `<p class="note warn">Dieser Plan erlaubt Wege bis <b>T${theirs}</b>, die eigene Standard-Grenze ist T${mine}.</p>
           <p class="muted">Die Route wird mit den Parametern des Plans berechnet. Ändern lässt sich das im Planer unter „Parameter“.</p>${d.note ? `<p class="muted">${escapeHtml(d.note)}</p>` : ""}`,
         actions: [{ label: "OK", primary: true, onClick: closeSheet }],
       });
-    } else toast(d.note || `„${d.name}“ geöffnet`);
+    } else toast(d.note || (d.name ? `„${d.name}“ geöffnet` : "Route geöffnet"));
   };
   if (state.points.length && !state.savedId && !same) {
     openSheet({

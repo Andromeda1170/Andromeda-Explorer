@@ -36,7 +36,7 @@ const HELP_DE = `
 <h3 id="h-de-offline">Offline-Karten</h3>
 <p>Unter <b>Mehr → Offline-Karten</b> ist die Weltkarte in Felder von je 5 Grad Länge und Breite unterteilt. Durch Antippen lässt sich ein Feld herunterladen. Jedes Feld umfasst die Grundkarte, Höhendaten, Wanderwege und Radrouten, die Daten für die Suche sowie die Daten für die Routenberechnung.</p>
 <p>Liegt für ein installiertes Feld eine neuere Fassung vor, erscheint ein entsprechender Hinweis auf der Karte und in der Liste. Da die Offline-Karten einen beträchtlichen Umfang aufweisen, empfiehlt sich für das Herunterladen eine WLAN-Verbindung oder eine Datenverbindung ohne Volumenbegrenzung.</p>
-<p>Fehlt für ein Gebiet die Offline-Karte, kann die App ersatzweise eine Online-Karte anzeigen (Einstellungen → „Online-Karte“). Für Planung, Suche und Navigation ist jedoch eine installierte Offline-Karte erforderlich.</p>
+<p>Für die detaillierte Karte, Suche, Routenplanung und Navigation ist eine installierte Offline-Karte erforderlich. In Gebieten ohne Offline-Karte zeigt die App nur eine grobe Übersichtskarte mit Ländern und Staatsgrenzen.</p>
 
 <h3 id="h-de-map">Karte</h3>
 <ul>
@@ -84,6 +84,7 @@ const HELP_DE = `
   <li>Für umfangreiche Listen stehen <b>Ordner</b>, eine Suchfunktion und verschiedene Sortierungen zur Verfügung (Menü ⋮).</li>
 </ul>
 <p>.tourpack-, .tourplan- und .gpx-Dateien lassen sich unmittelbar aus einer Nachricht oder E-Mail öffnen. TourPacks zudem über Mehr → TourPack-Datei öffnen.</p>
+<p><b>Mehr → Link öffnen</b> übernimmt Links der Website: Ein Link des Routenplaners öffnet die Route mit Profil, Parametern und Wegpunkten im Planer, ein Link zu einer Tour (…/tourpack/… oder tourpack-viewer.html?open=…) öffnet die Tour. Tour-Links werden nur von eingetragenen Tourhostern angenommen.</p>
 
 <h3 id="h-de-editor">TourPacks erstellen</h3>
 <p>Unter <b>Mehr → TourPacks erstellen und bearbeiten</b> entsteht aus einer Planung, einer gespeicherten Route, einer Aufnahme oder einer GPX-Datei ein TourPack mit Titel, Beschreibung, Schwierigkeitsangaben, Wegpunkten und Fotos. Fotos werden dabei verkleinert und ohne Standort- und Kameradaten gespeichert.</p>
@@ -130,7 +131,7 @@ const HELP_EN = `
 <h3 id="h-en-offline">Offline maps</h3>
 <p>Under <b>More → Offline maps</b> the world map is divided into tiles of 5 degrees of longitude and latitude each. Tapping a tile allows it to be downloaded. Each tile comprises the base map, elevation data, hiking trails and cycle routes, the search data and the data for route calculation.</p>
 <p>When a newer version is available for an installed tile, a corresponding notice appears on the map and in the list. Since the offline maps are of considerable size, a Wi-Fi connection or a data connection without a data cap is recommended for downloading.</p>
-<p>Where no offline map is installed for an area, the app can display an online map instead (Settings → “Online map”). Planning, search and navigation, however, require an installed offline map.</p>
+<p>The detailed map, search, route planning and navigation require an installed offline map. In areas without an offline map, the app shows only a coarse overview map with countries and national borders.</p>
 
 <h3 id="h-en-map">Map</h3>
 <ul>
@@ -178,6 +179,7 @@ const HELP_EN = `
   <li>For extensive lists, <b>folders</b>, a search function and several sort orders are available (menu ⋮).</li>
 </ul>
 <p>.tourpack, .tourplan and .gpx files can be opened directly from a message or email. TourPacks also via More → Open TourPack file.</p>
+<p><b>More → Open link</b> accepts links of the website: a route planner link opens the route with profile, parameters and waypoints in the planner, a link to a tour (…/tourpack/… or tourpack-viewer.html?open=…) opens the tour. Tour links are only accepted from tour hosts that have been added.</p>
 
 <h3 id="h-en-editor">Creating TourPacks</h3>
 <p>Under <b>More → Create and edit TourPacks</b>, a plan, a saved route, a recording or a GPX file becomes a TourPack with title, description, difficulty ratings, waypoints and photos. Photos are scaled down and saved without location and camera data.</p>
@@ -215,10 +217,9 @@ const LEGAL_DE = `
   <li>Kartenkatalog und Download der Offline-Karten von andromeda-explorer.com,</li>
   <li>Touren entdecken, ansehen, herunterladen und hochladen beim eingestellten Tourhoster (standardmäßig andromeda-explorer.com),</li>
   <li>Online-Suche und Ermittlung der Region einer Tour, nur auf ausdrücklichen Tipp. Die Anfrage geht über andromeda-explorer.com an OpenStreetMap (Nominatim),</li>
-  <li>die Online-Karte von OpenStreetMap, wenn „Online-Karte“ eingeschaltet ist und für die Stelle keine Offline-Karte installiert ist,</li>
   <li>„Anfahrt zum Start“ und „Auf der Website ansehen“ übergeben den Ort bzw. die Adresse an eine andere App oder den Browser.</li>
 </ul>
-<p>Dabei erfahren die Dienste technisch bedingt die IP-Adresse des Geräts und die angefragten Inhalte (Kartenausschnitt, Suchbegriff, Tour). Weitere Kennungen überträgt die App nicht.</p>
+<p>Dabei erfahren die Dienste technisch bedingt die IP-Adresse des Geräts und die angefragten Inhalte (Kartenpaket, Suchbegriff, Tour). Weitere Kennungen überträgt die App nicht.</p>
 <p><b>Konto:</b> Ein Konto besteht nur aus einem vergebenen Namen und einem geheimen Schlüssel. Es werden keine E-Mail-Adresse, kein Klarname und kein Passwort abgefragt. Gespeichert werden der Name, eine nicht umkehrbare Prüfsumme des Schlüssels, die hochgeladenen Touren samt früheren Fassungen sowie je angemeldetem Gerät eine grobe Bezeichnung und die Zeitpunkte von Anmeldung und letzter Nutzung. Ein Konto lässt sich jederzeit unter Mehr → Konto löschen. Die Touren werden dabei entfernt und nach 30 Tagen endgültig gelöscht. Konten ohne hochgeladene Tour werden nach 90 Tagen ohne Nutzung gelöscht.</p>
 <p><b>Berechtigungen:</b> Standort (Karte, Planen, Navigation, Aufnahmen) und Benachrichtigungen (laufende Navigation, Aufnahme, Downloads). Dateien wie GPX, TourPacks oder Profile öffnet und speichert die App nur über die Dateiauswahl des Systems.</p>
 
@@ -227,6 +228,7 @@ const LEGAL_DE = `
   <li>Kartendaten © OpenStreetMap-Mitwirkende, Open Database License (ODbL), Auszüge von Geofabrik</li>
   <li>Grundkarte: Protomaps (Kartenschema und Stil), gebaut mit Planetiler</li>
   <li>Höhendaten: © Mapterhorn und deren Quellen</li>
+  <li>Übersichtskarte: Natural Earth (gemeinfrei)</li>
   <li>Routenberechnung: BRouter (MIT-Lizenz)</li>
   <li>Kartenanzeige: MapLibre GL JS (BSD-3-Clause)</li>
   <li>App-Rahmen: Capacitor (MIT-Lizenz)</li>
@@ -256,10 +258,9 @@ const LEGAL_EN = `
   <li>the map catalogue and downloading offline maps from andromeda-explorer.com,</li>
   <li>discovering, viewing, downloading and uploading tours with the selected tour host (andromeda-explorer.com by default),</li>
   <li>online search and determining the region of a tour, only when explicitly tapped. The request goes via andromeda-explorer.com to OpenStreetMap (Nominatim),</li>
-  <li>the OpenStreetMap online map, when “Online map” is turned on and no offline map is installed for the area,</li>
   <li>“Directions to the start” and “View on the website” pass the place or address to another app or the browser.</li>
 </ul>
-<p>In doing so, the services technically receive the device's IP address and the requested content (map area, search term, tour). The app does not send any other identifiers.</p>
+<p>In doing so, the services technically receive the device's IP address and the requested content (map package, search term, tour). The app does not send any other identifiers.</p>
 <p><b>Account:</b> an account consists only of an assigned name and a secret key. No email address, real name or password is requested. Stored are the name, a non-reversible checksum of the key, the uploaded tours including earlier versions, and for each signed-in device a rough description and the times of sign-in and last use. An account can be deleted at any time under More → Account. Its tours are removed and permanently deleted after 30 days. Accounts without an uploaded tour are deleted after 90 days without use.</p>
 <p><b>Permissions:</b> location (map, planning, navigation, recordings) and notifications (running navigation, recording, downloads). Files such as GPX, TourPacks or profiles are opened and saved only through the system file picker.</p>
 
@@ -268,6 +269,7 @@ const LEGAL_EN = `
   <li>Map data © OpenStreetMap contributors, Open Database License (ODbL), extracts from Geofabrik</li>
   <li>Base map: Protomaps (schema and style), built with Planetiler</li>
   <li>Elevation data: © Mapterhorn and its sources</li>
+  <li>Overview map: Natural Earth (public domain)</li>
   <li>Route calculation: BRouter (MIT licence)</li>
   <li>Map display: MapLibre GL JS (BSD-3-Clause)</li>
   <li>App framework: Capacitor (MIT licence)</li>

@@ -11,6 +11,9 @@ admin-config.json
 *.pem
 *.key
 
+# App downloads (built locally, uploaded with the website)
+www/downloads/
+
 # Imprint with personal data (template: www/impressum.example.html)
 www/impressum.html
 

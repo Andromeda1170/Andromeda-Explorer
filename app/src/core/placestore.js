@@ -1,5 +1,6 @@
 /* Gespeicherte Orte mit eigenen Kategorien (im Gerät, localStorage). */
 import { isSafeId, safeId, safeText, safeEmoji } from "./safe.js";
+import { toast } from "./ui.js";
 
 const KEY = "ae.places";
 const DEFAULT_CATS = [{ id: "fav", name: "Favoriten", emoji: "⭐" }];
@@ -20,7 +21,7 @@ function load() {
 }
 let data = load();
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { toast("Speichern fehlgeschlagen: Der App-Speicher ist voll. Nicht mehr benötigte Routen, Orte oder Aufnahmen entfernen.", "error"); }
   listeners.forEach(fn => { try { fn(); } catch {} });
 }
 export function onPlacesChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }

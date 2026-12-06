@@ -5,6 +5,7 @@
  *
  * Dazu ein kleiner Index in localStorage („ae.tours“) für die Liste,
  * damit nicht jede Tour beim Öffnen der Liste gelesen werden muss. */
+import { toast } from "./ui.js";
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { writeZip } from "./zip.js";
@@ -20,7 +21,8 @@ function readIndex() {
   try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 function writeIndex(list) {
-  localStorage.setItem(KEY, JSON.stringify(list));
+  try { localStorage.setItem(KEY, JSON.stringify(list)); }
+  catch (e) { toast("Speichern fehlgeschlagen: Der App-Speicher ist voll. Nicht mehr benötigte Routen, Orte oder Aufnahmen entfernen.", "error"); throw e; }
   emit();
 }
 

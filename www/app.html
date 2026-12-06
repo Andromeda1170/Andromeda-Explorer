@@ -37,6 +37,29 @@
     color: var(--text-muted);
     margin-top: 8px;
   }
+  .doc .warn-note {
+    background: #fff4e5;
+    border-left: 3px solid #b26a00;
+    padding: 12px 16px;
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #6b4000;
+    margin: 16px 0;
+  }
+  .doc .warn-note strong { font-weight: 700; color: #4a2c00; }
+  body.dark .doc .warn-note { background: rgba(178,106,0,.15); color: #ffb74d; }
+  body.dark .doc .warn-note strong { color: #ffd08a; }
+  .doc .apk-btn {
+    display: inline-block; background: var(--primary); color: #fff;
+    padding: 10px 18px; border-radius: 6px; font-weight: 700;
+    text-decoration: none; border-bottom: none;
+  }
+  .doc .apk-meta { margin: 8px 0 12px; font-size: 13px; color: var(--text-muted); }
+  .doc .apk-check { margin: 12px 0 0; font-size: 13px; }
+  .doc .apk-check dt { color: var(--text-muted); margin-top: 6px; }
+  .doc .apk-check dd { margin: 2px 0 0; }
+  .doc .apk-check code { word-break: break-all; font-size: 12px; }
   .doc .download {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -85,11 +108,35 @@
 
     <section id="download">
       <h2>Download</h2>
-      <div class="download">
-        Die Installationsdatei (APK) wird hier bereitgestellt, sobald die App
-        veröffentlicht ist. Bis dahin kann die App aus dem
-        <a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">Quellcode</a>
-        selbst erstellt werden.
+      <div class="download" data-apk="de">
+        <div data-apk-none>
+          Die Installationsdatei (APK) wird hier bereitgestellt, sobald die App
+          veröffentlicht ist. Bis dahin kann die App aus dem
+          <a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">Quellcode</a>
+          selbst erstellt werden.
+        </div>
+        <div data-apk-ok hidden>
+          <a class="apk-btn" data-apk-link href="downloads/andromeda-explorer.apk" download>APK herunterladen</a>
+          <p class="apk-meta">Version <span data-apk-version></span> · <span data-apk-size></span> · <span data-apk-date></span></p>
+          <p>
+            Beim ersten Öffnen der Datei fragt Android, ob der Browser Apps
+            installieren darf. Diese Erlaubnis lässt sich nach der Installation
+            wieder entziehen. Updates werden auf die gleiche Weise installiert,
+            die gespeicherten Daten bleiben dabei erhalten.
+          </p>
+          <dl class="apk-check">
+            <dt>SHA-256 der Datei</dt><dd><code data-apk-sha></code></dd>
+            <dt data-apk-cert-row>SHA-256 des Signaturzertifikats</dt><dd data-apk-cert-row><code data-apk-cert></code></dd>
+          </dl>
+        </div>
+      </div>
+      <div class="warn-note">
+        <strong>Testversion.</strong> Die App befindet sich in der Testphase,
+        Fehler sind zu erwarten. Beim Deinstallieren werden alle in der App
+        gespeicherten Daten gelöscht. Eine Sicherung ist über
+        Mehr → Einstellungen → Daten exportieren möglich. Fehlerberichte werden
+        unter <a href="mailto:support.andromeda-explorer@protonmail.com">support.andromeda-explorer@protonmail.com</a>
+        entgegengenommen.
       </div>
     </section>
 
@@ -103,6 +150,8 @@
         Routenberechnung. Die Dateien stammen aus OpenStreetMap und werden
         monatlich neu erstellt. Für Gebiete ohne Serverangebot lassen sich die
         Felder auf einem eigenen Computer erzeugen und in der App hinzufügen.
+        Ohne installierte Felder zeigt die App nur eine grobe Übersichtskarte
+        der Länder.
       </p>
       <p>
         Wege werden auf Wunsch nach SAC-Skala (T1 bis T6) eingefärbt.
@@ -210,10 +259,34 @@
 
     <section id="en-download">
       <h2>Download</h2>
-      <div class="download">
-        The installation file (APK) will be provided here once the application
-        has been released. Until then, the application can be built from the
-        <a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">source code</a>.
+      <div class="download" data-apk="en">
+        <div data-apk-none>
+          The installation file (APK) will be provided here once the
+          application has been released. Until then, the application can be
+          built from the
+          <a href="https://github.com/Andromeda1170/Andromeda-Explorer" target="_blank" rel="noopener">source code</a>.
+        </div>
+        <div data-apk-ok hidden>
+          <a class="apk-btn" data-apk-link href="downloads/andromeda-explorer.apk" download>Download APK</a>
+          <p class="apk-meta">Version <span data-apk-version></span> · <span data-apk-size></span> · <span data-apk-date></span></p>
+          <p>
+            When the file is opened for the first time, Android asks whether
+            the browser may install apps. This permission can be withdrawn
+            after the installation. Updates are installed in the same way, the
+            stored data is retained.
+          </p>
+          <dl class="apk-check">
+            <dt>SHA-256 of the file</dt><dd><code data-apk-sha></code></dd>
+            <dt data-apk-cert-row>SHA-256 of the signing certificate</dt><dd data-apk-cert-row><code data-apk-cert></code></dd>
+          </dl>
+        </div>
+      </div>
+      <div class="warn-note">
+        <strong>Test version.</strong> The application is in a test phase and
+        errors are to be expected. Uninstalling deletes all data stored in the
+        application. A backup can be made under More → Settings → Export data.
+        Bug reports are accepted at
+        <a href="mailto:support.andromeda-explorer@protonmail.com">support.andromeda-explorer@protonmail.com</a>.
       </div>
     </section>
 
@@ -226,7 +299,8 @@
         interest, a search index and the data for route calculation. The files
         are derived from OpenStreetMap and rebuilt monthly. For areas not
         offered by a server, tiles can be produced on a personal computer and
-        added in the application.
+        added in the application. Without installed tiles, the application
+        shows only a coarse overview map of the countries.
       </p>
       <p>
         Paths can be coloured by SAC scale (T1 to T6). Waymarked hiking and
@@ -439,6 +513,33 @@
 <script src="scripts/sitemenu.js"></script>
 
 <script>AndromedaSiteMenu.initStaticPage();</script>
+<script>
+/* Download der App: Angaben aus downloads/app.json (deploy/apk-release.sh).
+ * Fehlt die Datei, bleibt der Hinweis „wird bereitgestellt“. */
+(function () {
+  fetch("downloads/app.json", { cache: "no-store" })
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => {
+      if (!d || !/^[\w.-]+\.apk$/.test(d.file || "") || !/^[0-9a-f]{64}$/.test(d.sha256 || "")) return;
+      document.querySelectorAll("[data-apk]").forEach(box => {
+        const en = box.dataset.apk === "en";
+        const set = (sel, v) => box.querySelectorAll(sel).forEach(e => { e.textContent = v; });
+        box.querySelector("[data-apk-link]").href = "downloads/" + d.file;
+        set("[data-apk-version]", String(d.version || ""));
+        const mb = (+d.size || 0) / 1048576;
+        set("[data-apk-size]", (en ? mb.toFixed(1) : mb.toFixed(1).replace(".", ",")) + " MB");
+        const dt = d.date ? new Date(d.date) : null;
+        set("[data-apk-date]", dt && !isNaN(dt) ? dt.toLocaleDateString(en ? "en-GB" : "de-AT") : "");
+        set("[data-apk-sha]", d.sha256);
+        if (/^[0-9a-f]{64}$/.test(d.cert || "")) set("[data-apk-cert]", d.cert.replace(/(..)(?!$)/g, "$1:").toUpperCase());
+        else box.querySelectorAll("[data-apk-cert-row]").forEach(e => { e.hidden = true; });
+        box.querySelector("[data-apk-none]").hidden = true;
+        box.querySelector("[data-apk-ok]").hidden = false;
+      });
+    })
+    .catch(() => {});
+})();
+</script>
 
 </body>
 </html>
