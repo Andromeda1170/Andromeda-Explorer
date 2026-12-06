@@ -15,7 +15,7 @@ import { openSheet, closeSheet } from "../core/ui.js";
 import { onFoldersChange } from "../core/listtools.js";
 import { listHosts, selectedHost, selectHost, addHost, removeHost, hostOf } from "../core/tourhosts.js";
 
-const APP_VERSION = "0.12.3";
+const APP_VERSION = "0.12.4";
 
 export function initMore(c) {
   // Menü „Mehr“
@@ -44,6 +44,7 @@ export function initMore(c) {
   bindToggle("setMapUpdateHint", "mapUpdateHint", packagesChanged);
   bindToggle("setHillshade", "hillshade", c.applyMapSettings);
   bindToggle("setAutoRec", "autoRecord");
+  bindToggle("setTourAgeWarn", "tourAgeWarn");
   bindToggle("setFastPlan", "fastPlan", () => c.plan && c.plan.refresh && c.plan.refresh());
   bindToggle("setFolders", "folders", notifyFolders);
   bindToggle("setPlanShowAuto", "planShowAuto", () => c.plan && c.plan.refresh && c.plan.refresh());

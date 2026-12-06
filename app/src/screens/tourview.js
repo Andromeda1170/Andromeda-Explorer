@@ -11,7 +11,10 @@ import { Share } from "@capacitor/share";
 import { foldersOn, moveSheet } from "../core/listtools.js";
 import { $, toast, openSheet, closeSheet, escapeHtml, fmtKm, comingSoon } from "../core/ui.js";
 import { tilesAlongLine } from "../core/tilemath.js";
-import { isInstalled, getManifest, onPackagesChange } from "../core/packages.js";
+import { isInstalled, getManifest, onPackagesChange, installedVersion, status as pkgStatus } from "../core/packages.js";
+import { tourDate, tourAgeDays, AGE_WARN_DAYS, planCheckRoute, compareRoutes, missingForCheck } from "../core/tourcheck.js";
+import { ACTIVITIES } from "../core/routing.js";
+import { getSettings } from "../core/settings.js";
 import { loadTour, saveTour, deleteTour, renameTour, exportTour, findBySource, hasTour } from "../core/tourstore.js";
 import { fetchTour, downloadTour, tourWebUrl } from "../core/tourhost.js";
 import { shareGpx } from "../core/gpx.js";
@@ -58,6 +61,16 @@ function ensureLayers() {
     layout: { "symbol-placement": "line", "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 10, 90, 16, 160],
       "icon-image": "route-arrow", "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.7, 15, 1],
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } });
+  // Aktualitätsprüfung: verlassener Verlauf, Prüfroute, gesperrt, SAC geändert
+  map.addSource("tour-check", { type: "geojson", data: EMPTY });
+  map.addLayer({ id: "tour-check-casing", type: "line", source: "tour-check", filter: ["!=", ["get", "k"], "gone"],
+    layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.9 } });
+  map.addLayer({ id: "tour-check", type: "line", source: "tour-check", layout: { "line-join": "round", "line-cap": "round" },
+    paint: {
+      "line-color": ["match", ["get", "k"], "gone", "#d0312d", "detour", "#e8871e", "closed", "#8b1a1a", "sac", "#7b3fa0", "#555555"],
+      "line-width": ["match", ["get", "k"], "gone", 4, 5],
+      "line-dasharray": ["match", ["get", "k"], "gone", ["literal", [1.2, 1.2]], ["literal", [1, 0]]],
+    } });
   map.addLayer({ id: "tour-hover", type: "circle", source: "tour-hover",
     paint: { "circle-radius": 7, "circle-color": ROUTE_COLOR, "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
 }
@@ -83,8 +96,8 @@ function marker(lngLat, cls, text, title, onClick) {
 
 function clearMap() {
   const map = ctx.map;
-  for (const id of ["tour-line", "tour-hl", "tour-hover"]) { const s = map.getSource(id); if (s) s.setData(EMPTY); }
-  if (cur) cur.markers.forEach(m => m.remove());
+  for (const id of ["tour-line", "tour-hl", "tour-hover", "tour-check"]) { const s = map.getSource(id); if (s) s.setData(EMPTY); }
+  if (cur) { cur.markers.forEach(m => m.remove()); (cur.checkMarkers || []).forEach(m => m.remove()); }
 }
 
 function drawMap() {
@@ -160,6 +173,16 @@ function renderNote() {
   if (missing.length) {
     notes.push(`<div class="note warn-box">Für diese Tour fehlt die Offline-Karte ${missing.map(n =>
       `<button type="button" class="chip-btn" data-tile="${n}">${n} laden</button>`).join(" ")}</div>`);
+  }
+  const c = cur.check;
+  if (c && !c.hidden) {
+    const nWarn = c.findings.filter(f => f.level === "warn").length;
+    const text = c.error ? "Aktualitätsprüfung nicht möglich."
+      : nWarn === 1 ? "Aktualitätsprüfung: 1 Hinweis auf Änderungen."
+      : nWarn ? `Aktualitätsprüfung: ${nWarn} Hinweise auf Änderungen.`
+      : c.findings.length ? "Aktualitätsprüfung: keine groben Änderungen, mit Anmerkungen."
+      : "Aktualitätsprüfung: keine groben Änderungen.";
+    notes.push(`<div class="note ${nWarn || c.error ? "warn-box" : ""}"><span>${text}</span> <button type="button" class="chip-btn" data-check="show">Details</button> <button type="button" class="chip-btn" data-check="hide">Ausblenden</button></div>`);
   }
   $("tourNote").innerHTML = notes.join("");
 }
@@ -443,10 +466,25 @@ async function doGpx() {
   }
 }
 
-/* Navigation entlang der Tour (ohne Herunterladen) */
-function startNavigation() {
+/* Navigation entlang der Tour (ohne Herunterladen). Tour älter als ein Jahr:
+ * vorher die Aktualitätsprüfung anbieten (abschaltbar in den Einstellungen). */
+function startNavigation({ skipAge = false } = {}) {
   const d = cur.data;
   if (ctx.nav.navigatedTour() === d) { ctx.showTab("nav"); return; }
+  const age = tourAgeDays(d);
+  if (!skipAge && !cur.check && getSettings().tourAgeWarn !== false && age != null && age > AGE_WARN_DAYS) {
+    const dt = tourDate(d).toLocaleDateString(uiLocale(), { year: "numeric", month: "long", day: "numeric" });
+    openSheet({
+      title: "Ältere Tour",
+      html: `<p>Diese Tour stammt vom ${escapeHtml(dt)} und ist älter als ein Jahr. Wege können sich seither geändert haben.</p>
+        <p class="muted">Die Aktualitätsprüfung vergleicht die Tour mit dem Wegenetz der installierten Offline-Karte.</p>`,
+      actions: [
+        { label: "Ohne Prüfung navigieren", onClick: () => { closeSheet(); startNavigation({ skipAge: true }); } },
+        { label: "Auf Aktualität prüfen", primary: true, onClick: () => { closeSheet(); runCheck({ thenNav: true }); } },
+      ],
+    });
+    return;
+  }
   const r = d.route;
   const act = TOUR_ACT[r.type] || TOUR_ACT.hiking;
   const st = r.stats || {};
@@ -473,6 +511,131 @@ function toPlan() {
   ctx.plan.importTrack(cur.coords, $("tourTitle").textContent, plan);
 }
 
+/* ---------- Aktualitätsprüfung ----------
+ * Nachplanen mit Prüf-Einstellungen (core/tourcheck.js), Ergebnis nur im
+ * Speicher: Hinweise im Panel und auf der Karte, bis die Tour geschlossen wird. */
+function tourActivity() {
+  const r = cur.data.route, act = TOUR_ACT[r.type] || TOUR_ACT.hiking;
+  return r.type === "cycling" && r.roadbike ? "roadbike" : act.plan;
+}
+
+/* Kartenstand der Felder entlang der Tour */
+function mapState() {
+  const names = tilesAlongLine(cur.coords.filter((_, i) => i % 5 === 0 || i === cur.coords.length - 1));
+  const inst = names.filter(isInstalled);
+  const versions = inst.map(installedVersion).filter(Boolean).sort();
+  return { versions, outdated: inst.filter(n => pkgStatus(n) === "update") };
+}
+
+function disclaimerHtml(ms) {
+  const v = ms.versions.length ? ms.versions[0] : "";
+  return `<p class="muted">Geprüft wird nur, ob die Tour zum Wegenetz der installierten Offline-Karte passt.${v ? ` Kartenstand: ${escapeHtml(v)}.` : ""}</p>
+    <p class="muted">Die Offline-Karte gibt den OpenStreetMap-Stand zum Zeitpunkt ihres Downloads wieder. Ist dieser Stand veraltet, sagt die Prüfung über spätere Änderungen nichts aus. Sperren, Schäden oder der Zustand eines Weges vor Ort sind im Kartenmaterial oft nicht oder erst später erfasst.</p>`;
+}
+
+async function runCheck({ thenNav = false } = {}) {
+  if (!cur || cur.coords.length < 2) return;
+  const token = cur;
+  const missing = missingForCheck(cur.coords);
+  if (missing.length) {
+    openSheet({
+      title: "Auf Aktualität prüfen",
+      html: `<p>Für die Prüfung ist die Offline-Karte entlang der ganzen Tour erforderlich.</p>
+        <p>${missing.map(n => `<button type="button" class="chip-btn" data-tile="${n}">${n} laden</button>`).join(" ")}</p>`,
+      actions: thenNav ? [{ label: "Ohne Prüfung navigieren", onClick: () => { closeSheet(); startNavigation({ skipAge: true }); } }] : [],
+    });
+    $("sheetBody").querySelectorAll("[data-tile]").forEach(b => b.addEventListener("click", () => { closeSheet(); ctx.openTiles(b.dataset.tile); }));
+    return;
+  }
+  let cancelled = false;
+  const ms = mapState();
+  openSheet({
+    title: "Auf Aktualität prüfen",
+    html: `<p id="checkProgress">Prüfroute wird berechnet …</p>${disclaimerHtml(ms)}`,
+    actions: [{ label: "Abbrechen", onClick: () => { cancelled = true; closeSheet(); } }],
+  });
+  const progress = (part, parts, pass) => {
+    const el = $("checkProgress");
+    if (el) el.textContent = parts > 1 ? `Prüfroute wird berechnet, Abschnitt ${part} von ${parts}, Durchgang ${pass} …` : `Prüfroute wird berechnet, Durchgang ${pass} …`;
+  };
+  const activity = tourActivity();
+  const kind = (ACTIVITIES[activity] || {}).kind || "foot";
+  const origSegs = cur.data.route.tag_segments || [];
+  let result;
+  try {
+    const r = await planCheckRoute(cur.coords, origSegs, activity, { onProgress: progress, cancelled: () => cancelled || cur !== token });
+    result = compareRoutes({ orig: cur.coords, origSegs, neu: r.coords, newSegs: r.segs, kind, straightCount: r.straightCount });
+    result.route = r.coords;
+  } catch (e) {
+    if (cancelled || cur !== token) return;
+    result = { findings: [], lines: [], error: String((e && e.message) || e) };
+  }
+  if (cancelled || cur !== token) return;
+  result.ms = ms;
+  cur.check = result;
+  drawCheck();
+  renderNote();
+  checkSheet({ thenNav });
+}
+
+function drawCheck() {
+  const map = ctx.map;
+  (cur.checkMarkers || []).forEach(m => m.remove());
+  cur.checkMarkers = [];
+  const c = cur.check;
+  const src = map.getSource("tour-check");
+  if (!c || c.hidden) { if (src) src.setData(EMPTY); return; }
+  if (src) src.setData({ type: "FeatureCollection", features: c.lines });
+  c.findings.forEach((f, i) => {
+    if (!f.at) return;
+    cur.checkMarkers.push(marker([f.at[0], f.at[1]], "chk" + (f.level === "warn" ? " warn" : ""), String(i + 1), f.text, () => findingSheet(i)));
+  });
+}
+
+function showFinding(f) {
+  if (f && f.coords && f.coords.length) {
+    const h = $("tourPanel").offsetHeight || 300;
+    fitCoords(ctx.map, f.coords, { top: 70, left: 40, right: 60, bottom: h + 24 });
+  }
+}
+
+function findingSheet(i) {
+  const f = cur && cur.check && cur.check.findings[i];
+  if (!f) return;
+  showFinding(f);
+  openSheet({
+    title: f.text,
+    html: f.detail ? `<p>${escapeHtml(f.detail)}</p>` : "",
+    actions: [{ label: "Alle Ergebnisse", onClick: () => checkSheet() }],
+  });
+}
+
+function checkSheet({ thenNav = false } = {}) {
+  const c = cur && cur.check;
+  if (!c) return;
+  const ms = c.ms || mapState();
+  const rows = c.findings.map((f, i) => `<li class="check-row ${f.level}">
+      <span class="num">${i + 1}</span>
+      <span class="grow"><b>${escapeHtml(f.text)}</b>${f.detail ? `<small>${escapeHtml(f.detail)}</small>` : ""}</span>
+      ${f.coords ? `<button type="button" class="chip-btn" data-show="${i}">Zeigen</button>` : ""}</li>`).join("");
+  const head = c.error
+    ? `<p>Die Prüfroute ließ sich nicht berechnen.</p><p class="muted">${escapeHtml(c.error)}</p>`
+    : c.findings.length ? `<ul class="check-list">${rows}</ul>`
+    : `<p>Keine groben Änderungen gefunden. Verlauf, gesperrte Wege und SAC-Einstufung stimmen mit dem Kartenstand überein.</p>`;
+  const outdated = ms.outdated.length
+    ? `<div class="note warn-box"><p>Für folgende Gebiete gibt es eine neuere Offline-Karte. Eine Aktualisierung vor der Prüfung ist empfehlenswert.</p>${ms.outdated.map(n => `<button type="button" class="chip-btn" data-tile="${n}">${n}</button>`).join(" ")}</div>` : "";
+  openSheet({
+    title: "Aktualitätsprüfung",
+    html: `${head}${outdated}${disclaimerHtml(ms)}<p class="muted">Die Prüfroute dient nur dem Vergleich und wird nicht gespeichert.</p>`,
+    actions: thenNav
+      ? [{ label: "Schließen", onClick: closeSheet }, { label: "Navigieren", primary: true, onClick: () => { closeSheet(); startNavigation({ skipAge: true }); } }]
+      : [{ label: "Schließen", primary: true, onClick: closeSheet }],
+  });
+  const body = $("sheetBody");
+  body.querySelectorAll("[data-show]").forEach(b => b.addEventListener("click", () => { closeSheet(); showFinding(c.findings[+b.dataset.show]); }));
+  body.querySelectorAll("[data-tile]").forEach(b => b.addEventListener("click", () => { closeSheet(); ctx.openTiles(b.dataset.tile); }));
+}
+
 function moreSheet() {
   const d = cur.data;
   const item = (act, icon, label, danger) => `<button type="button" class="menu-item${danger ? " danger" : ""}" data-m="${act}"><span>${icon}</span>${label}</button>`;
@@ -481,6 +644,7 @@ function moreSheet() {
     html: `<div class="menu-list">
       ${item("dir", "🚗", "Anfahrt zum Start")}
       ${item("plan", "✎", "Im Planer öffnen")}
+      ${item("check", "🔍", "Auf Aktualität prüfen")}
       ${item("gpx", "⤓", "Als GPX exportieren")}
       ${d.saved ? item("rename", "Aa", "Umbenennen") : ""}
       ${d.saved && foldersOn() ? item("folder", "📁", "In Ordner verschieben") : ""}
@@ -494,6 +658,7 @@ function moreSheet() {
     else if (m === "rename") rename();
     else if (m === "web") { closeSheet(); window.open(d.remote ? tourWebUrl(d.remote.id, d.remote.host) : tourWebUrl(d.entry.source.id, d.entry.source.host), "_blank"); }
     else if (m === "plan") { closeSheet(); toPlan(); }
+    else if (m === "check") { closeSheet(); runCheck(); }
     else if (m === "folder") moveSheet("tours", d.id);
     else if (m === "dir") directionsSheet();
     else if (m === "delete") confirmDelete();
@@ -678,6 +843,11 @@ export function initTourView(c) {
   $("tourNote").addEventListener("click", e => {
     const b = e.target.closest("[data-tile]");
     if (b) ctx.openTiles(b.dataset.tile);
+    const c = e.target.closest("[data-check]");
+    if (c && cur && cur.check) {
+      if (c.dataset.check === "show") checkSheet();
+      else { cur.check.hidden = true; drawCheck(); renderNote(); }
+    }
   });
   $("tourActions").addEventListener("click", e => {
     const b = e.target.closest("[data-act]");

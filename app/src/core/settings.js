@@ -23,6 +23,7 @@ const DEFAULTS = {
                                    // dort lange drücken, damit nichts aus Versehen dazukommt)
   locSource: "gps",                // "gps" = nur Satelliten, "fused" = GPS + WLAN/Mobilfunk/Sensoren (Android 12+)
   autoRecord: false,
+  tourAgeWarn: true,               // vor dem Navigieren einer Tour, die älter als ein Jahr ist, die Aktualitätsprüfung anbieten
   planShowAuto: false,
   followRotate: true,              // Standort folgen: Karte nach dem Kompass drehen
   planDefaults: null,              // Standard-Planungsparameter: { fitness, options: { <Art>: {…} } }

@@ -80,6 +80,8 @@ export function installedNames() {
 export function availableNames() {
   return [...new Set([...installedNames(), ...customNames()])].sort();
 }
+/* Kartenstand eines installierten Pakets (Build-Datum laut Katalog) */
+export function installedVersion(name) { return (installed[name] && installed[name].version) || ""; }
 export function isInstalled(name) { return !!installed[name] && !installed[name].partial; }
 /* Ist die Datei dieser Art für das Paket vorhanden (auch bei laufendem Update)? */
 export function hasKind(name, kind) { return !!(installed[name] && installed[name].files && installed[name].files[kind]) || isCustomKind(name, kind); }

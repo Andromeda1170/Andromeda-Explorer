@@ -155,6 +155,22 @@ with profile, parameters and waypoints in the planner, tour links
 (`/tourpack/<id>/` or `tourpack-viewer.html?open=<id>`) open the tour, provided
 it comes from a known tour host.
 
+*Check if up to date* in the menu of an opened tour re-plans the tour with
+BRouter on the installed offline map and compares the result with the
+original (`app/src/core/tourcheck.js`). The check route uses waypoints derived
+from the track as in GPX re-planning, allows all paths up to T6 and disables
+all preferences. Sections drawn as straight lines in the original plan are kept
+and not checked. Reported are deviations of the course (more than 40 m on foot,
+50 m by bike, over at least 120 m), closed, private, abandoned or planned ways
+and construction on the check route, SAC grading changes compared with the
+tour's way attributes, and differences in length (10 %, 500 m) and ascent
+(15 %, 100 m). Findings are shown in a list, in the tour panel and as numbered
+markers and lines on the map. Nothing is stored. The result is only as current
+as the OpenStreetMap data of the installed map tiles, whose build date is
+displayed. Before navigating a tour older than one year (date of last change,
+otherwise creation), the check is offered. This can be turned off in the
+settings.
+
 ### Recordings
 
 Recordings share the background service with navigation and continue with

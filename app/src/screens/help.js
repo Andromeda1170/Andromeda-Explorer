@@ -86,6 +86,10 @@ const HELP_DE = `
 <p>.tourpack-, .tourplan- und .gpx-Dateien lassen sich unmittelbar aus einer Nachricht oder E-Mail öffnen. TourPacks zudem über Mehr → TourPack-Datei öffnen.</p>
 <p><b>Mehr → Link öffnen</b> übernimmt Links der Website: Ein Link des Routenplaners öffnet die Route mit Profil, Parametern und Wegpunkten im Planer, ein Link zu einer Tour (…/tourpack/… oder tourpack-viewer.html?open=…) öffnet die Tour. Tour-Links werden nur von eingetragenen Tourhostern angenommen.</p>
 
+<p><b>Auf Aktualität prüfen</b> (Mehr … einer geöffneten Tour) plant die Route der Tour auf dem Wegenetz der installierten Offline-Karte nach und vergleicht beide. Die Prüfroute lässt dabei alle Wege bis T6 zu und berücksichtigt keine Vorlieben. Gemeldet werden ein abweichender Verlauf, gesperrte Wege, Baustellen und aufgelassene Wege auf der Prüfroute, eine geänderte SAC-Einstufung sowie deutliche Unterschiede bei Länge und Anstieg. Die Hinweise erscheinen nummeriert auf der Karte und im Panel der Tour. Gespeichert wird nichts.</p>
+<p>Geprüft wird nur die Übereinstimmung mit der installierten Offline-Karte. Diese gibt den OpenStreetMap-Stand zum Zeitpunkt ihres Downloads wieder. Ist dieser Stand veraltet, sagt die Prüfung über spätere Änderungen nichts aus. Sperren, Schäden oder der Zustand eines Weges vor Ort sind im Kartenmaterial oft nicht oder erst später erfasst.</p>
+<p>Ist eine Tour älter als ein Jahr, bietet die App vor dem Navigieren die Prüfung an. Dieser Hinweis lässt sich unter Einstellungen → Hinweis bei älteren Touren abschalten.</p>
+
 <h3 id="h-de-editor">TourPacks erstellen</h3>
 <p>Unter <b>Mehr → TourPacks erstellen und bearbeiten</b> entsteht aus einer Planung, einer gespeicherten Route, einer Aufnahme oder einer GPX-Datei ein TourPack mit Titel, Beschreibung, Schwierigkeitsangaben, Wegpunkten und Fotos. Fotos werden dabei verkleinert und ohne Standort- und Kameradaten gespeichert.</p>
 <p>Aufnahmen und GPX-Dateien werden mit BRouter nachgeplant, damit die Navigation Abbiegehinweise ansagen kann. Die Region (Bezirk, Bundesland) lässt sich online ermitteln, wodurch die Tour in der Regionssuche auffindbar wird. Ein fertiges TourPack kann gespeichert, als Datei geteilt oder hochgeladen werden.</p>
@@ -180,6 +184,10 @@ const HELP_EN = `
 </ul>
 <p>.tourpack, .tourplan and .gpx files can be opened directly from a message or email. TourPacks also via More → Open TourPack file.</p>
 <p><b>More → Open link</b> accepts links of the website: a route planner link opens the route with profile, parameters and waypoints in the planner, a link to a tour (…/tourpack/… or tourpack-viewer.html?open=…) opens the tour. Tour links are only accepted from tour hosts that have been added.</p>
+
+<p><b>Check if up to date</b> (More … of an opened tour) re-plans the route of the tour on the path network of the installed offline map and compares both. The check route allows all paths up to T6 and takes no preferences into account. Reported are a different course, closed paths, construction and abandoned paths on the check route, a changed SAC grading and clear differences in length and ascent. The findings appear numbered on the map and in the panel of the tour. Nothing is saved.</p>
+<p>The check only covers the agreement with the installed offline map. It reflects the OpenStreetMap data at the time of its download. If this data is outdated, the check says nothing about later changes. Closures, damage or the condition of a path on site are often not recorded in the map data, or only later.</p>
+<p>For tours older than one year, the app offers the check before navigating. This notice can be turned off under Settings → Notice for older tours.</p>
 
 <h3 id="h-en-editor">Creating TourPacks</h3>
 <p>Under <b>More → Create and edit TourPacks</b>, a plan, a saved route, a recording or a GPX file becomes a TourPack with title, description, difficulty ratings, waypoints and photos. Photos are scaled down and saved without location and camera data.</p>
