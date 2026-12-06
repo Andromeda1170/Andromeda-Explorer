@@ -626,7 +626,7 @@ function checkSheet({ thenNav = false } = {}) {
     ? `<div class="note warn-box"><p>Für folgende Gebiete gibt es eine neuere Offline-Karte. Eine Aktualisierung vor der Prüfung ist empfehlenswert.</p>${ms.outdated.map(n => `<button type="button" class="chip-btn" data-tile="${n}">${n}</button>`).join(" ")}</div>` : "";
   openSheet({
     title: "Aktualitätsprüfung",
-    html: `${head}${outdated}${disclaimerHtml(ms)}<p class="muted">Die Prüfroute dient nur dem Vergleich und wird nicht gespeichert.</p>`,
+    html: `${head}${outdated}${disclaimerHtml(ms)}`,
     actions: thenNav
       ? [{ label: "Schließen", onClick: closeSheet }, { label: "Navigieren", primary: true, onClick: () => { closeSheet(); startNavigation({ skipAge: true }); } }]
       : [{ label: "Schließen", primary: true, onClick: closeSheet }],

@@ -1471,7 +1471,6 @@ window.AndromedaI18n.addPhrases("en", {
  "Geprüft wird nur, ob die Tour zum Wegenetz der installierten Offline-Karte passt.": "The check only covers whether the tour matches the path network of the installed offline map.",
  "Geprüft wird nur, ob die Tour zum Wegenetz der installierten Offline-Karte passt. Kartenstand: {0:t}.": "The check only covers whether the tour matches the path network of the installed offline map. Map data as of: {0}.",
  "Die Offline-Karte gibt den OpenStreetMap-Stand zum Zeitpunkt ihres Downloads wieder. Ist dieser Stand veraltet, sagt die Prüfung über spätere Änderungen nichts aus. Sperren, Schäden oder der Zustand eines Weges vor Ort sind im Kartenmaterial oft nicht oder erst später erfasst.": "The offline map reflects the OpenStreetMap data at the time of its download. If this data is outdated, the check says nothing about later changes. Closures, damage or the condition of a path on site are often not recorded in the map data, or only later.",
- "Die Prüfroute dient nur dem Vergleich und wird nicht gespeichert.": "The check route is used for comparison only and is not saved.",
  "Für die Prüfung ist die Offline-Karte entlang der ganzen Tour erforderlich.": "The check requires the offline map along the entire tour.",
  "Für folgende Gebiete gibt es eine neuere Offline-Karte. Eine Aktualisierung vor der Prüfung ist empfehlenswert.": "A newer offline map is available for the following areas. Updating it before the check is advisable.",
  "Die Prüfroute ließ sich nicht berechnen.": "The check route could not be calculated.",
