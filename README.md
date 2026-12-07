@@ -105,6 +105,14 @@ Custom BRouter profiles (`.brf`) can be added. Profile parameters such as
 pace, maximum and preferred SAC grade and route preferences are set per plan
 or as defaults.
 
+In the hiking and running profiles, poorly visible paths (`trail_visibility`
+bad, horrible, no) raise the estimated SAC grade to T4, T5 and T6 and are
+therefore excluded at the default limit of T3. The option *Allow poorly visible
+paths* (`allow_poor_visibility`, off by default, in the app and on the
+website) leaves the grade unchanged and adds a surcharge instead (0.3, 0.6,
+1.0 on the cost factor; informal paths 2.0 instead of 40). A tagged `sac_scale`
+above the limit still excludes a path.
+
 Points are set on the map, via points are inserted at the position of least
 detour. No-go areas, defined as circles or polygons, exclude regions from
 routing, for example a closed path. They are passed to BRouter as absolute

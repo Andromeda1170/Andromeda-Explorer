@@ -318,6 +318,7 @@
               <label class="check-row"><input type="checkbox" id="optHikingConsiderNoise"><span>Lärm meiden</span></label>
               <label class="check-row"><input type="checkbox" id="optHikingIsWet"><span>Nasses Wetter berücksichtigen</span></label>
               <label class="check-row"><input type="checkbox" id="optHikingFastest"><span>Möglichst schnell am Ziel</span></label>
+              <label class="check-row"><input type="checkbox" id="optHikingPoorVisibility"><span>Schlecht sichtbare Wege zulassen</span></label>
             </div>
           </div>
 
@@ -680,7 +681,7 @@ function serializeRoute() {
   const hikingIds = [
     "optHikingConsiderElevation", "optHikingConsiderRiver",
     "optHikingConsiderForest", "optHikingConsiderTown",
-    "optHikingIsWet", "optHikingConsiderNoise", "optHikingFastest",
+    "optHikingIsWet", "optHikingConsiderNoise", "optHikingFastest", "optHikingPoorVisibility",
   ];
   for (const id of hikingIds) {
     const el = $(id);
@@ -902,6 +903,8 @@ function renderReadOnlyInfo() {
       params.push(["Lärm", "gemieden"]);
     if ($("optHikingFastest").checked)
       params.push(["Möglichst schnell am Ziel", "ja"]);
+    if ($("optHikingPoorVisibility").checked)
+      params.push(["Schlecht sichtbare Wege", "zugelassen"]);
   }
 
   const pEl = $("readonlyParams");
@@ -1174,6 +1177,7 @@ function collectProfileRequest() {
     changes.consider_town = $("optHikingConsiderTown").checked;
     changes.consider_noise = $("optHikingConsiderNoise").checked;
     changes.shortest_way = $("optHikingFastest").checked ? 1 : 0;
+    changes.allow_poor_visibility = $("optHikingPoorVisibility").checked ? 1 : 0;
   }
   return { profile: baseProfile, changes };
 }
@@ -2393,7 +2397,7 @@ const PLAN_MAX_POINTS = 200;
 const PLAN_FOOT_IDS = {
   consider_elevation: "optHikingConsiderElevation", consider_river: "optHikingConsiderRiver",
   consider_forest: "optHikingConsiderForest", consider_town: "optHikingConsiderTown", iswet: "optHikingIsWet",
-  consider_noise: "optHikingConsiderNoise", shortest_way: "optHikingFastest",
+  consider_noise: "optHikingConsiderNoise", shortest_way: "optHikingFastest", allow_poor_visibility: "optHikingPoorVisibility",
   SAC_scale_limit: "optSacLimit", SAC_scale_preferred: "optSacPreferred",
 };
 const PLAN_BIKE_IDS = {
@@ -2683,7 +2687,7 @@ function bindUI() {
     "optSacLimit", "optSacPreferred",
     "optHikingConsiderElevation", "optHikingConsiderRiver",
     "optHikingConsiderForest", "optHikingConsiderTown", "optHikingIsWet",
-    "optHikingConsiderNoise", "optHikingFastest", "optCyclingConsiderNoise", "optCyclingFastest",
+    "optHikingConsiderNoise", "optHikingFastest", "optHikingPoorVisibility", "optCyclingConsiderNoise", "optCyclingFastest",
     "optStickToCycleroutes", "optAvoidUnsafe",
     "optCyclingConsiderElevation", "optCyclingConsiderTraffic",
     "optCyclingConsiderRiver", "optCyclingConsiderForest", "optCyclingConsiderTown",

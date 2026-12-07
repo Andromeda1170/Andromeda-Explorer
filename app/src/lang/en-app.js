@@ -1506,5 +1506,6 @@ window.AndromedaI18n.addPhrases("en", {
  "Abschnitte abseits des Wegenetzes nicht geprüft: {0}": "Sections off the path network not checked: {0}",
  "Diese Abschnitte wurden in der Planung als Luftlinie gezeichnet und haben keinen Weg im Kartenstand.": "These sections were drawn as straight lines during planning and have no path in the map data.",
  "Hinweis bei älteren Touren": "Notice for older tours",
- "Vor dem Navigieren einer Tour, die älter als ein Jahr ist, wird eine Prüfung auf Aktualität angeboten": "Before navigating a tour older than one year, an up-to-date check is offered"
+ "Vor dem Navigieren einer Tour, die älter als ein Jahr ist, wird eine Prüfung auf Aktualität angeboten": "Before navigating a tour older than one year, an up-to-date check is offered",
+ "Schlecht sichtbare Wege zulassen": "Allow poorly visible paths"
 });

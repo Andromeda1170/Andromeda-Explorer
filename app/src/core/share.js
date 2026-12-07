@@ -12,7 +12,7 @@ import { tx } from "./tx.js";
 const FOOT_IDS = {
   consider_elevation: "optHikingConsiderElevation", consider_river: "optHikingConsiderRiver",
   consider_forest: "optHikingConsiderForest", consider_town: "optHikingConsiderTown", iswet: "optHikingIsWet",
-  consider_noise: "optHikingConsiderNoise", shortest_way: "optHikingFastest",
+  consider_noise: "optHikingConsiderNoise", shortest_way: "optHikingFastest", allow_poor_visibility: "optHikingPoorVisibility",
   SAC_scale_limit: "optSacLimit", SAC_scale_preferred: "optSacPreferred",
 };
 const BIKE_IDS = {

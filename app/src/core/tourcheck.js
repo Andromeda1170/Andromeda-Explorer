@@ -7,8 +7,9 @@
  * gesperrt), geänderte SAC-Einstufung, gesperrte Wege und Baustellen auf
  * der Prüfroute, deutlich geänderte Länge oder Höhenmeter.
  *
- * Einstellungen der Prüfroute: alle Vorlieben aus, SAC-Grenze T6 (die Tour
- * darf jeden Weg enthalten, den sie schon bisher enthielt). Wegpunkte wie
+ * Einstellungen der Prüfroute: alle Vorlieben aus, SAC-Grenze T6, schlecht
+ * sichtbare Wege zugelassen (die Tour darf jeden Weg enthalten, den sie schon
+ * bisher enthielt). Wegpunkte wie
  * beim Nachplanen einer GPX-Datei, mit Nachbesserung, wo die Route vom
  * Original abweicht. Abschnitte abseits des Wegenetzes (Luftlinie in der
  * Planung) werden übernommen und nicht geprüft.
@@ -48,7 +49,7 @@ export function checkOptions(activity) {
   const o = defaultOptions(activity);
   for (const k of Object.keys(o)) if (typeof o[k] === "boolean") o[k] = false;
   const a = ACTIVITIES[activity];
-  if (a && a.kind === "foot") { o.SAC_scale_limit = "6"; o.SAC_scale_preferred = "1"; }
+  if (a && a.kind === "foot") { o.SAC_scale_limit = "6"; o.SAC_scale_preferred = "1"; o.allow_poor_visibility = true; }
   return o;
 }
 

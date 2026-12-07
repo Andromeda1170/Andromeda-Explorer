@@ -56,6 +56,7 @@ export const FOOT_OPTIONS = [
   { key: "consider_noise", label: "Lärm meiden", def: false },
   { key: "iswet", label: "Nasses Wetter berücksichtigen", def: false },
   { key: "shortest_way", label: "Möglichst schnell am Ziel", def: false },
+  { key: "allow_poor_visibility", label: "Schlecht sichtbare Wege zulassen", def: false },
 ];
 export const BIKE_OPTIONS = [
   { key: "stick_to_cycleroutes", label: "Auf Radrouten bleiben", def: false },

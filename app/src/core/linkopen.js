@@ -19,7 +19,7 @@ import { getSettings } from "./settings.js";
 const FOOT = {
   optHikingConsiderElevation: "consider_elevation", optHikingConsiderRiver: "consider_river",
   optHikingConsiderForest: "consider_forest", optHikingConsiderTown: "consider_town", optHikingIsWet: "iswet",
-  optHikingConsiderNoise: "consider_noise", optHikingFastest: "shortest_way",
+  optHikingConsiderNoise: "consider_noise", optHikingFastest: "shortest_way", optHikingPoorVisibility: "allow_poor_visibility",
   optSacLimit: "SAC_scale_limit", optSacPreferred: "SAC_scale_preferred",
   sacLimit: "SAC_scale_limit", sacPreferred: "SAC_scale_preferred",
 };

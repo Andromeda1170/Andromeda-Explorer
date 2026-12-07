@@ -19,6 +19,7 @@ assign   consider_town          = false   # %consider_town% | Activate to bypass
 assign   shortest_way             0    # %shortest_way% | Andromeda: möglichst schnell am Ziel – fast kürzester Weg, große Straßen leicht gemieden | boolean
 
 assign   iswet                    0    # %iswet% | tries to prevent muddy boots and wet buttocks | boolean
+assign   allow_poor_visibility    false # %allow_poor_visibility% | Andromeda: schlecht sichtbare Wege zulassen (Sichtbarkeit hebt die SAC-Einstufung nicht an, nur Aufschlag) | boolean
 assign   hiking_routes_preference 0.35 # %hiking_routes_preference% | Increases cost of non hiking routes by multiplier 1 + hiking_routes_preference (0.10 to 2.0) | number
 
 assign   Offroad_factor           0.0  # default 0.0
@@ -172,7 +173,8 @@ assign SAC_vis_raw
         else if trail_visibility=bad       then 4
         else 0
 assign SAC_vis
-        if highway=track|road|service then 0
+        if allow_poor_visibility then 0      # Option: Sichtbarkeit nur als Aufschlag (visibility_penalty)
+        else if highway=track|road|service then 0
         else if informal=yes then 0          # inoffiziell: kein Sperren über die Sichtbarkeit, dafür hoher Aufschlag (informal_penalty)
         else if any_hiking_route then min 3 SAC_vis_raw
         else SAC_vis_raw
@@ -189,7 +191,8 @@ assign SAC_tagged
 assign SAC_raw
     if sac_scale= then max SAC_mtb SAC_vis
     else max SAC_tagged
-             ( if highway=track|road|service then 0
+             ( if allow_poor_visibility then 0
+               else if highway=track|road|service then 0
                else if informal=yes then 0
                else if trail_visibility=no then 5 else if trail_visibility=horrible then 4 else 0 )
 
@@ -204,8 +207,18 @@ assign  SAC_scale_access   # if SAC_scale_limit < SAC then false else true
 # kaum sichtbare inoffizielle Spuren nur, wenn es gar nicht anders geht
 assign  informal_penalty
         if not informal=yes then 0.0
-        else if trail_visibility=bad|horrible|no then 40.0      # sehr teuer, aber nicht gesperrt
+        else if trail_visibility=bad|horrible|no then ( if allow_poor_visibility then 2.0 else 40.0 )   # sehr teuer, aber nicht gesperrt
         else 1.0
+
+# Option „schlecht sichtbare Wege zulassen“: statt Anhebung der SAC-Einstufung
+# (und damit Sperre über der SAC-Grenze) nur ein mäßiger Aufschlag auf Pfaden
+assign  visibility_penalty
+        if not allow_poor_visibility then 0.0
+        else if highway=track|road|service then 0.0
+        else if trail_visibility=no       then 1.0
+        else if trail_visibility=horrible then 0.6
+        else if trail_visibility=bad      then 0.3
+        else 0.0
 
 # Oberfläche: smoothness beschreibt die Befahrbarkeit mit Rädern – zu Fuß meist
 # kein Problem, daher nur ein leichter Aufschlag. Schlamm dagegen deutlich.
@@ -328,7 +341,7 @@ assign rawcostfactor
 
   else if    istrack                 then
        ( add 1.0 add tracktype_penalty add surface_penalty      add wet_penalty add informal_penalty
-         add rough_penalty add mud_penalty add paved_penalty SAC_scale_penalty      )
+         add rough_penalty add mud_penalty add paved_penalty add visibility_penalty SAC_scale_penalty      )
 
   else if highway=motorway|motorway_link  then  100000
   else if highway=proposed|abandoned|construction then (  switch ismuddy 10  switch iswet 6 4 )
