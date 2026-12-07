@@ -148,6 +148,18 @@ switched off. Voice output uses the Android text-to-speech system in German or
 English. On deviation, the route can be recalculated, the shortest way back to
 the route can be planned, or a detour to a selected point can be inserted.
 
+On screen, the position marker and the map glide between GPS fixes: each fix
+starts a linear movement from the displayed position to the new one, lasting
+as long as the interval since the previous fix, and the map is moved with the
+marker in every frame (at most about 30 per second, only while moving). When
+cycling, the marker is placed on the route line within 15 m of the route and
+points along it, which removes lateral GPS jitter, except within 40 m of a turn.
+On foot, the marker always shows the measured position, so that the path
+actually taken at a junction or an inconspicuous branch remains visible.
+Heading and map rotation are smoothed. Jumps
+of more than 150 m and the power-saving mode use the previous direct
+positioning.
+
 GPX tracks can be navigated without re-planning, in either direction. Turn
 instructions contained in the file (a `<rte>` in OsmAnd format, as written by
 the planner's GPX export) are used directly. Otherwise turns are derived from

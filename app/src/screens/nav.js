@@ -226,7 +226,9 @@ function placeUser(pos, heading) {
     const el = document.createElement("div");
     el.className = "nav-me";
     el.innerHTML = `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#1a73e8" stroke="#fff" stroke-width="3"/><path d="M20 9 L28 29 L20 24.5 L12 29 Z" fill="#fff"/></svg>`;
-    userMarker = new maplibregl.Marker({ element: el, rotationAlignment: "map" }).setLngLat([pos.lon, pos.lat]).addTo(ctx.map);
+    // ohne Rundung auf ganze Pixel: sonst springt der Zeiger beim Gleiten der Karte um ein Pixel hin und her
+    userMarker = new maplibregl.Marker({ element: el, rotationAlignment: "map", subpixelPositioning: true }).setLngLat([pos.lon, pos.lat]).addTo(ctx.map);
+    if (typeof userMarker.setSubpixelPositioning === "function") userMarker.setSubpixelPositioning(true);
   }
   userMarker.setLngLat([pos.lon, pos.lat]);
   if (heading != null && isFinite(heading)) { userMarker.setRotation(heading); userMarker.getElement().classList.remove("no-heading"); }
@@ -253,8 +255,9 @@ function navPadding() {
 function camera(duration) {
   if (!N || !N.pos || !N.follow || ctx.activeTab() !== "nav") return;
   const map = ctx.map;
-  const o = { center: [N.pos.lon, N.pos.lat], padding: navPadding(), duration, easing: t => t };
-  if (N.rotate) { const hd = heading(); if (hd != null) o.bearing = hd; }
+  const at = N.disp || N.pos;
+  const o = { center: [at.lon, at.lat], padding: navPadding(), duration, easing: t => t };
+  if (N.rotate) { const hd = N.disp && N.disp.hd != null ? N.disp.hd : heading(); if (hd != null) o.bearing = hd; }
   if (!N.zoomed) { N.zoomed = true; o.zoom = Math.max(map.getZoom(), FOLLOW_ZOOM[N.src.group] || 16); o.duration = 0; }
   map.easeTo(o);
 }
@@ -263,16 +266,127 @@ function camera(duration) {
  * Bewegung (eine lange Animation je GPS-Punkt hält die Grafik fast ständig beschäftigt) */
 function follow() {
   if (!N || !N.pos) return;
+  const at = N.disp || N.pos;
   const last = N.camAt;
   const hd = N.rotate ? heading() : null;
   if (last) {
-    const moved = H(last.lat, last.lon, N.pos.lat, N.pos.lon);
+    const moved = H(last.lat, last.lon, at.lat, at.lon);
     let turn = hd != null && last.hd != null ? Math.abs(hd - last.hd) % 360 : 0;
     if (turn > 180) turn = 360 - turn;
     if (moved < 2 && turn < 4) return;
   }
-  N.camAt = { lat: N.pos.lat, lon: N.pos.lon, hd };
-  camera(N.saver ? 0 : 400);
+  N.camAt = { lat: at.lat, lon: at.lon, hd };
+  camera(0);
+}
+
+/* ---------- Gleitende Darstellung ----------
+ * Zwischen zwei GPS-Punkten gleiten Positionszeiger und Karte gleichmäßig
+ * (Bildwiederholung, eine Fix-Dauer hinter dem letzten Punkt), statt bei jedem
+ * Punkt zu springen und mit der Karte nachzuziehen. Richtung und Drehung der
+ * Karte folgen geglättet.
+ * Einrasten auf der Route nur beim Rad (nimmt das seitliche Zittern), und nicht
+ * im Bereich von Abbiegungen. Zu Fuß zeigt der Zeiger immer die gemessene
+ * Position: an Kreuzungen oder unscheinbaren Abzweigen muss erkennbar sein,
+ * welchen Weg man tatsächlich nimmt.
+ * Stromsparen: wie bisher sprunghaft, ohne laufende Bildwiederholung. */
+const SNAP_M = 15;            // Rad: so nah an der Route Zeiger auf die Linie
+const SNAP_TURN_M = 40;       // Rad: nicht so nah vor oder nach einer Abbiegung
+const JUMP_M = 150;           // weiter: springen statt gleiten
+const FRAME_MS = 33;          // höchstens etwa 30 Bilder pro Sekunde
+const sm = { from: null, to: null, t0: 0, dur: 1000, lastFix: 0, hdTarget: null, raf: 0, lastFrame: 0, pad: null };
+
+function angDiff(a, b) { let d = (a - b) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }
+
+/* Anzeigeposition: auf der Route eingerastet oder die gemessene */
+function displayTarget() {
+  const p = N.pos;
+  const onTrack = (track, res) => res && !res.wrongWay && res.distance <= Math.max(SNAP_M, Math.min(p.acc || 0, 25));
+  let track = null, res = null;
+  if (!N.weak && N.src.group === "cycling") {
+    if (N.approach && N.approach.track && onTrack(N.approach.track, N.ares)) { track = N.approach.track; res = N.ares; }
+    else if (!N.approach && onTrack(N.main, N.res)) { track = N.main; res = N.res; }
+  }
+  if (track && (track.turns || []).some(t => Math.abs(t.cumDist - res.cumDist) < SNAP_TURN_M)) track = null;
+  if (track) {
+    const q = E.pointAtExact(track, res.cumDist);
+    const moving = N.speed != null && N.speed > 3;
+    const rb = moving ? E.bearingAtCum(track, res.cumDist) : null;
+    if (q) return { lat: q[0], lon: q[1], hd: rb != null ? rb : heading(), snapped: true };
+  }
+  return { lat: p.lat, lon: p.lon, hd: heading() };
+}
+
+function showPosition() {
+  if (!N || !N.pos) return;
+  const tgt = displayTarget();
+  const now = performance.now();
+  if (N.saver || !N.disp || H(N.disp.lat, N.disp.lon, tgt.lat, tgt.lon) > JUMP_M) {
+    stopSmooth();
+    N.disp = { ...tgt, snapped: !!tgt.snapped };
+    sm.hdTarget = tgt.hd;
+    sm.lastFix = now;
+    placeUser(N.disp, N.disp.hd);
+    if (!N.zoomed) camera(0); else follow();
+    return;
+  }
+  // von der gerade gezeigten Stelle zur neuen, in der Dauer des letzten Fix-Abstands
+  sm.from = { lat: N.disp.lat, lon: N.disp.lon };
+  sm.to = { lat: tgt.lat, lon: tgt.lon };
+  sm.dur = Math.max(400, Math.min(2500, now - sm.lastFix || 1000));
+  sm.t0 = now;
+  sm.lastFix = now;
+  sm.hdTarget = tgt.hd;
+  sm.pad = navPadding();
+  N.disp.snapped = !!tgt.snapped;
+  kickSmooth();
+}
+
+function kickSmooth() {
+  if (!sm.raf && N && !N.saver) sm.raf = requestAnimationFrame(frame);
+}
+function stopSmooth() {
+  if (sm.raf) cancelAnimationFrame(sm.raf);
+  sm.raf = 0;
+}
+
+function frame(t) {
+  sm.raf = 0;
+  if (!N || !N.disp) return;
+  if (t - sm.lastFrame < FRAME_MS) { sm.raf = requestAnimationFrame(frame); return; }
+  const dt = sm.lastFrame ? Math.min(200, t - sm.lastFrame) : FRAME_MS;
+  sm.lastFrame = t;
+  let busy = false;
+  // Position: gleichmäßig von from nach to
+  if (sm.from && sm.to) {
+    const k = Math.min(1, (t - sm.t0) / sm.dur);
+    N.disp.lat = sm.from.lat + (sm.to.lat - sm.from.lat) * k;
+    N.disp.lon = sm.from.lon + (sm.to.lon - sm.from.lon) * k;
+    if (k < 1) busy = true; else { sm.from = null; }
+  }
+  // Richtung des Zeigers: geglättet
+  const a = 1 - Math.exp(-dt / 300);
+  if (sm.hdTarget != null) {
+    if (N.disp.hd == null) N.disp.hd = sm.hdTarget;
+    else {
+      const d = angDiff(sm.hdTarget, N.disp.hd);
+      N.disp.hd = (N.disp.hd + d * a + 360) % 360;
+      if (Math.abs(d) > 0.3) busy = true;
+    }
+  }
+  placeUser(N.disp, N.disp.hd);
+  // Karte mitführen: Mitte und (beim Drehen) Richtung, ohne eigene Animation
+  // nicht während Zoomen oder Drehen mit den Fingern (jumpTo würde die Geste abbrechen)
+  if (N.follow && N.zoomed && !sm.gesture && ctx.activeTab() === "nav") {
+    const map = ctx.map;
+    const want = N.rotate && N.disp.hd != null ? N.disp.hd : 0;
+    const cur = map.getBearing();
+    const db = angDiff(want, cur);
+    const bearing = Math.abs(db) < 0.2 ? want : cur + db * a;
+    if (Math.abs(db) >= 0.2) busy = true;
+    map.jumpTo({ center: [N.disp.lon, N.disp.lat], bearing, padding: sm.pad || navPadding() });
+  }
+  if (busy) sm.raf = requestAnimationFrame(frame);
+  else sm.lastFrame = 0;
 }
 
 function gpsInterval() { return N && N.saver ? 3000 : 1000; }
@@ -285,11 +399,16 @@ function onHeading(h) {
   const now = Date.now();
   if (now - compLast < (N.saver ? 400 : 200)) return;
   compLast = now;
-  if (N.pos) placeUser(N.pos, heading());
+  if (!N.saver && N.disp) {
+    // gleitend: nur die Zielrichtung setzen, gedreht wird im Bildtakt
+    if (!(N.speed != null && N.speed > 3 && N.disp.snapped)) { sm.hdTarget = heading(); kickSmooth(); }
+    return;
+  }
+  if (N.pos) placeUser(N.disp || N.pos, heading());
   if (!N.rotate || !N.follow || ctx.activeTab() !== "nav") return;
   let d = Math.abs(ctx.map.getBearing() - (heading() ?? 0)) % 360;
   if (d > 180) d = 360 - d;
-  if (d > 4) camera(N.saver ? 0 : 250);
+  if (d > 4) camera(0);
 }
 
 function setRotate(on) {
@@ -297,6 +416,7 @@ function setRotate(on) {
   N.rotate = on;
   setNavConfig(N.src.group, { rotate: on });
   $("navRotate").classList.toggle("on", on);
+  if (!N.saver && N.disp) { sm.pad = navPadding(); kickSmooth(); return; }   // Drehung gleitet im Bildtakt
   if (!on) ctx.map.easeTo({ bearing: 0, duration: 400 });
   else camera(400);
 }
@@ -394,8 +514,7 @@ function onLocation(loc) {
     // zu ungenau zum Führen: Position trotzdem zeigen, aber keine Hinweise/Warnungen
     N.weak = acc;
     N.pos = pos;
-    placeUser(pos, heading());
-    follow();
+    showPosition();
     render();
     return;
   }
@@ -422,8 +541,6 @@ function onLocation(loc) {
     if (d >= 2 && d < 200) N.traveled += d;
   }
   const move = N.trail.bearing(pos);
-  placeUser(pos, heading());
-  follow();
 
   // Navigation entlang der Route (läuft immer mit)
   N.res = E.project(N.main, pos.lat, pos.lon, N.proj, move, acc);
@@ -450,6 +567,9 @@ function onLocation(loc) {
     else N.res = E.project(N.main, pos.lat, pos.lon, N.proj, move, acc);   // Weg zur Route beendet: neu einordnen
   }
 
+  // Zeiger und Karte (nach der Einordnung auf der Route, damit der Zeiger einrasten kann)
+  showPosition();
+
   // Wegpunkte der Tour
   for (const w of N.waypoints) {
     if (w.done) continue;
@@ -467,13 +587,6 @@ function onLocation(loc) {
   if (!N.approach && N.res && !N.finished && N.res.distance < E.OFF_ROUTE_M && N.main.total - N.res.cumDist < 30 && N.traveled > 50) {
     N.finished = true;
     if (!N.guided) say("Ziel erreicht.", true);
-  }
-
-  // Auf der Route: Pfeil auf die Linie setzen (GPS zittert seitlich um ein paar Meter)
-  const src = activeSource();
-  if (src.res && src.res.distance < 15 && !src.res.wrongWay) {
-    const sp = pointOnTrack(src.track, src.res);
-    if (sp) placeUser({ lat: sp[0], lon: sp[1] }, heading());
   }
 
   offRouteAudio();
@@ -951,6 +1064,7 @@ export function stopNav(silent = false) {
   if (N.unComp) N.unComp();
   if (NATIVE_GUIDE) Nav.setGuidance({}).catch(() => {});
   N = null;
+  stopSmooth();
   try { drawAlerts(); } catch {}
   ctx.map.easeTo({ bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 });
   clearInterval(clockTimer);
@@ -1081,8 +1195,13 @@ export function initNav(c) {
     if (!N) return;
     N.follow = true;
     $("navFollow").hidden = true;
-    if (N.pos) { if (ctx.map.getZoom() < 14) ctx.map.setZoom(14); camera(400); }
+    if (N.pos) {
+      if (ctx.map.getZoom() < 14) ctx.map.setZoom(14);
+      if (N.saver) camera(400); else { sm.pad = navPadding(); kickSmooth(); camera(0); }
+    }
   });
+  for (const ev of ["zoomstart", "rotatestart", "pitchstart"]) ctx.map.on(ev, e => { if (e.originalEvent) sm.gesture = true; });
+  ctx.map.on("moveend", () => { if (sm.gesture) { sm.gesture = false; if (N) { sm.pad = navPadding(); kickSmooth(); } } });
   ctx.map.on("dragstart", e => {
     if (!N || ctx.activeTab() !== "nav" || !e.originalEvent) return;
     N.follow = false;

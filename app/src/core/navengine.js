@@ -95,6 +95,25 @@ export function pointAt(track, cum) {
   while (lo < hi) { const m = (lo + hi) >> 1; if (cumDist[m] < cum) lo = m + 1; else hi = m; }
   return latlngs[Math.max(0, lo)];
 }
+/* Punkt auf der Route bei Distanz cum, zwischen den Stützpunkten interpoliert → [lat, lon] */
+export function pointAtExact(track, cum) {
+  const { latlngs, cumDist } = track;
+  const n = cumDist.length;
+  if (!n) return null;
+  if (!(cum > 0)) return latlngs[0];
+  if (cum >= cumDist[n - 1]) return latlngs[n - 1];
+  let lo = 0, hi = n - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (cumDist[m] < cum) lo = m + 1; else hi = m; }
+  const i = Math.max(1, lo), a = latlngs[i - 1], b = latlngs[i];
+  const span = cumDist[i] - cumDist[i - 1], f = span > 0 ? (cum - cumDist[i - 1]) / span : 0;
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+/* Richtung der Route an der Stelle cum (über ein kurzes Stück, gegen Knicke im Millimeterbereich) */
+export function bearingAtCum(track, cum) {
+  const a = pointAtExact(track, Math.max(0, cum - 5)), b = pointAtExact(track, Math.min(track.total, cum + 20));
+  if (!a || !b || (a[0] === b[0] && a[1] === b[1])) return null;
+  return B(a[0], a[1], b[0], b[1]);
+}
 export function ascentLeft(track, cum, index) {
   const a = track.cumAsc;
   if (!a || !a.length) return null;
