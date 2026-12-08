@@ -148,6 +148,22 @@ switched off. Voice output uses the Android text-to-speech system in German or
 English. On deviation, the route can be recalculated, the shortest way back to
 the route can be planned, or a detour to a selected point can be inserted.
 
+If the first accurate position is more than 50 m from the route, a dialog
+offers navigation to the start, navigation to the nearest point of the route
+(shown only if it saves at least 30 % or 500 m of approach, with the skipped
+distance), or independent travel. Both approaches are calculated in advance,
+the selected one is previewed on the map, and the length of an approach that
+runs along the route is stated. Navigation to the start is preselected up to
+3 km (on foot) or 10 km (cycling) straight-line distance, independent travel
+beyond that. Above 30 km, no approach is calculated. A further button hands the
+start point to another navigation app. With independent travel, guidance
+(including the native service) waits without warnings and starts after two
+consecutive fixes within 30 m of the route at less than 25 km/h, so that
+crossing the route by car does not start it. During an approach or a detour,
+the route is not used for progress, waypoint notices or off-route warnings.
+On arrival, progress is set to the start, the join point or the point where
+the route was left.
+
 On screen, the position marker and the map glide between GPS fixes: each fix
 starts a linear movement from the displayed position to the new one, lasting
 as long as the interval since the previous fix, and the map is moved with the

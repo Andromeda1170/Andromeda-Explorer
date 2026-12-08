@@ -452,6 +452,16 @@ body[data-tab="plan"] .plan-chrome { display: flex; }
 /* Aktualitätsprüfung: Hinweise auf der Karte und in der Liste */
 .tour-marker.chk { background: #6b7280; width: 24px; height: 24px; border-width: 2px; }
 .tour-marker.chk.warn { background: #d97706; }
+/* Start-Dialog der Navigation: Art der Anreise */
+.arr-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.arr-opt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.arr-opt:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.arr-opt input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--primary); }
+.arr-opt .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.arr-opt small { color: var(--muted); font-size: 12.5px; }
+.arr-opt.off { opacity: .5; cursor: default; }
+.arr-opt[hidden] { display: none; }
+.link-btn { border: 0; background: none; color: var(--primary); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 2px; cursor: pointer; }
 .check-list { list-style: none; margin: 0 0 10px; padding: 0; }
 .check-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .check-row .num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #6b7280; color: #fff; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
@@ -484,7 +494,7 @@ body.navigating .me-dot { display: none; }
 .nav-top > * { pointer-events: auto; }
 .nav-banner { --nc: var(--primary); display: flex; align-items: center; gap: 14px; background: var(--nc); color: #fff;
   border-radius: 18px; padding: 12px 16px; box-shadow: 0 4px 16px rgba(0,0,0,.22); min-height: 72px; }
-.nav-banner.approach { --nc: #e8590c; }
+.nav-banner.approach { --nc: #0c8599; }
 .nav-banner.offroute { --nc: #e67700; }
 .nav-banner.wrongway { --nc: var(--danger); }
 .nav-banner.done { --nc: var(--ok); }
@@ -500,6 +510,10 @@ body.navigating .me-dot { display: none; }
 .nav-overlay .no-actions { display: flex; gap: 8px; margin-top: 8px; }
 .nav-overlay .no-actions .chip-btn { flex: 1; }
 .nav-overlay .chip-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.nav-overlay.bare { background: none; box-shadow: none; padding: 0; display: flex; }
+.nav-overlay.bare .chip-btn { box-shadow: 0 3px 12px rgba(0,0,0,.18); background: var(--bg); padding: 9px 16px; font-size: 14.5px; font-weight: 600; }
+.nav-fields .nf.ap b { color: #0c8599; }
+.nav-fields .nf.dim b { color: var(--muted); font-weight: 700; }
 .no-x { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--bg2); color: var(--text); font-size: 15px; }
 .nav-notice { padding: 0; }
 .nav-notice .nn { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 10px 12px; text-align: left; font: inherit; color: inherit; }
@@ -600,6 +614,16 @@ body[data-tab="plan"] #mapBanner:not([hidden]) ~ .compass-fab { top: calc(140px 
 .cat-list input { flex: 1; min-width: 0; font: inherit; padding: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
 .field textarea { width: 100%; font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); resize: vertical; }
 .place-note { white-space: pre-wrap; font-size: 14px; margin: 6px 0 0; }
+.place-extra { display: grid; gap: 6px; margin: 8px 0 0; font-size: 14px; }
+.place-extra .px-row { display: grid; grid-template-columns: 112px 1fr; gap: 8px; }
+.place-extra .px-row > span:first-child { color: var(--muted); }
+.place-extra .px-oh > span { color: var(--muted); }
+.place-extra .oh { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; margin-top: 3px; }
+.place-extra .oh-head { grid-column: 1 / -1; font-weight: 600; margin-top: 4px; }
+.place-extra .oh-head:first-child { margin-top: 0; }
+.place-extra .oh-all { grid-column: 1 / -1; }
+.place-extra a { color: var(--primary); text-decoration: none; word-break: break-all; }
+.px-note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .tour-panel .panel-head { user-select: none; -webkit-user-select: none; }
 
 /* Suche: nur unser eigenes Lösch-X, nicht zusätzlich das des WebViews */

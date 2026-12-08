@@ -407,6 +407,7 @@ public final class TrailTiler {
                     // keine gültige Höhe
                 }
             }
+            pr.addAll(PoiCategories.extras(c, p.tags));
             int prio = c.priority, mz = c.minzoom;
             if (c.id.equals("peak")) {
                 // höhere Gipfel zuerst: 3000 m → 8, 2000 m → 12, 1000 m → 16; ab 2500 m schon ab Zoom 11
@@ -815,7 +816,8 @@ public final class TrailTiler {
                     + "\"t\":\"String\",\"net\":\"Number\",\"ref\":\"String\",\"osmc\":\"String\",\"col\":\"String\","
                     + "\"info\":\"String\"}},"
                     + "{\"id\":\"pois\",\"minzoom\":11,\"maxzoom\":" + MAX_ZOOM + ",\"fields\":{"
-                    + "\"cat\":\"String\",\"name\":\"String\",\"ele\":\"Number\",\"pr\":\"Number\",\"mz\":\"Number\"}}"
+                    + "\"cat\":\"String\",\"name\":\"String\",\"ele\":\"Number\",\"pr\":\"Number\",\"mz\":\"Number\","
+                    + "\"oh\":\"String\",\"ph\":\"String\",\"web\":\"String\",\"fee\":\"Number\"}}"
                     + (cliffCount == 0 ? "" : ",{\"id\":\"cliffs\",\"minzoom\":13,\"maxzoom\":" + MAX_ZOOM + ",\"fields\":{}}")
                     + (addrNum.isEmpty() ? "" : ",{\"id\":\"addr\",\"minzoom\":" + MAX_ZOOM + ",\"maxzoom\":" + MAX_ZOOM
                         + ",\"fields\":{\"hn\":\"String\"}}")

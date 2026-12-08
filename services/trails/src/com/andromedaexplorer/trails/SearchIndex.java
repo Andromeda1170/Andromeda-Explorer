@@ -330,6 +330,7 @@ public final class SearchIndex {
                 en.rank = Math.min(90, 10 + c.priority);
             }
             if (en.name.isEmpty()) en.rank = 95;
+            if (PoiCategories.paid(c, p.tags)) en.addrRef = "f:1";   // gebührenpflichtig (Trefferliste)
             en.needsCtx = !en.name.isEmpty();
             entries.add(en);
         });

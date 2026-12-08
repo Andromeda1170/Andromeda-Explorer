@@ -24,10 +24,12 @@ import { acquireGps, releaseGps, updateGpsNotice } from "../core/gpssession.js";
 import { onMapReady, ensureArrowImage } from "../core/offlinemap.js";
 import { themeOptions } from "../core/theme.js";
 import { onCompass } from "../core/compass.js";
+import { openDirections } from "../core/directions.js";
 
 const EMPTY = { type: "FeatureCollection", features: [] };
 const MAIN_COLOR = "#2a6fbf";
-const APP_COLOR = "#e8590c";
+const APP_COLOR = "#1098ad";          // Zustieg, Anfahrt, Abstecher (cyan)
+const APP_ARROW = "#0b7285";
 const H = (a, b, c, d) => window.AndromedaUtils.haversineM(a, b, c, d);
 
 /* ---------- Einstellungen je Sportart ---------- */
@@ -167,20 +169,21 @@ function ensureLayers() {
   const map = ctx.map;
   if (map.getSource("nav-main")) return;
   ensureArrowImage(map);
+  ensureArrowImage(map, "route-arrow-app", APP_ARROW);
   map.addSource("nav-main", { type: "geojson", data: EMPTY });
   map.addSource("nav-app", { type: "geojson", data: EMPTY });
-  const line = (id, src, color, w) => {
+  const line = (id, src, color, w, arrow = "route-arrow") => {
     map.addLayer({ id: id + "-casing", type: "line", source: src, layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": "#ffffff", "line-width": w + 4, "line-opacity": 0.9 } });
     map.addLayer({ id, type: "line", source: src, layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": color, "line-width": w } });
     map.addLayer({ id: id + "-arrows", type: "symbol", source: src,
       layout: { "symbol-placement": "line", "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 10, 90, 16, 140],
-        "icon-image": "route-arrow", "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.7, 15, 1],
+        "icon-image": arrow, "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.7, 15, 1],
         "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } });
   };
   line("nav-main", "nav-main", MAIN_COLOR, 5);
-  line("nav-app", "nav-app", APP_COLOR, 5);
+  line("nav-app", "nav-app", APP_COLOR, 5, "route-arrow-app");
 }
 const NAV_LAYERS = ["nav-main-casing", "nav-main", "nav-main-arrows", "nav-app-casing", "nav-app", "nav-app-arrows"];
 
@@ -253,7 +256,7 @@ function navPadding() {
 }
 
 function camera(duration) {
-  if (!N || !N.pos || !N.follow || ctx.activeTab() !== "nav") return;
+  if (!N || !N.pos || !N.follow || sm.gesture || ctx.activeTab() !== "nav") return;
   const map = ctx.map;
   const at = N.disp || N.pos;
   const o = { center: [at.lon, at.lat], padding: navPadding(), duration, easing: t => t };
@@ -458,8 +461,12 @@ function pushGuidance() {
   });
   const [preMax, preMin] = VOICE_PRE[src.group] || VOICE_PRE.hiking;
   const A = A0;
+  const waiting = !A0 && !N.reached;
   Nav.setGuidance({
     lat, lon, cum, total: track.total,
+    waiting, reachText: waiting ? trv("Route erreicht. Navigation ab hier.") : "",
+    announce: N.announce ? trv(N.announce) : "",
+    waitText: waiting ? trv("Selbstständige Anreise") : "",
     tCum: turns.map(t => Math.round(t.cumDist)), tText: turns.map(turnSpoken), tSign: turns.map(turnSign),
     voice: !!cfg.voice, offSound: !!cfg.offSound, preMax, preMin, now: VOICE_NOW[src.group] || 15,
     title: A ? (A.mode === "point" ? `${trv("Abstecher")} · ${A.target.name || trv("Ziel")}` : trv(A.mode === "start" ? "Zum Start der Route" : "Zurück zur Route"))
@@ -472,7 +479,7 @@ function pushGuidance() {
     aLon: N.alerts.filter(a => !a.done).map(a => a.lon),
     aName: N.alerts.filter(a => !a.done).map(a => a.name),
     aRad: alertRadius(),
-  }).then(() => { if (N) N.guided = true; }).catch(e => { console.warn("Führung", e); if (N) N.guided = false; });
+  }).then(() => { if (N) { N.guided = true; N.announce = null; } }).catch(e => { console.warn("Führung", e); if (N) N.guided = false; });
 }
 
 /* ---------- Ansagen ---------- */
@@ -542,9 +549,19 @@ function onLocation(loc) {
   }
   const move = N.trail.bearing(pos);
 
-  // Navigation entlang der Route (läuft immer mit)
-  N.res = E.project(N.main, pos.lat, pos.lon, N.proj, move, acc);
-  if (N.res && N.res.distance < E.OFF_ROUTE_M) N.lastOnRouteCum = N.res.cumDist;
+  // Vor dem ersten Erreichen der Route: Start-Dialog bzw. selbstständige Anreise
+  if (!N.reached && !N.approach) preStart(pos, acc, move, !!loc.cached);
+
+  // Navigation entlang der Route. Während einer Anfahrt oder eines Abstechers
+  // ist die Route nur Kulisse: keine Einordnung (sonst zählt ein Stück, das die
+  // Anfahrt in Gegenrichtung über die Route führt, als zurückgelegt).
+  const onTour = N.reached && !(N.approach && !N.approach.arrived);
+  if (onTour) {
+    N.res = E.project(N.main, pos.lat, pos.lon, N.proj, move, acc);
+    if (N.res && N.res.distance < E.OFF_ROUTE_M) N.lastOnRouteCum = N.res.cumDist;
+  }
+  // Abstand zur Route ohne Einordnung (für das Ende eines Wegs zur Route)
+  const probe = () => E.project(N.main, pos.lat, pos.lon, E.newProj(), move, acc);
 
   // Weg zur Route / Abstecher
   const A = N.approach;
@@ -555,23 +572,29 @@ function onLocation(loc) {
         if (!N.guided) say(`Ziel erreicht: ${A.target.name || "Abstecher"}.`, true);
         setTimeout(pushGuidance, 4000);    // danach wieder die Hauptroute
       }
-      if (A.arrived && N.res && N.res.distance < E.OFF_ROUTE_M && N.src.kind !== "point") endApproach("back");
+      if (A.arrived && N.src.kind !== "point") {
+        const pr = probe();
+        if (pr && pr.distance < E.OFF_ROUTE_M) endApproach("back");
+      }
     } else if (A.mode === "start") {
       const s = N.main.latlngs[0];
-      if (H(pos.lat, pos.lon, s[0], s[1]) < 20) endApproach("arrived");
-    } else if (N.res && N.res.distance <= E.APPROACH_ON_ROUTE_M
-        && (!N.ares || A.track.total - N.ares.cumDist < 120 || N.res.distance <= 8)) {
-      endApproach("arrived");            // wirklich auf der Route (nicht schon 50 m davor)
+      if (H(pos.lat, pos.lon, s[0], s[1]) < 20 || (N.ares && A.track.total - N.ares.cumDist < 15)) endApproach("start");
+    } else {
+      // wirklich auf der Route (nicht schon 50 m davor); vor dem ersten Erreichen
+      // nur am Ende des Wegs, sonst zählt jede Kreuzung mit der Route
+      const pr = probe();
+      const nearEnd = !N.ares || (N.ares.distance < E.OFF_ROUTE_M && A.track.total - N.ares.cumDist < 120);
+      if (pr && pr.distance <= E.APPROACH_ON_ROUTE_M && (nearEnd || (N.reached && pr.distance <= 8))) endApproach("arrived");
     }
     if (N.approach) N.ares = E.project(N.approach.track, pos.lat, pos.lon, N.approach.proj, move, acc);
-    else N.res = E.project(N.main, pos.lat, pos.lon, N.proj, move, acc);   // Weg zur Route beendet: neu einordnen
+    if (N.approach && !shortcutToRoute(probe(), acc)) maybeRecalcApproach(acc);
   }
 
   // Zeiger und Karte (nach der Einordnung auf der Route, damit der Zeiger einrasten kann)
   showPosition();
 
-  // Wegpunkte der Tour
-  for (const w of N.waypoints) {
+  // Wegpunkte der Tour (nicht während Anreise, Anfahrt oder Abstecher)
+  for (const w of (N.reached && !N.approach ? N.waypoints : [])) {
     if (w.done) continue;
     if (H(pos.lat, pos.lon, w.lat, w.lon) < 40) {
       w.done = true;
@@ -584,7 +607,7 @@ function onLocation(loc) {
   checkAlerts(pos);
 
   // Ziel der Route
-  if (!N.approach && N.res && !N.finished && N.res.distance < E.OFF_ROUTE_M && N.main.total - N.res.cumDist < 30 && N.traveled > 50) {
+  if (N.reached && !N.approach && N.res && !N.finished && N.res.distance < E.OFF_ROUTE_M && N.main.total - N.res.cumDist < 30 && N.traveled > 50) {
     N.finished = true;
     if (!N.guided) say("Ziel erreicht.", true);
   }
@@ -666,6 +689,9 @@ function render() {
   if (!N.pos || N.weak) {
     setBanner(E.straightIcon(), "", N.weak ? `GPS ungenau (± ${Math.round(N.weak)} m), Warten auf besseren Empfang` : "Warten auf GPS …", apCls);
     notif = N.weak ? "GPS ungenau …" : "Warten auf GPS …";
+  } else if (!N.reached && !N.approach) {
+    setBanner(E.flagIcon(), N.preDist != null ? fmtDist(N.preDist) : "", "bis zur Route", "");
+    notif = N.preDist != null ? `Route ${fmtDist(N.preDist)} entfernt` : "";
   } else if (N.approach && N.approach.arrived) {
     setBanner(E.flagIcon(), "Ziel erreicht", N.approach.target.name || "Abstecher", "approach done");
     notif = "Abstecher: Ziel erreicht";
@@ -713,13 +739,17 @@ function renderOverlay() {
   const el = $("navOverlay");
   const A = N.approach;
   let html = "";
-  if (A) {
+  const arrival = !N.reached && N.asked && !N.busy;
+  if (arrival) {
+    // vor Erreichen der Route: nur der Weg zurück in den Anreise-Dialog
+    html = `<button type="button" class="chip-btn" data-nav="arrival">Anreiseart ändern</button>`;
+  } else if (A) {
     const left = N.ares ? Math.max(0, A.track.total - N.ares.cumDist) : A.track.total;
     const title = A.mode === "point" ? `📍 Abstecher: ${escapeHtml(A.target.name || "Punkt")}` : A.mode === "start" ? "↩ Zum Start der Route" : "↩ Zurück zur Route";
     html = `<div class="no-row"><span class="grow"><b>${title}</b><small>${A.arrived ? "angekommen" : `noch ${fmtDist(left)}`} · die Navigation entlang der Route läuft weiter</small></span>
       ${A.arrived && N.src.kind !== "point" ? `<button type="button" class="chip-btn" data-nav="back">Zurück zur Route</button>` : ""}
       <button type="button" class="no-x" data-nav="endApproach" aria-label="Beenden">✕</button></div>`;
-  } else if (N.res && N.res.distance >= E.APPROACH_THRESHOLD_M && N.src.kind !== "point" && !navConfig(N.src.group).reroute) {
+  } else if (N.reached && N.res && N.res.distance >= E.APPROACH_THRESHOLD_M && N.src.kind !== "point" && !navConfig(N.src.group).reroute) {
     html = `<div class="no-row"><span class="grow"><b>Abseits der Route</b><small>Weg zurück zur Route berechnen?</small></span>
       <button type="button" class="chip-btn primary" data-nav="toRoute">Zurück zur Route</button></div>`;
   } else if (N.finished) {
@@ -728,7 +758,45 @@ function renderOverlay() {
   }
   if (N.busy) html = `<div class="no-row"><span class="spinner"></span><span class="grow"><b>${escapeHtml(N.busy)}</b></span></div>`;
   el.hidden = !html;
+  el.classList.toggle("bare", arrival && !N.busy);
   if (el._html !== html) { el.innerHTML = html; el._html = html; }
+}
+
+/* Vor Erreichen der Route: Werte des Zustiegs (bzw. der Anfahrt) statt der Tour,
+ * bei selbstständiger Anreise die Werte der ganzen Tour, ausgegraut */
+function preField(id) {
+  const A = N.approach && !N.approach.arrived ? N.approach : null;
+  const w = arrWords();
+  if (A) {
+    const t = A.track, cum = N.ares ? N.ares.cumDist : 0;
+    const left = Math.max(0, t.total - cum);
+    const secs = () => A.time && t.total > 0 ? A.time * (N.src.group === "running" ? 0.6 : 1) * standardFitness() * left / t.total
+      : left / 1000 / (FALLBACK_KMH[N.src.group] || 4) * 3600;
+    switch (id) {
+      case "remaining": return { v: fmtDist(left), l: w.noun, cls: "ap" };
+      case "timeLeft": return { v: fmtHM(secs()), l: w.time, cls: "ap" };
+      case "eta": return { v: fmtClock(new Date(Date.now() + secs() * 1000)), l: A.mode === "start" ? "Ankunft Start" : "Ankunft Route", cls: "ap" };
+      case "ascentLeft": { const a = N.ares ? E.ascentLeft(t, cum, N.ares.index) : t.cumAsc[t.cumAsc.length - 1]; return { v: a == null ? "?" : `${Math.round(a)} m`, l: w.asc, cls: "ap" }; }
+      case "nextWp": return { v: "–", l: FIELDS.nextWp, cls: "dim" };
+    }
+    return null;
+  }
+  const m = N.main;
+  switch (id) {
+    case "remaining": return { v: fmtDist(m.total), l: "Tour gesamt", cls: "dim" };
+    case "timeLeft": return { v: fmtHM(N.src.totalTime || m.total / 1000 / (FALLBACK_KMH[N.src.group] || 4) * 3600), l: "Zeit Tour", cls: "dim" };
+    case "eta": return { v: "–", l: FIELDS.eta, cls: "dim" };
+    case "ascentLeft": { const a = m.cumAsc[m.cumAsc.length - 1]; return { v: a == null ? "?" : `${Math.round(a)} m`, l: "Aufstieg Tour", cls: "dim" }; }
+    case "nextWp": return { v: "–", l: FIELDS.nextWp, cls: "dim" };
+  }
+  return null;
+}
+
+/* Zu Fuß Zustieg, mit dem Rad Anfahrt */
+function arrWords() {
+  return N.src.group === "cycling"
+    ? { noun: "Anfahrt", time: "Zeit Anfahrt", asc: "Aufstieg" }
+    : { noun: "Zustieg", time: "Zeit Zustieg", asc: "Aufstieg" };
 }
 
 function fieldValue(id) {
@@ -768,6 +836,8 @@ function renderFields() {
   const ids = cfg.fields.filter(f => f && f !== "none");
   $("navFields").style.gridTemplateColumns = `repeat(${Math.max(1, ids.length)}, 1fr)`;
   $("navFields").innerHTML = ids.map(id => {
+    const pre = !N.reached && N.asked ? preField(id) : null;
+    if (pre) return `<div class="nf ${pre.cls}"><b>${escapeHtml(pre.v)}</b><span>${escapeHtml(pre.l)}</span></div>`;
     let label = FIELDS[id] || "";
     if (id === "nextWp") { const w = N.waypoints.find(x => !x.done && x.cum >= (N.res ? N.res.cumDist : 0) - 20); if (w) label = w.name || label; }
     return `<div class="nf"><b>${escapeHtml(fieldValue(id))}</b><span>${escapeHtml(label)}</span></div>`;
@@ -779,16 +849,24 @@ function renderPill() {
   const show = !!N && ctx.activeTab() !== "nav";
   pill.hidden = !show;
   if (show) {
-    const left = N.res ? Math.max(0, N.main.total - N.res.cumDist) : N.main.total;
-    pill.innerHTML = `<span class="dot"></span>Navigation · noch ${escapeHtml(fmtDist(left))}<span class="go">›</span>`;
+    pill.innerHTML = `<span class="dot"></span>${escapeHtml(pillText())}<span class="go">›</span>`;
   }
+}
+
+function pillText() {
+  const A = N.approach && !N.approach.arrived ? N.approach : null;
+  if (!N.reached && A) return `${arrWords().noun} · noch ${fmtDist(Math.max(0, A.track.total - (N.ares ? N.ares.cumDist : 0)))}`;
+  if (!N.reached) return N.preDist != null ? `Navigation · Route ${fmtDist(N.preDist)} entfernt` : "Navigation";
+  const left = N.res ? Math.max(0, N.main.total - N.res.cumDist) : N.main.total;
+  return `Navigation · noch ${fmtDist(left)}`;
 }
 
 let notifLast = { text: "", at: 0 };
 function updateNotification(text) {
   if (!N || N.guided) return;            // Anzeige macht der Navigationsdienst
   const left = N.res ? Math.max(0, N.main.total - N.res.cumDist) : N.main.total;
-  const full = `${text}${text ? " · " : ""}noch ${fmtDist(left)}`;
+  // vor Erreichen der Route steht die Entfernung schon im Text
+  const full = !N.reached ? text : `${text}${text ? " · " : ""}noch ${fmtDist(left)}`;
   const now = Date.now();
   if (full === notifLast.text || (now - notifLast.at < 4000 && notifLast.text.split(" · ")[0] === full.split(" · ")[0])) return;
   notifLast = { text: full, at: now };
@@ -807,13 +885,15 @@ function showNotice(w) {
 /* ---------- Weg zur Route / Abstecher ---------- */
 /* targets: ein oder mehrere mögliche Ziele; berechnet werden alle, genommen
  * wird der kürzeste Weg (so kommt man am schnellsten zurück auf die Route). */
-async function calcApproach(targets, mode) {
+async function calcApproach(targets, mode, again = false) {
   const me = N.pos || lastPosition();
   if (!me) { toast("Noch keine Position."); return; }
   targets = Array.isArray(targets) ? targets : [targets];
+  // neu berechnen nach Abweichung: Fehler nur einmal je Weg melden
+  const fail = msg => { if (!again || !N.recalcWarned) toast(msg, "error"); if (again) N.recalcWarned = true; };
   const miss = missingTiles([[me.lon, me.lat], ...targets.map(t => [t.lon, t.lat])]);
-  if (miss.length) { toast(`Dafür fehlt die Offline-Karte ${miss.join(", ")}.`, "error"); return; }
-  N.busy = mode === "point" ? "Weg wird berechnet …" : "Weg zur Route wird berechnet …";
+  if (miss.length) { fail(`Dafür fehlt die Offline-Karte ${miss.join(", ")}.`); return; }
+  N.busy = again ? "Weg wird neu berechnet …" : mode === "point" ? "Weg wird berechnet …" : "Weg zur Route wird berechnet …";
   N.offerOpen = false;
   render();
   try {
@@ -828,21 +908,276 @@ async function calcApproach(targets, mode) {
       if (!N) return;
     }
     if (!best) throw err || new Error("keine Route");
-    const track = E.buildNavTrack(best.r.coords, best.r.hints);
-    if (mode === "route") addJoinTurn(track);
-    const leaveCum = N.approach ? N.approach.leaveCum : (N.lastOnRouteCum != null ? N.lastOnRouteCum : N.proj.lastCum);
-    N.approach = { mode, target: best.t, track, proj: E.newProj(), arrived: false, time: best.r.time, leaveCum };
-    N.ares = N.pos ? E.project(track, N.pos.lat, N.pos.lon, N.approach.proj, N.trail.bearing(N.pos)) : null;
-    N.off = { since: null, warnedAt: null, warnedDist: null };
-    drawLines();
-    pushGuidance();
-    const km = voiceDist(track.total).replace(/n$/, "");
-    say(mode === "point" ? `Navigation zu ${best.t.name || "dem Ziel"}, ${km}.` : `Weg zur Route, ${km}.`, true);
+    // inzwischen anders gewählt oder angekommen: nichts ersetzen
+    if (again && (!N.approach || N.approach.arrived || N.approach.mode !== mode)) return;
+    useApproach(best.r, best.t, mode, again);
   } catch (e) {
-    toast("Weg nicht berechenbar: " + (e.message || e), "error");
+    fail("Weg nicht berechenbar: " + (e.message || e));
   } finally {
     if (N) { N.busy = null; render(); }
   }
+}
+
+/* ---------- Anreise zur Route ----------
+ * Beim Start: liegt die erste Position bis 50 m neben der Route, geht es dort
+ * los. Sonst fragt ein Dialog: zum Start navigieren, zum nähesten Punkt
+ * navigieren oder selbstständig anreisen (Navigation ab Erreichen der Route).
+ * Selbstständig: keine Warnungen, die Navigation beginnt, wenn man zweimal
+ * hintereinander nah an der Route ist und nicht mit dem Auto unterwegs. */
+const START_NEAR_M = 50;
+const REACH_M = 30, REACH_KMH = 25;
+const PRESELECT_START_M = { hiking: 3000, running: 3000, cycling: 10000 };
+const NO_APPROACH_M = 30000;
+
+function preStart(pos, acc, move, cached) {
+  const pr = E.project(N.main, pos.lat, pos.lon, E.newProj(), move, acc);
+  const d = pr ? pr.distance : Infinity;
+  N.preDist = isFinite(d) ? d : null;
+  if (!N.asked) {
+    if (cached || acc > 50) return;            // Entscheidung erst mit frischer, genauer Position
+    N.asked = true;
+    if (d <= START_NEAR_M || N.src.kind === "point") { joinRoute(pr.cumDist, pr.cumDist < 30); pushGuidance(); return; }
+    N.waiting = true;
+    pushGuidance();
+    startSheet();
+    return;
+  }
+  if (!N.waiting) return;
+  const slow = N.speed == null || N.speed < REACH_KMH;
+  N.nearCount = d <= REACH_M && acc <= 30 && slow ? N.nearCount + 1 : 0;
+  if (N.nearCount < 2) return;
+  joinRoute(pr.cumDist, pr.cumDist < 150);
+  const atStart = N.res && N.res.cumDist < 150;
+  const text = atStart ? "Start erreicht. Navigation entlang der Route." : "Route erreicht. Navigation ab hier.";
+  toast(atStart ? "Start erreicht" : "Route erreicht, Navigation ab hier");
+  drawLines();
+  // mit Navigationsdienst sagt der an (außer er hat es gerade selbst erkannt)
+  if (N.guided) N.announce = text; else say(text, true);
+  pushGuidance();
+}
+
+function naviApp() {
+  if (!N) return;
+  const s = N.main.latlngs[0];
+  if (!N.reached) selfTravel();
+  render();
+  openDirections(s[1], s[0], N.src.title || "", "der Route");
+}
+
+/* Länge der Anfahrt, die auf der Route selbst verläuft (m) */
+function overlapM(coords) {
+  let m = 0;
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1], b = coords[i];
+    const seg = H(a[1], a[0], b[1], b[0]);
+    const mid = [(a[1] + b[1]) / 2, (a[0] + b[0]) / 2];
+    const r = E.project(N.main, mid[0], mid[1], E.newProj(), null);
+    if (r && r.distance < 15) m += seg;
+  }
+  return m;
+}
+
+/* Start-Dialog. Die Anfahrten werden im Hintergrund berechnet; die gewählte
+ * erscheint gestrichelt auf der Karte. */
+async function startSheet(reopen = false) {
+  const me = N.pos;
+  const st = N.main.latlngs[0];
+  const air = H(me.lat, me.lon, st[0], st[1]);
+  const far = air > NO_APPROACH_M;
+  const token = N;
+  const bike = N.src.group === "cycling";
+  // erneut geöffnet: die aktuelle Wahl ist vorausgewählt und bleibt, wie sie ist
+  const curA = N.approach && !N.approach.arrived ? N.approach : null;
+  const current = reopen ? (curA ? (curA.mode === "start" ? "start" : "near") : "self") : null;
+  const pre = current || (!far && air <= (PRESELECT_START_M[N.src.group] || 3000) ? "start" : "self");
+  const curInfo = () => `${fmtDist(Math.max(0, curA.track.total - (N.ares ? N.ares.cumDist : 0)))} ${bike ? "Anfahrt" : "Zustieg"}`;
+  const opt = { start: far && current !== "start" ? null : { info: current === "start" ? curInfo() : "wird berechnet …" }, near: null, choice: pre };
+  const row = (c, title, info, hidden = false) => `<label class="arr-opt" data-c="${c}"${hidden ? " hidden" : ""}>
+      <input type="radio" name="arr" value="${c}"${opt.choice === c ? " checked" : ""}>
+      <span class="grow"><b>${title}</b><small>${escapeHtml(info)}</small></span></label>`;
+  const view = saveView();
+  openSheet({
+    title: `Start ${fmtDist(air)} entfernt`,
+    html: `<div class="arr-list">
+        ${far && current !== "start" ? "" : row("start", "Zum Start navigieren", opt.start ? opt.start.info : "")}
+        ${far && current !== "near" ? "" : row("near", "Zum nähesten Punkt navigieren", current === "near" ? curInfo() : "", current !== "near")}
+        ${row("self", "Selbstständig anreisen", "Navigation ab Erreichen der Route")}
+      </div>
+      <button type="button" class="link-btn" id="arrNavi">Anreise mit Navi-App</button>`,
+    actions: [
+      { label: "Abbrechen", onClick: () => { closeSheet(); if (!reopen) stopNav(true); } },
+      { label: "Starten", primary: true, onClick: () => go() },
+    ],
+    onClose: () => { if (N === token) { restoreView(view); drawLines(); render(); } },
+  });
+  const body = $("sheetBody");
+  const setInfo = (c, text, disabled) => {
+    const el = body.querySelector(`.arr-opt[data-c="${c}"]`);
+    if (!el) return;
+    el.hidden = false;
+    el.querySelector("small").textContent = text;
+    el.classList.toggle("off", !!disabled);
+    el.querySelector("input").disabled = !!disabled;
+    if (disabled && opt.choice === c) { opt.choice = "self"; body.querySelector('input[value="self"]').checked = true; preview(null); }
+  };
+  // gewählte Anreise auf der Karte zeigen, im sichtbaren Bereich über dem Dialog
+  const preview = c => {
+    const src = ctx.map.getSource("nav-app");
+    let coords = null;
+    if (c && c === current && curA) coords = curA.track.latlngs.map(p => [p[1], p[0]]);
+    else if (c && opt[c] && opt[c].r) coords = opt[c].r.coords.map(p => [p[0], p[1]]);
+    if (src) src.setData(coords ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } : EMPTY);
+    fitPreview([[me.lon, me.lat], [st[1], st[0]], ...(coords || [])]);
+  };
+  preview(opt.choice);
+  body.querySelectorAll('input[name="arr"]').forEach(i => i.addEventListener("change", () => { opt.choice = i.value; preview(i.value); }));
+  $("arrNavi").addEventListener("click", () => { closeSheet(); naviApp(); });
+  const go = () => {
+    const c = opt.choice;
+    closeSheet();
+    if (N !== token || c === current) return;
+    if (c === "start" && opt.start && opt.start.r) useApproach(opt.start.r, { lat: st[0], lon: st[1], name: "Start", cum: 0 }, "start");
+    else if (c === "start") backToRoute(true);
+    else if (c === "near" && opt.near && opt.near.r) useApproach(opt.near.r, opt.near.t, "route");
+    else selfTravel();
+    render();
+  };
+  if (far) return;
+
+  // Wege berechnen (die aktuelle Wahl nicht, die bleibt)
+  const act = N.src.planAct, o = N.src.planOptions || standardOptions(act);
+  const route = async t => {
+    if (missingTiles([[me.lon, me.lat], [t.lon, t.lat]]).length) return { miss: true };
+    try { const r = await calcRoute([[me.lon, me.lat], [t.lon, t.lat]], act, o, N.src.nogos); return { r, len: r.distance || 0 }; }
+    catch { return { fail: true }; }
+  };
+  const describe = (x, skipped) => {
+    if (x.miss) return [bike ? "Offline-Karte für die Anfahrt fehlt" : "Offline-Karte für den Zustieg fehlt", true];
+    if (x.fail) return [bike ? "Anfahrt nicht berechenbar" : "Zustieg nicht berechenbar", true];
+    const ov = overlapM(x.r.coords);
+    let t = `${fmtDist(x.len)} ${bike ? "Anfahrt" : "Zustieg"}`;
+    if (skipped) t += `, überspringt ${fmtDist(skipped)}`;
+    if (ov >= 200) t += `, davon ${fmtDist(ov)} auf der Route`;
+    return [t, false];
+  };
+  let s0 = null;
+  if (current !== "start") {
+    s0 = await route({ lat: st[0], lon: st[1] });
+    if (N !== token) return;
+    opt.start = { ...s0, info: "" };
+    const [ts, ds] = describe(s0);
+    setInfo("start", ts, ds);
+    if (opt.choice === "start" && !ds) preview("start");
+  }
+  if (current === "near") return;
+  // nähester Punkt: nur wenn er deutlich näher ist als der Start
+  const cands = rejoinCandidates(0).filter(t => t.cum > 200);
+  let best = null;
+  for (const t of cands) {
+    const x = await route(t);
+    if (N !== token) return;
+    if (x.r && (!best || x.len < best.len)) best = { ...x, t };
+  }
+  const startLen = s0 ? (s0.r ? s0.len : null) : curA ? curA.track.total : null;
+  if (best && (startLen == null || best.len <= startLen * 0.7 || startLen - best.len >= 500)) {
+    opt.near = best;
+    const [tn] = describe(best, best.t.cum);
+    setInfo("near", tn, false);
+  }
+}
+
+/* Selbstständig anreisen: kein Weg, Navigation ab Erreichen der Route */
+function selfTravel() {
+  if (N.approach && !N.reached) { N.approach = null; N.ares = null; }
+  N.waiting = true;
+  N.nearCount = 0;
+  drawLines();
+  pushGuidance();
+}
+
+/* Kartenausschnitt während des Dialogs: Mitführen ruht, danach wie vorher */
+function saveView() {
+  const v = { follow: N.follow, zoom: ctx.map.getZoom() };
+  N.follow = false;
+  return v;
+}
+function restoreView(v) {
+  N.follow = v.follow;
+  if (!N.follow || !N.pos || ctx.activeTab() !== "nav") return;
+  const at = N.disp || N.pos;
+  ctx.map.jumpTo({ center: [at.lon, at.lat], zoom: v.zoom, padding: navPadding() });
+  sm.pad = navPadding();
+  kickSmooth();
+}
+function fitPreview(lonlats) {
+  if (!ctx.map.fitBounds || !lonlats.length) return;
+  let w = 180, s = 90, e = -180, n = -90;
+  for (const [x, y] of lonlats) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  const top = (document.querySelector(".nav-top")?.offsetHeight || 90) + 20;
+  const sheet = $("sheet");
+  const bottom = (sheet ? sheet.offsetHeight : 300) + 30;
+  const h = ctx.map.getContainer ? ctx.map.getContainer().clientHeight : 700;
+  if (h - top - bottom < 120) return;
+  try { ctx.map.fitBounds([[w, s], [e, n]], { padding: { top, bottom, left: 40, right: 40 }, maxZoom: 16, bearing: 0, duration: 400 }); } catch {}
+}
+
+/* Berechneten Weg als Anfahrt bzw. Abstecher übernehmen */
+function useApproach(r, target, mode, again = false) {
+  const track = E.buildNavTrack(r.coords, r.hints);
+  if (mode === "route") addJoinTurn(track);
+  const leaveCum = N.approach ? N.approach.leaveCum : (N.lastOnRouteCum != null ? N.lastOnRouteCum : N.proj.lastCum);
+  N.approach = { mode, target, track, proj: E.newProj(), arrived: false, time: r.time, leaveCum };
+  N.ares = N.pos ? E.project(track, N.pos.lat, N.pos.lon, N.approach.proj, N.trail.bearing(N.pos)) : null;
+  N.off = { since: null, warnedAt: null, warnedDist: null };
+  N.waiting = false;
+  drawLines();
+  pushGuidance();
+  if (again) { say("Weg neu berechnet.", true); return; }
+  N.recalcWarned = false;
+  const km = voiceDist(track.total).replace(/n$/, "");
+  say(mode === "point" ? `Navigation zu ${target.name || "dem Ziel"}, ${km}.` : mode === "start" ? `Weg zum Start, ${km}.` : `Weg zur Route, ${km}.`, true);
+}
+
+/* ---------- Abweichung vom Zustieg, von der Anfahrt oder vom Abstecher ----------
+ * Diese Wege hat die App selbst berechnet, also wird bei Abweichung immer neu
+ * berechnet (unabhängig von der Einstellung „Neu berechnen“ für die Route):
+ * ab 40 m daneben, nach 8 s, höchstens alle 30 s, nur bei genauer Position und
+ * nicht im Fahrzeug. Ziel bleibt dasselbe; der Weg zurück zur Route nach dem
+ * Verlassen sucht wie beim ersten Mal den kürzesten Weg ab der Verlassensstelle.
+ * Wer abseits des Wegs auf die Route kommt, ist dort richtig (außer beim
+ * gewählten Weg zum Start): Navigation ab dort, ein Abstecher gilt als beendet. */
+const APP_RECALC_M = 40, APP_RECALC_AFTER_MS = 8000, APP_RECALC_GAP_MS = 30000;
+const VEHICLE_KMH = { hiking: 25, running: 25, cycling: 45 };
+
+function maybeRecalcApproach(acc) {
+  const A = N.approach;
+  if (!A || A.arrived || N.busy || !N.ares || !N.pos) return;
+  const now = Date.now();
+  if (N.ares.distance < APP_RECALC_M) { A.offSince = null; return; }
+  if (acc > 30 || (N.speed != null && N.speed > (VEHICLE_KMH[N.src.group] || 25))) return;
+  if (!A.offSince) A.offSince = now;
+  if (now - A.offSince < APP_RECALC_AFTER_MS) return;
+  if (N.appRecalcAt && now - N.appRecalcAt < APP_RECALC_GAP_MS) return;
+  N.appRecalcAt = now;
+  const targets = A.mode === "route" && N.reached ? rejoinCandidates(A.leaveCum != null ? A.leaveCum : 0) : [A.target];
+  calcApproach(targets, A.mode, true);
+}
+
+function shortcutToRoute(pr, acc) {
+  const A = N.approach;
+  const ok = A && !A.arrived && !(A.mode === "start" && !N.reached) && N.ares && N.ares.distance >= E.OFF_ROUTE_M
+    && pr && pr.distance <= (N.reached ? 20 : REACH_M) && acc <= 30 && (N.speed == null || N.speed < REACH_KMH);
+  N.shortCount = ok ? (N.shortCount || 0) + 1 : 0;
+  if (N.shortCount < 2) return false;
+  N.shortCount = 0;
+  const first = !N.reached, mode = A.mode;
+  N.approach = null; N.ares = null;
+  N.off = { since: null, warnedAt: null, warnedDist: null };
+  joinRoute(pr.cumDist, first && pr.cumDist < 150);
+  drawLines();
+  pushGuidance();
+  say(first ? "Route erreicht. Navigation ab hier." : mode === "point" ? "Abstecher beendet. Weiter entlang der Route." : "Zurück auf der Route.", true);
+  return true;
 }
 
 /* Am Ende des Wegs zur Route: in welche Richtung auf die Route einbiegen?
@@ -899,7 +1234,7 @@ function rejoinCandidates(fromCum, max = 3) {
     out.push(p);
   }
   if (!out.length) out.push({ i: 0 });
-  return out.map(o => ({ lat: latlngs[o.i][0], lon: latlngs[o.i][1], name: "Route" }));
+  return out.map(o => ({ lat: latlngs[o.i][0], lon: latlngs[o.i][1], name: "Route", cum: cumDist[o.i] }));
 }
 
 export function backToRoute(toStart = false) {
@@ -920,7 +1255,7 @@ export function backToRoute(toStart = false) {
  * zum Ziel. */
 const REROUTE_M = 40, REROUTE_AFTER_MS = 8000, REROUTE_GAP_MS = 30000;
 function maybeReroute() {
-  if (!N || N.busy || N.approach || !N.res || !N.pos || N.finished) return;
+  if (!N || !N.reached || N.busy || N.approach || !N.res || !N.pos || N.finished) return;
   if (!navConfig(N.src.group).reroute) return;
   const now = Date.now();
   if (N.res.distance < REROUTE_M || !N.off.since || now - N.off.since < REROUTE_AFTER_MS) return;
@@ -982,16 +1317,39 @@ export function detourTo(lonlat, name = "") {
 
 function endApproach(why) {
   if (!N || !N.approach) return;
+  const A = N.approach;
   N.approach = null;
   N.ares = null;
   N.off = { since: null, warnedAt: null, warnedDist: null };
-  // Position auf der Route neu bestimmen (abseits gerechnete Werte zählen nicht)
-  N.proj.backM = 0; N.proj.lastCum = null; N.proj.wrongWay = false;
+  // Abgebrochen, bevor die Route je erreicht war: wieder selbstständige Anreise
+  if (why === "manual" && !N.reached) {
+    N.waiting = true;
+    drawLines(); pushGuidance(); render();
+    return;
+  }
+  // Einordnung auf der Route neu, an der Stelle, an der es weitergeht
+  // (während der Anfahrt lief sie nicht mit, die Route war nur Kulisse)
+  const cum = A.mode === "start" ? 0 : A.mode === "route" && A.target && A.target.cum != null ? A.target.cum : A.leaveCum;
+  joinRoute(cum, A.mode === "start");
   drawLines();
   pushGuidance();
-  if (why === "arrived") say("Route erreicht. Weiter entlang der Route.", true);
+  if (why === "start") say("Start erreicht. Weiter entlang der Route.", true);
+  else if (why === "arrived") say("Route erreicht. Weiter entlang der Route.", true);
   else if (why === "back") say("Zurück auf der Route.", true);
   render();
+}
+
+/* Auf der Route einordnen (ab cum); beim ersten Erreichen gelten Wegpunkte
+ * davor als übersprungen, am Start sind alle offen. */
+function joinRoute(cum, atStart = false) {
+  N.proj = E.newProj();
+  if (cum != null) N.proj.lastCum = cum;
+  N.res = N.pos ? E.project(N.main, N.pos.lat, N.pos.lon, N.proj, N.trail.bearing(N.pos)) : null;
+  const at = N.res ? N.res.cumDist : (cum || 0);
+  if (!N.reached || atStart) for (const w of N.waypoints) w.done = !atStart && w.cum < at - 40;
+  N.reached = true;
+  N.waiting = false;
+  N.nearCount = 0;
 }
 
 /* ---------- Start und Ende ---------- */
@@ -1024,6 +1382,9 @@ export async function startNav(src) {
     offered: false, offerOpen: false, finished: false, busy: null, returnTab: ctx.activeTab(),
     vias: [], lastOnRouteCum: null, lastReroute: 0,
     alerts: [], sid: String(Date.now()),
+    // Anreise: reached = Route schon einmal erreicht; waiting = selbstständige Anreise
+    // (oder Start-Dialog offen); asked = Lage beim Start schon beurteilt
+    reached: false, waiting: false, asked: false, nearCount: 0, preDist: null,
   };
   N.vias = (src.vias || []).filter(v => isFinite(v[0]) && isFinite(v[1])).map(v => {
     const r = E.project(main, v[1], v[0], probe, null); probe.lastCum = null;
@@ -1036,7 +1397,7 @@ export async function startNav(src) {
   render();
   // GPS vorher: so steht die eigene Position sofort da
   const me = lastPosition();
-  if (me) onLocation({ lat: me.lat, lon: me.lon, acc: me.acc, time: Date.now() });
+  if (me) onLocation({ lat: me.lat, lon: me.lon, acc: me.acc, time: Date.now(), cached: true });
   try {
     N.saver = !!navConfig(N.src.group).saver;
     await acquireGps("nav", { title: `Navigation · ${src.title || ""}`.trim(), text: "Warten auf GPS …", interval: gpsInterval() });
@@ -1201,6 +1562,14 @@ export function initNav(c) {
     }
   });
   for (const ev of ["zoomstart", "rotatestart", "pitchstart"]) ctx.map.on(ev, e => { if (e.originalEvent) sm.gesture = true; });
+  // Schon beim Berühren nicht mehr nachführen: jumpTo im Bildtakt bricht sonst
+  // das Verschieben mit einem Finger ab, bevor es als Verschieben erkannt ist
+  for (const ev of ["touchstart", "mousedown"]) ctx.map.on(ev, () => { if (N && ctx.activeTab() === "nav") sm.gesture = true; });
+  for (const ev of ["touchend", "touchcancel", "mouseup"]) ctx.map.on(ev, () => {
+    if (!sm.gesture || (ctx.map.isMoving && ctx.map.isMoving())) return;     // sonst beim moveend
+    sm.gesture = false;
+    if (N) { sm.pad = navPadding(); kickSmooth(); }
+  });
   ctx.map.on("moveend", () => { if (sm.gesture) { sm.gesture = false; if (N) { sm.pad = navPadding(); kickSmooth(); } } });
   ctx.map.on("dragstart", e => {
     if (!N || ctx.activeTab() !== "nav" || !e.originalEvent) return;
@@ -1216,6 +1585,8 @@ export function initNav(c) {
     else if (a === "back") backToRoute(false);
     else if (a === "dismiss") { N.offerOpen = false; render(); }
     else if (a === "endApproach") endApproach("manual");
+    else if (a === "naviApp") naviApp();
+    else if (a === "arrival") { if (!N.reached && N.pos) startSheet(true); }
     else if (a === "end") stopNav();
   });
   $("navNotice").addEventListener("click", e => {

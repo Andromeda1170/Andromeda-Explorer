@@ -113,8 +113,32 @@ function canvas(w, h) {
 
 /** Kartensymbol: weißer Kreis mit Ring in der Gruppenfarbe, Emoji darin */
 export function drawPoiIcon(cat, S = 44) {
-  const { emoji, color } = poiInfo(cat);
-  return drawEmojiIcon(emoji, color, S);
+  // „parking-fee“, „toilets-fee“: mit Gebühr, kleines Euro-Zeichen unten rechts
+  const fee = cat.endsWith("-fee");
+  const { emoji, color } = poiInfo(fee ? cat.slice(0, -4) : cat);
+  const cv = drawEmojiIcon(emoji, color, S);
+  if (fee) drawFeeBadge(cv, S);
+  return cv;
+}
+
+function drawFeeBadge(cv, S) {
+  const b = canvas(S, S);
+  const g = b.getContext("2d");
+  const r = S * 0.2, x = S - r - 1, y = S - r - 1;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = "#f2b705";          // Münze: hebt sich von allen Randfarben ab
+  g.fill();
+  g.lineWidth = S * 0.045;
+  g.strokeStyle = "#ffffff";
+  g.stroke();
+  g.fillStyle = "#4a3600";
+  g.font = `bold ${Math.round(S * 0.27)}px sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("€", x, y + S * 0.01);
+  if (isNightMap()) precompensate(g, S, S);
+  cv.getContext("2d").drawImage(b, 0, 0);
 }
 
 /* ---------- Nachtmodus ----------

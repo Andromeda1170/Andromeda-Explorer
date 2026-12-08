@@ -214,7 +214,8 @@ function item(ix, i, center) {
     name: ix.name[i], alt: ix.alt[i], kind: ix.kind[i], lon: ix.lon[i], lat: ix.lat[i],
     ele: ix.ele[i] === -32768 ? null : ix.ele[i], ctx: ix.ctx[i], rank: ix.rank[i],
     dist: center ? distKm(center[0], center[1], ix.lon[i], ix.lat[i]) : null,
-    addr: ix.addr[i] && !ix.addr[i].startsWith("r:") && hasKind(ix.tile, "addr") ? { tile: ix.tile, ref: ix.addr[i] } : null,
+    addr: ix.addr[i] && !/^[rf]:/.test(ix.addr[i]) && hasKind(ix.tile, "addr") ? { tile: ix.tile, ref: ix.addr[i] } : null,
+    fee: ix.addr[i] === "f:1" ? 1 : undefined,          // gebührenpflichtiger Parkplatz oder Toilette
     route: ix.addr[i] && ix.addr[i].startsWith("r:") ? parseRoute(ix.addr[i]) : null,
   };
 }

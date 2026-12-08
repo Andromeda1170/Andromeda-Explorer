@@ -163,6 +163,77 @@ final class PoiCategories {
         c("cinema", 14, 55).m("amenity", "cinema");
     }
 
+    // ------------------------------------------------------------------ Zusatzangaben
+    // Nur das Wichtigste und nur, wo es etwas bringt (die Karten sollen klein bleiben):
+    // oh = Öffnungszeiten, ph = Telefon, web = Website, fee = gebührenpflichtig (1/0)
+    static final java.util.Set<String> OH_PH_WEB = new java.util.HashSet<>(Arrays.asList(
+            "restaurant", "heuriger", "cafe", "ice_cream", "fast_food", "alpine_hut", "camp_site",
+            "supermarket", "bakery", "farm_shop", "bicycle", "chemist", "pharmacy", "doctors",
+            "museum", "zoo", "theme_park", "attraction", "castle", "pool", "minigolf", "aerialway"));
+    static final java.util.Set<String> PH_WEB = new java.util.HashSet<>(Arrays.asList(
+            "hotel", "guest_house", "apartment", "hospital"));
+    static final java.util.Set<String> OH = new java.util.HashSet<>(Arrays.asList(
+            "fuel", "post_office", "library", "tower"));
+    static final java.util.Set<String> FEE = new java.util.HashSet<>(Arrays.asList("parking", "toilets"));
+
+    /** Zusatzangaben als Schlüssel/Wert-Folge für die Kachel (leer, wenn nichts da ist) */
+    static List<Object> extras(Cat c, Map<String, String> t) {
+        List<Object> out = new ArrayList<>();
+        boolean all = OH_PH_WEB.contains(c.id), pw = all || PH_WEB.contains(c.id), oh = all || OH.contains(c.id);
+        if (oh) {
+            String v = clean(t.get("opening_hours"), 160);
+            if (v != null) { out.add("oh"); out.add(v); }
+        }
+        if (pw) {
+            // bis zu drei Nummern (phone, contact:phone, contact:mobile, je auch mit „;“)
+            java.util.LinkedHashMap<String, String> nums = new java.util.LinkedHashMap<>();
+            for (String k : new String[] { "phone", "contact:phone", "contact:mobile", "mobile" }) {
+                String v = t.get(k);
+                if (v == null) continue;
+                for (String n : v.split(";")) {
+                    n = n.trim();
+                    String digits = n.replaceAll("[^0-9]", "");
+                    if (digits.length() >= 5 && n.length() <= 30 && nums.size() < 3) nums.putIfAbsent(digits, n);
+                }
+            }
+            if (!nums.isEmpty()) { out.add("ph"); out.add(String.join(";", nums.values())); }
+            String web = first(t.get("website"), t.get("contact:website"), t.get("url"));
+            if (web != null) {
+                web = web.split(";")[0].trim();
+                if (!web.matches("(?i)https?://.*")) web = "https://" + web;
+                if (web.length() <= 200 && !web.contains(" ")) { out.add("web"); out.add(web); }
+            }
+        }
+        if (FEE.contains(c.id)) {
+            String f = first(t.get("fee"), t.get("parking:fee"));
+            if (f != null) {
+                f = f.trim().toLowerCase(java.util.Locale.ROOT);
+                if (f.equals("no")) { out.add("fee"); out.add(0); }
+                else if (!f.equals("unknown") && !f.isEmpty()) { out.add("fee"); out.add(1); }   // yes, Zeiten, Beträge
+            }
+        }
+        return out;
+    }
+
+    /** gebührenpflichtiger Parkplatz oder gebührenpflichtige Toilette (Trefferliste) */
+    static boolean paid(Cat c, Map<String, String> t) {
+        if (!FEE.contains(c.id)) return false;
+        List<Object> x = extras(c, t);
+        int i = x.indexOf("fee");
+        return i >= 0 && Integer.valueOf(1).equals(x.get(i + 1));
+    }
+
+    private static String first(String... v) {
+        for (String s : v) if (s != null && !s.trim().isEmpty()) return s;
+        return null;
+    }
+
+    private static String clean(String v, int max) {
+        if (v == null) return null;
+        v = v.trim().replaceAll("\\s+", " ");
+        return v.isEmpty() || v.length() > max ? null : v;
+    }
+
     static boolean isLift(Map<String, String> tags) {
         return valueMatches(LIFTS, tags.get("aerialway"));
     }

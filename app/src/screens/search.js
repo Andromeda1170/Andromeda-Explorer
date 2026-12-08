@@ -90,11 +90,11 @@ function row(it, idx) {
   const title = it.name || info.label;
   const near = it.dist == null ? "" : it.route && it.dist < 0.05 ? "direkt hier" : `↔ ${fmtDist(it.dist)}`;
   const len = it.route && it.route.l ? `${String(it.route.l).replace(".", ",")} km lang` : "";   // Länge (neuere Suchdateien)
-  const sub = [it.name ? info.label : "", len, it.ele != null ? `▲ ${it.ele} m` : "", it.ctx, near]
+  const sub = [it.name ? info.label : "", it.fee ? "gebührenpflichtig" : "", len, it.ele != null ? `▲ ${it.ele} m` : "", it.ctx, near]
     .filter(Boolean).join(" · ");
   if (it.alongKm != null) {
     const off = it.dist < 0.03 ? "an der Route" : `${fmtDist(it.dist)} neben der Route`;
-    const sub2 = [it.name ? info.label : "", it.ele != null ? `▲ ${it.ele} m` : "", `nach ${fmtDist(Math.max(0, it.alongKm))}`, off].filter(Boolean).join(" · ");
+    const sub2 = [it.name ? info.label : "", it.fee ? "gebührenpflichtig" : "", it.ele != null ? `▲ ${it.ele} m` : "", `nach ${fmtDist(Math.max(0, it.alongKm))}`, off].filter(Boolean).join(" · ");
     return `<li data-idx="${idx}"><span class="poi-ico sm" style="border-color:${info.color}">${info.emoji}</span>
     <span><b>${escapeHtml(title)}</b><small>${escapeHtml(sub2)}</small></span></li>`;
   }

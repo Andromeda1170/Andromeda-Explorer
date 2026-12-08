@@ -6,6 +6,7 @@ import { hitsDiscLine } from "./discmap.js";
 import { ROUTE_LAYERS, TRAIL_LAYERS, POI_LAYERS, COLORS, setRouteFocus, setRouteFocusLines, isBikeOnly } from "../core/offlinemap.js";
 import { routeLines } from "../core/routechain.js";
 import { poiInfo, POI_CATS } from "../core/poicats.js";
+import { formatHours } from "../core/openinghours.js";
 import { KIND_INFO, houseNumbers, addressItem } from "../core/search.js";
 import { osmcDataUrl } from "../core/osmc.js";
 import { saveSheet, editSheet, placeForSheet } from "./places.js";
@@ -88,7 +89,7 @@ export function placeAt(ctx, point) {
   if (poiLayers.length) {
     const f = map.queryRenderedFeatures(box(12), { layers: poiLayers }).find(x => x.properties && x.properties.cat);
     const c = f && coords(f);
-    if (c) return { name: f.properties.name || "", kind: f.properties.cat, lon: c[0], lat: c[1], ele: f.properties.ele ?? null };
+    if (c) return { name: f.properties.name || "", kind: f.properties.cat, lon: c[0], lat: c[1], ele: f.properties.ele ?? null, ...poiExtras(f.properties) };
   }
   return placeLabelAt(ctx, point);
 }
@@ -140,7 +141,7 @@ function show(ctx, feats, lngLat) {
   if (poiF) {
     const p = poiF.properties;
     const g = poiF.geometry && poiF.geometry.type === "Point" ? poiF.geometry.coordinates : [lngLat.lng, lngLat.lat];
-    showPlace(ctx, { name: p.name || "", kind: p.cat, lon: g[0], lat: g[1], ele: p.ele || null });
+    showPlace(ctx, { name: p.name || "", kind: p.cat, lon: g[0], lat: g[1], ele: p.ele || null, ...poiExtras(p) });
     return;
   }
 
@@ -303,7 +304,71 @@ export function goActions(ctx, lonlat, name, pl = {}) {
   ];
 }
 
+/* ---------- Zusatzangaben aus der Karte (Öffnungszeiten, Telefon, Website, Gebühr) ---------- */
+function poiExtras(p) {
+  const x = {};
+  if (p.oh) x.oh = String(p.oh);
+  if (p.ph) x.ph = String(p.ph);
+  if (p.web && /^https?:\/\//i.test(p.web)) x.web = String(p.web);
+  if (p.fee === 0 || p.fee === 1) x.fee = p.fee;
+  return x;
+}
+const hasExtras = pl => !!(pl.oh || pl.ph || pl.web || pl.fee != null);
+
+/* Suchtreffer, gespeicherte Orte: Angaben aus der Kachel an dieser Stelle holen
+ * (gleiche Art, gleicher Name, höchstens 40 m entfernt) */
+function lookupExtras(ctx, pl) {
+  const map = ctx.map;
+  if (!POI_CATS[pl.kind] || !map.querySourceFeatures || !map.getSource || !map.getSource("trails")) return null;
+  let feats = [];
+  try { feats = map.querySourceFeatures("trails", { sourceLayer: "pois", filter: ["==", ["get", "cat"], pl.kind] }); } catch { return null; }
+  const cos = Math.cos(pl.lat * Math.PI / 180);
+  let best = null, bd = 40;
+  for (const f of feats) {
+    const g = f.geometry && f.geometry.type === "Point" ? f.geometry.coordinates : null;
+    if (!g || (pl.name && f.properties.name && f.properties.name !== pl.name)) continue;
+    const d = Math.hypot((g[0] - pl.lon) * cos, g[1] - pl.lat) * 111320;
+    if (d < bd) { bd = d; best = f; }
+  }
+  return best ? poiExtras(best.properties) : null;
+}
+
+function extrasHtml(pl) {
+  if (!hasExtras(pl)) return "";
+  const row = (label, val) => `<div class="px-row"><span>${label}</span><span data-no-i18n>${val}</span></div>`;
+  let h = "";
+  if (pl.oh) {
+    // eigene Tabelle über die ganze Breite: Tage links, Zeiten rechts
+    const en = !!(window.AndromedaI18n && window.AndromedaI18n.lang() === "en");
+    const groups = formatHours(pl.oh, en);
+    h += `<div class="px-oh"><span>Öffnungszeiten</span><div class="oh" data-no-i18n>${groups.map(g =>
+      (g.head ? `<div class="oh-head">${escapeHtml(g.head)}</div>` : "")
+      + g.rows.map(([l, r]) => l ? `<span>${escapeHtml(l)}</span><span>${escapeHtml(r)}</span>` : `<span class="oh-all">${escapeHtml(r)}</span>`).join("")).join("")}</div></div>`;
+  }
+  if (pl.ph) {
+    const nums = pl.ph.split(";").map(x => x.trim()).filter(Boolean).slice(0, 3);
+    h += row("Telefon", nums.map(n => `<a href="tel:${escapeHtml(n.replace(/[^0-9+]/g, ""))}">${escapeHtml(n)}</a>`).join("<br>"));
+  }
+  if (pl.web) {
+    let host = pl.web;
+    try { host = new URL(pl.web).hostname.replace(/^www\./, ""); } catch {}
+    h += row("Website", `<a href="#" class="px-web">${escapeHtml(host)}</a>`);
+  }
+  if (pl.fee != null) h = h + `<div class="px-row"><span>Gebühr</span><span>${pl.fee ? "ja" : "keine"}</span></div>`;
+  return `<div class="place-extra">${h}</div>
+    <p class="px-note">Angaben aus OpenStreetMap, Stand der Offline-Karte. Sie können sich inzwischen geändert haben.</p>`;
+}
+
+function bindExtras(box, pl) {
+  const w = box.querySelector(".px-web");
+  if (w) w.addEventListener("click", e => { e.preventDefault(); window.open(pl.web, "_blank"); });
+}
+
 export function showPlace(ctx, pl) {
+  if (!hasExtras(pl)) {
+    const x = lookupExtras(ctx, pl);
+    if (x) pl = { ...pl, ...x };
+  }
   const info = placeInfo(pl.kind);
   const sub = [info.label, pl.ele != null ? `▲ ${pl.ele} m` : "", pl.ctx || ""].filter(Boolean).join(" · ");
   openSheet({
@@ -312,11 +377,27 @@ export function showPlace(ctx, pl) {
       <span><b>${escapeHtml(pl.name || info.label)}</b><small>${escapeHtml(sub)}</small></span></div>
       <p class="muted">${pl.lat.toFixed(5)}, ${pl.lon.toFixed(5)}</p>
       ${pl.note ? `<p class="place-note">${escapeHtml(pl.note)}</p>` : ""}
+      <div id="placeExtra">${extrasHtml(pl)}</div>
       ${pl.addr ? `<button type="button" class="btn block" id="placeHouses">🏠 Hausnummer wählen</button>` : ""}`,
     actions: goActions(ctx, [pl.lon, pl.lat], pl.name || "", pl),
   });
   const hb = document.getElementById("placeHouses");
   if (hb) hb.addEventListener("click", () => houseSheet(ctx, pl));
+  const box = document.getElementById("placeExtra");
+  bindExtras(box, pl);
+  // Suchtreffer: die Kachel ist oft erst nach dem Hinfliegen geladen
+  if (!hasExtras(pl) && POI_CATS[pl.kind] && ctx.map.once) {
+    const late = () => {
+      if (!box.isConnected) return;
+      const x = lookupExtras(ctx, pl);
+      if (!x || !hasExtras(x)) return;
+      Object.assign(pl, x);
+      box.innerHTML = extrasHtml(pl);
+      bindExtras(box, pl);
+    };
+    ctx.map.once("idle", late);
+    setTimeout(late, 1500);
+  }
 }
 
 /* Hausnummern einer Straße (offline, aus der Hausnummern-Datei) */

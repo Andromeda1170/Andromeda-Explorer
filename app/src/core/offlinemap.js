@@ -566,7 +566,8 @@ function overlayLayers(s) {
       filter: poiFilter(s),
       layout: {
         visibility: vis(s.pois),
-        "icon-image": ["concat", "poi:", ["get", "cat"]],
+        // gebührenpflichtige Parkplätze und Toiletten mit Euro-Zeichen
+        "icon-image": ["case", ["==", ["get", "fee"], 1], ["concat", "poi:", ["get", "cat"], "-fee"], ["concat", "poi:", ["get", "cat"]]],
         "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.8, 15, 1],
         // Gipfel vor Hütten (ältere Wege-Ebenen hatten Hütten wichtiger)
         "symbol-sort-key": ["match", ["get", "cat"],
@@ -1152,15 +1153,15 @@ function drawOnewayArrow(S) {
 }
 
 /* Richtungspfeil für Routenlinien (Spitze zeigt in Linienrichtung) */
-export function ensureArrowImage(map) {
-  if (map.hasImage && map.hasImage("route-arrow")) return;
+export function ensureArrowImage(map, name = "route-arrow", color = "#1e5ac8") {
+  if (map.hasImage && map.hasImage(name)) return;
   const S = 44, c = document.createElement("canvas");
   c.width = c.height = S;
   const g = c.getContext("2d");
   g.translate(S / 2, S / 2); g.rotate(Math.PI / 2); g.scale(S / 26, S / 26); g.translate(-12, -12);
   g.beginPath(); g.moveTo(12, 2); g.lineTo(18, 20); g.lineTo(12, 16); g.lineTo(6, 20); g.closePath();
-  g.fillStyle = "#1e5ac8"; g.fill(); g.lineJoin = "round"; g.lineWidth = 1.6; g.strokeStyle = "#fff"; g.stroke();
-  try { map.addImage("route-arrow", g.getImageData(0, 0, S, S), { pixelRatio: 2 }); } catch {}
+  g.fillStyle = color; g.fill(); g.lineJoin = "round"; g.lineWidth = 1.6; g.strokeStyle = "#fff"; g.stroke();
+  try { map.addImage(name, g.getImageData(0, 0, S, S), { pixelRatio: 2 }); } catch {}
 }
 
 /* fn ausführen, sobald der Kartenstil geladen ist (einmal nach dem Start).
