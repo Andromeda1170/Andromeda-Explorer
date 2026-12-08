@@ -128,7 +128,7 @@ OSM_REFRESH_DAYS = int(os.environ.get("ANDROMEDA_OSM_REFRESH_DAYS", "30"))
 # osmium-Filter für die POI-Ebene — passend zu services/trails/…/PoiCategories.java
 POI_FILTER = [
     "nwr/amenity=drinking_water,water_point,fountain,restaurant,pub,biergarten,bar,cafe,ice_cream,"
-    "fast_food,shelter,toilets,pharmacy,doctors,clinic,hospital,bus_station,parking,"
+    "fast_food,shelter,toilets,pharmacy,doctors,clinic,hospital,bus_station,parking,bicycle_parking,"
     "bicycle_repair_station,charging_station,atm,bank,public_bath,bbq,bench,fuel,police,place_of_worship,"
     "school,kindergarten,university,college,library,townhall,post_office,fire_station,theatre,cinema,grave_yard",
     "nwr/man_made=water_tap,water_well,cross,tower",

@@ -89,7 +89,7 @@ export function placeAt(ctx, point) {
   if (poiLayers.length) {
     const f = map.queryRenderedFeatures(box(12), { layers: poiLayers }).find(x => x.properties && x.properties.cat);
     const c = f && coords(f);
-    if (c) return { name: f.properties.name || "", kind: f.properties.cat, lon: c[0], lat: c[1], ele: f.properties.ele ?? null, ...poiExtras(f.properties) };
+    if (c) return { name: f.properties.name || "", kind: f.properties.cat, lon: c[0], lat: c[1], ele: f.properties.ele ?? null, tile: true, ...poiExtras(f.properties) };
   }
   return placeLabelAt(ctx, point);
 }
@@ -141,7 +141,7 @@ function show(ctx, feats, lngLat) {
   if (poiF) {
     const p = poiF.properties;
     const g = poiF.geometry && poiF.geometry.type === "Point" ? poiF.geometry.coordinates : [lngLat.lng, lngLat.lat];
-    showPlace(ctx, { name: p.name || "", kind: p.cat, lon: g[0], lat: g[1], ele: p.ele || null, ...poiExtras(p) });
+    showPlace(ctx, { name: p.name || "", kind: p.cat, lon: g[0], lat: g[1], ele: p.ele || null, tile: true, ...poiExtras(p) });
     return;
   }
 
@@ -311,9 +311,14 @@ function poiExtras(p) {
   if (p.ph) x.ph = String(p.ph);
   if (p.web && /^https?:\/\//i.test(p.web)) x.web = String(p.web);
   if (p.fee === 0 || p.fee === 1) x.fee = p.fee;
+  if (p.ms) x.ms = String(p.ms);
+  if (p.sp) x.sp = String(p.sp);
   return x;
 }
-const hasExtras = pl => !!(pl.oh || pl.ph || pl.web || pl.fee != null);
+// Parkplätze und Toiletten zeigen Gebühr (und Parkdauer) immer, notfalls als unbekannt
+const FEE_KINDS = { parking: true, toilets: true };
+const hasExtras = pl => !!(pl.oh || pl.ph || pl.web || pl.fee != null || (pl.ms && pl.ms !== "?") || pl.sp || FEE_KINDS[pl.kind]);
+const needsLookup = pl => !pl.tile && POI_CATS[pl.kind] && !(pl.oh || pl.ph || pl.web || pl.sp || (pl.ms && pl.ms !== "?") || (pl.fee != null && !pl.ms));
 
 /* Suchtreffer, gespeicherte Orte: Angaben aus der Kachel an dieser Stelle holen
  * (gleiche Art, gleicher Name, höchstens 40 m entfernt) */
@@ -333,30 +338,95 @@ function lookupExtras(ctx, pl) {
   return best ? poiExtras(best.properties) : null;
 }
 
+/* Fachrichtungen (healthcare:speciality), sonst der OSM-Wert lesbar */
+const SPEC = {
+  general: ["Allgemeinmedizin", "General practice"], ophthalmology: ["Augenheilkunde", "Ophthalmology"],
+  paediatrics: ["Kinderheilkunde", "Paediatrics"], gynaecology: ["Frauenheilkunde", "Gynaecology"],
+  orthopaedics: ["Orthopädie", "Orthopaedics"], dermatology: ["Hautheilkunde", "Dermatology"],
+  otolaryngology: ["Hals-Nasen-Ohren", "Ear, nose and throat"], internal: ["Innere Medizin", "Internal medicine"],
+  cardiology: ["Kardiologie", "Cardiology"], neurology: ["Neurologie", "Neurology"], psychiatry: ["Psychiatrie", "Psychiatry"],
+  urology: ["Urologie", "Urology"], radiology: ["Radiologie", "Radiology"], surgery: ["Chirurgie", "Surgery"],
+  trauma: ["Unfallchirurgie", "Trauma surgery"], pulmonology: ["Lungenheilkunde", "Pulmonology"],
+  gastroenterology: ["Gastroenterologie", "Gastroenterology"], endocrinology: ["Endokrinologie", "Endocrinology"],
+  rheumatology: ["Rheumatologie", "Rheumatology"], nephrology: ["Nephrologie", "Nephrology"], oncology: ["Onkologie", "Oncology"],
+  allergology: ["Allergologie", "Allergology"], anaesthetics: ["Anästhesie", "Anaesthetics"], dentistry: ["Zahnmedizin", "Dentistry"],
+  orthodontics: ["Kieferorthopädie", "Orthodontics"], physiotherapy: ["Physiotherapie", "Physiotherapy"],
+  psychotherapist: ["Psychotherapie", "Psychotherapy"], psychotherapy: ["Psychotherapie", "Psychotherapy"],
+  emergency: ["Notfallmedizin", "Emergency medicine"], occupational: ["Arbeitsmedizin", "Occupational medicine"],
+  geriatrics: ["Altersmedizin", "Geriatrics"], vascular_surgery: ["Gefäßchirurgie", "Vascular surgery"],
+  plastic_surgery: ["Plastische Chirurgie", "Plastic surgery"], neurosurgery: ["Neurochirurgie", "Neurosurgery"],
+  paediatric_surgery: ["Kinderchirurgie", "Paediatric surgery"], sports: ["Sportmedizin", "Sports medicine"],
+  nuclear: ["Nuklearmedizin", "Nuclear medicine"], haematology: ["Hämatologie", "Haematology"],
+  infectious_diseases: ["Infektiologie", "Infectious diseases"], pathology: ["Pathologie", "Pathology"],
+  biology: ["Labormedizin", "Laboratory medicine"], dialysis: ["Dialyse", "Dialysis"], acupuncture: ["Akupunktur", "Acupuncture"],
+  homeopathy: ["Homöopathie", "Homeopathy"], osteopathy: ["Osteopathie", "Osteopathy"], podiatry: ["Fußpflege", "Podiatry"],
+  family_medicine: ["Allgemeinmedizin", "General practice"], diagnostic_radiology: ["Radiologie", "Radiology"],
+  maxillofacial_surgery: ["Kieferchirurgie", "Maxillofacial surgery"], dental_oral_maxillo_facial_surgery: ["Kieferchirurgie", "Maxillofacial surgery"],
+  ear_nose_throat: ["Hals-Nasen-Ohren", "Ear, nose and throat"], obstetrics: ["Geburtshilfe", "Obstetrics"],
+  child_psychiatry: ["Kinderpsychiatrie", "Child psychiatry"], neonatology: ["Neonatologie", "Neonatology"],
+};
+function specText(sp, en) {
+  const seen = new Set();
+  return sp.split(";").map(x => x.trim().toLowerCase()).filter(Boolean).map(x => {
+    const v = SPEC[x];
+    const t = v ? v[en ? 1 : 0] : x.replace(/_/g, " ");
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }).filter(t => !seen.has(t) && seen.add(t)).join(", ");
+}
+
+/* Höchstparkdauer: „30“, „2 hours“, „90 min“, „1:30“, „1 day“ */
+function stayText(ms, en) {
+  if (ms === "no") return en ? "unlimited" : "unbegrenzt";
+  const v = ms.trim().toLowerCase().replace(",", ".");
+  let min = null, m;
+  if ((m = /^(\d+(?:\.\d+)?)\s*(minutes?|mins?|m)?$/.exec(v))) min = +m[1];
+  else if ((m = /^(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|std\.?|stunden?)$/.exec(v))) min = +m[1] * 60;
+  else if ((m = /^(\d+(?:\.\d+)?)\s*(days?|d|tage?)$/.exec(v))) min = +m[1] * 1440;
+  else if ((m = /^(\d{1,2}):(\d{2})$/.exec(v))) min = +m[1] * 60 + +m[2];
+  if (min == null) return (en ? "max. " : "höchstens ") + ms;
+  const num = x => (Math.round(x * 10) / 10).toString().replace(".", en ? "." : ",");
+  let d;
+  if (min % 1440 === 0 && min >= 1440) d = `${num(min / 1440)} ${en ? (min === 1440 ? "day" : "days") : (min === 1440 ? "Tag" : "Tage")}`;
+  else if (min >= 60 && (min % 30 === 0)) d = `${num(min / 60)} ${en ? (min === 60 ? "hour" : "hours") : (min === 60 ? "Stunde" : "Stunden")}`;
+  else d = `${num(min)} ${en ? (min === 1 ? "minute" : "minutes") : (min === 1 ? "Minute" : "Minuten")}`;
+  return (en ? "max. " : "höchstens ") + d;
+}
+
 function extrasHtml(pl) {
   if (!hasExtras(pl)) return "";
-  const row = (label, val) => `<div class="px-row"><span>${label}</span><span data-no-i18n>${val}</span></div>`;
+  const en = !!(window.AndromedaI18n && window.AndromedaI18n.lang() === "en");
+  // Bezeichnung oben, Inhalt darunter: alles gleich eingerückt
+  const item = (label, val, raw = false) => `<div class="px-item"><span class="px-l">${label}</span><div class="px-v"${raw ? "" : " data-no-i18n"}>${val}</div></div>`;
   let h = "";
+  if (pl.sp) h += item("Fachrichtung", escapeHtml(specText(pl.sp, en)));
   if (pl.oh) {
-    // eigene Tabelle über die ganze Breite: Tage links, Zeiten rechts
-    const en = !!(window.AndromedaI18n && window.AndromedaI18n.lang() === "en");
     const groups = formatHours(pl.oh, en);
-    h += `<div class="px-oh"><span>Öffnungszeiten</span><div class="oh" data-no-i18n>${groups.map(g =>
+    h += item("Öffnungszeiten", `<div class="oh">${groups.map(g =>
       (g.head ? `<div class="oh-head">${escapeHtml(g.head)}</div>` : "")
-      + g.rows.map(([l, r]) => l ? `<span>${escapeHtml(l)}</span><span>${escapeHtml(r)}</span>` : `<span class="oh-all">${escapeHtml(r)}</span>`).join("")).join("")}</div></div>`;
+      + g.rows.map(([l, r]) => l ? `<span>${escapeHtml(l)}</span><span>${escapeHtml(r)}</span>` : `<span class="oh-all">${escapeHtml(r)}</span>`).join("")).join("")}</div>`);
   }
   if (pl.ph) {
     const nums = pl.ph.split(";").map(x => x.trim()).filter(Boolean).slice(0, 3);
-    h += row("Telefon", nums.map(n => `<a href="tel:${escapeHtml(n.replace(/[^0-9+]/g, ""))}">${escapeHtml(n)}</a>`).join("<br>"));
+    h += item("Telefon", nums.map(n => `<a href="tel:${escapeHtml(n.replace(/[^0-9+]/g, ""))}">${escapeHtml(n)}</a>`).join("<br>"));
   }
   if (pl.web) {
     let host = pl.web;
     try { host = new URL(pl.web).hostname.replace(/^www\./, ""); } catch {}
-    h += row("Website", `<a href="#" class="px-web">${escapeHtml(host)}</a>`);
+    h += item("Website", `<a href="#" class="px-web">${escapeHtml(host)}</a>`);
   }
-  if (pl.fee != null) h = h + `<div class="px-row"><span>Gebühr</span><span>${pl.fee ? "ja" : "keine"}</span></div>`;
+  if (FEE_KINDS[pl.kind] || pl.fee != null) h += item("Gebühr", pl.fee === 1 ? "ja" : pl.fee === 0 ? "keine" : "unbekannt", true);
+  if (pl.kind === "parking") h += item("Parkdauer", pl.ms && pl.ms !== "?" ? escapeHtml(stayText(pl.ms, en)) : en ? "unknown" : "unbekannt");
   return `<div class="place-extra">${h}</div>
     <p class="px-note">Angaben aus OpenStreetMap, Stand der Offline-Karte. Sie können sich inzwischen geändert haben.</p>`;
+}
+
+/* Kopfsymbol: Münze und Uhr wie auf der Karte */
+function headBadges(pl) {
+  let b = "";
+  if (pl.fee === 1) b += `<i class="pb f1">€</i>`;
+  if (pl.fee === 0) b += `<i class="pb f0">€</i>`;
+  if (pl.ms && pl.ms !== "no") b += `<i class="pb t"></i>`;
+  return b;
 }
 
 function bindExtras(box, pl) {
@@ -365,15 +435,15 @@ function bindExtras(box, pl) {
 }
 
 export function showPlace(ctx, pl) {
-  if (!hasExtras(pl)) {
+  if (needsLookup(pl)) {
     const x = lookupExtras(ctx, pl);
-    if (x) pl = { ...pl, ...x };
+    if (x) pl = { ...pl, ...x, tile: true };
   }
   const info = placeInfo(pl.kind);
   const sub = [info.label, pl.ele != null ? `▲ ${pl.ele} m` : "", pl.ctx || ""].filter(Boolean).join(" · ");
   openSheet({
     title: info.label,
-    html: `<div class="poi-head"><span class="poi-ico" style="border-color:${info.color}">${info.emoji}</span>
+    html: `<div class="poi-head"><span class="poi-ico" id="placeIco" style="border-color:${info.color}">${info.emoji}${headBadges(pl)}</span>
       <span><b>${escapeHtml(pl.name || info.label)}</b><small>${escapeHtml(sub)}</small></span></div>
       <p class="muted">${pl.lat.toFixed(5)}, ${pl.lon.toFixed(5)}</p>
       ${pl.note ? `<p class="place-note">${escapeHtml(pl.note)}</p>` : ""}
@@ -386,14 +456,16 @@ export function showPlace(ctx, pl) {
   const box = document.getElementById("placeExtra");
   bindExtras(box, pl);
   // Suchtreffer: die Kachel ist oft erst nach dem Hinfliegen geladen
-  if (!hasExtras(pl) && POI_CATS[pl.kind] && ctx.map.once) {
+  if (needsLookup(pl) && ctx.map.once) {
     const late = () => {
-      if (!box.isConnected) return;
+      if (!box.isConnected || pl.tile) return;
       const x = lookupExtras(ctx, pl);
-      if (!x || !hasExtras(x)) return;
-      Object.assign(pl, x);
+      if (!x) return;
+      Object.assign(pl, x, { tile: true });
       box.innerHTML = extrasHtml(pl);
       bindExtras(box, pl);
+      const ico = document.getElementById("placeIco");
+      if (ico) ico.innerHTML = `${placeInfo(pl.kind).emoji}${headBadges(pl)}`;
     };
     ctx.map.once("idle", late);
     setTimeout(late, 1500);

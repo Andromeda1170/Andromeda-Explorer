@@ -209,13 +209,24 @@ function distKm(lon1, lat1, lon2, lat2) {
   return Math.sqrt(dx * dx + dy * dy) * 111.32;
 }
 
+/* Suchdatei Spalte 9 bei Parkplätzen und Toiletten: „f:“ + Gebühr 1/0/- + „t“ bei Höchstparkdauer.
+ * ms ist hier nur ein Kennzeichen; den Wert liefert die Kachel beim Antippen. */
+function feeFlag(v) {
+  const m = /^f:([01-])(t?)$/.exec(v || "");
+  if (!m) return {};
+  const x = {};
+  if (m[1] !== "-") x.fee = +m[1];
+  if (m[2]) x.ms = "?";
+  return x;
+}
+
 function item(ix, i, center) {
   return {
     name: ix.name[i], alt: ix.alt[i], kind: ix.kind[i], lon: ix.lon[i], lat: ix.lat[i],
     ele: ix.ele[i] === -32768 ? null : ix.ele[i], ctx: ix.ctx[i], rank: ix.rank[i],
     dist: center ? distKm(center[0], center[1], ix.lon[i], ix.lat[i]) : null,
     addr: ix.addr[i] && !/^[rf]:/.test(ix.addr[i]) && hasKind(ix.tile, "addr") ? { tile: ix.tile, ref: ix.addr[i] } : null,
-    fee: ix.addr[i] === "f:1" ? 1 : undefined,          // gebührenpflichtiger Parkplatz oder Toilette
+    ...feeFlag(ix.addr[i]),                              // Parkplatz, Toilette: Gebühr, Parkdauer
     route: ix.addr[i] && ix.addr[i].startsWith("r:") ? parseRoute(ix.addr[i]) : null,
   };
 }

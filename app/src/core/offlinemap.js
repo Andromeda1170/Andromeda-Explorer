@@ -326,7 +326,7 @@ function cliffPattern() {
 }
 
 /* Punkte, deren Namen erst ganz nah stehen */
-const MINOR_POIS = ["parking", "bus_stop", "tram_stop", "bench", "toilets", "wayside", "playground", "atm", "charging",
+const MINOR_POIS = ["parking", "bicycle_parking", "bus_stop", "tram_stop", "bench", "toilets", "wayside", "playground", "atm", "charging",
   "drinking_water", "picnic", "bbq", "shelter", "defibrillator", "emergency_phone", "bicycle", "fuel"];
 
 /* Eigene Auswahl von früher: neu dazugekommene Kategorien mit Standard „aus“
@@ -566,8 +566,10 @@ function overlayLayers(s) {
       filter: poiFilter(s),
       layout: {
         visibility: vis(s.pois),
-        // gebührenpflichtige Parkplätze und Toiletten mit Euro-Zeichen
-        "icon-image": ["case", ["==", ["get", "fee"], 1], ["concat", "poi:", ["get", "cat"], "-fee"], ["concat", "poi:", ["get", "cat"]]],
+        // Parkplätze und Toiletten: Münze für Gebühr (ja/nein), Uhr für Höchstparkdauer
+        "icon-image": ["concat", "poi:", ["get", "cat"],
+          ["case", ["==", ["get", "fee"], 1], "~f1", ["==", ["get", "fee"], 0], "~f0", ""],
+          ["case", ["all", ["has", "ms"], ["!=", ["get", "ms"], "no"]], "~t", ""]],
         "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.8, 15, 1],
         // Gipfel vor Hütten (ältere Wege-Ebenen hatten Hütten wichtiger)
         "symbol-sort-key": ["match", ["get", "cat"],

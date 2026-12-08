@@ -74,7 +74,9 @@ function takeDays(s, t, en) {
     const [a, b] = x.split(/\s*-\s*/);
     if (!b) return names[WD.indexOf(a)];
     if (a === "Mo" && b === "Su") return t.daily;
-    return `${names[WD.indexOf(a)]} ${t.to} ${names[WD.indexOf(b)]}`;
+    // zwei aufeinanderfolgende Tage: „Fr und Sa“ statt „Fr bis Sa“
+    const joint = WD.indexOf(b) === WD.indexOf(a) + 1 ? t.and : t.to;
+    return `${names[WD.indexOf(a)]} ${joint} ${names[WD.indexOf(b)]}`;
   });
   return [list(items, t), s.slice(m[0].length).trim()];
 }

@@ -133,6 +133,7 @@ final class PoiCategories {
         c("bus_stop", 14, 70).m("highway", "bus_stop").m("amenity", "bus_station");
         c("aerialway", 12, 20).m("aerialway", "station").m("railway", "station", "station", "funicular");
         c("parking", 14, 70).m("amenity", "parking").x("access", "private|no|customers|permit|delivery");
+        c("bicycle_parking", 14, 85).m("amenity", "bicycle_parking").x("access", "private|no|customers|permit|delivery");
         c("bicycle", 14, 60).m("shop", "bicycle").m("amenity", "bicycle_repair_station");
         c("charging", 14, 70).m("amenity", "charging_station", "bicycle", "yes").x("access", NOT_PUBLIC);
         c("atm", 14, 75).m("amenity", "atm").m("amenity", "bank", "atm", "yes");
@@ -212,15 +213,32 @@ final class PoiCategories {
                 else if (!f.equals("unknown") && !f.isEmpty()) { out.add("fee"); out.add(1); }   // yes, Zeiten, Beträge
             }
         }
+        // ms = Höchstparkdauer wie eingetragen („2 hours“, „30“), „no“ = unbegrenzt
+        if (c.id.equals("parking")) {
+            String m = clean(first(t.get("maxstay"), t.get("parking:maxstay")), 40);
+            if (m != null && !m.equalsIgnoreCase("unknown")) {
+                String l = m.toLowerCase(java.util.Locale.ROOT);
+                out.add("ms"); out.add(l.equals("no") || l.equals("none") || l.equals("unlimited") ? "no" : m);
+            }
+        }
+        // sp = Fachrichtung (healthcare:speciality, mehrere mit „;“)
+        if (c.id.equals("doctors")) {
+            String sp = clean(first(t.get("healthcare:speciality"), t.get("doctors")), 80);
+            if (sp != null) { out.add("sp"); out.add(sp); }
+        }
         return out;
     }
 
-    /** gebührenpflichtiger Parkplatz oder gebührenpflichtige Toilette (Trefferliste) */
-    static boolean paid(Cat c, Map<String, String> t) {
-        if (!FEE.contains(c.id)) return false;
+    /** Kennzeichen für die Trefferliste (Suchdatei Spalte 9): „f:“ + Gebühr 1/0/- + „t“ bei Höchstparkdauer,
+     *  null ohne Angaben */
+    static String searchFlag(Cat c, Map<String, String> t) {
+        if (!FEE.contains(c.id)) return null;
         List<Object> x = extras(c, t);
-        int i = x.indexOf("fee");
-        return i >= 0 && Integer.valueOf(1).equals(x.get(i + 1));
+        int i = x.indexOf("fee"), j = x.indexOf("ms");
+        String fee = i < 0 ? "-" : String.valueOf(x.get(i + 1));
+        boolean lim = j >= 0 && !"no".equals(x.get(j + 1));
+        if (i < 0 && !lim) return null;
+        return "f:" + fee + (lim ? "t" : "");
     }
 
     private static String first(String... v) {

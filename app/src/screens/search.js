@@ -8,7 +8,7 @@ import { setSetting } from "../core/settings.js";
 import { tx } from "../core/tx.js";
 import { parseQuery } from "../core/query.js";
 import { lastPosition } from "../core/location.js";
-import { POI_GROUPS, POI_CATS, poiInfo, drawEmojiIcon, registerIconMaker } from "../core/poicats.js";
+import { POI_GROUPS, POI_CATS, poiInfo, drawEmojiIcon, registerIconMaker, addBadges, badgeSuffix } from "../core/poicats.js";
 import { imageData } from "../core/osmc.js";
 import { placeInfo, showPlace, showWholeRoute, showRouteSheet, showRoutesSheet } from "./mapinfo.js";
 import { installedNames } from "../core/packages.js";
@@ -85,16 +85,21 @@ function fmtDist(km) {
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 && !Number.isInteger(km) ? km.toFixed(1).replace(".", ",") : Math.round(km)} km`;
 }
 
+/* Trefferliste: Gebühr und Parkdauer kurz (Parkplätze, Toiletten) */
+function feeWords(it) {
+  return [it.fee === 1 ? "gebührenpflichtig" : it.fee === 0 ? "kostenlos" : "", it.ms ? "Parkdauer begrenzt" : ""];
+}
+
 function row(it, idx) {
   const info = placeInfo(it.kind);
   const title = it.name || info.label;
   const near = it.dist == null ? "" : it.route && it.dist < 0.05 ? "direkt hier" : `↔ ${fmtDist(it.dist)}`;
   const len = it.route && it.route.l ? `${String(it.route.l).replace(".", ",")} km lang` : "";   // Länge (neuere Suchdateien)
-  const sub = [it.name ? info.label : "", it.fee ? "gebührenpflichtig" : "", len, it.ele != null ? `▲ ${it.ele} m` : "", it.ctx, near]
+  const sub = [it.name ? info.label : "", ...feeWords(it), len, it.ele != null ? `▲ ${it.ele} m` : "", it.ctx, near]
     .filter(Boolean).join(" · ");
   if (it.alongKm != null) {
     const off = it.dist < 0.03 ? "an der Route" : `${fmtDist(it.dist)} neben der Route`;
-    const sub2 = [it.name ? info.label : "", it.fee ? "gebührenpflichtig" : "", it.ele != null ? `▲ ${it.ele} m` : "", `nach ${fmtDist(Math.max(0, it.alongKm))}`, off].filter(Boolean).join(" · ");
+    const sub2 = [it.name ? info.label : "", ...feeWords(it), it.ele != null ? `▲ ${it.ele} m` : "", `nach ${fmtDist(Math.max(0, it.alongKm))}`, off].filter(Boolean).join(" · ");
     return `<li data-idx="${idx}"><span class="poi-ico sm" style="border-color:${info.color}">${info.emoji}</span>
     <span><b>${escapeHtml(title)}</b><small>${escapeHtml(sub2)}</small></span></li>`;
   }
@@ -415,12 +420,17 @@ function ensureLayer() {
   });
 }
 
-function iconFor(kind) {
-  const id = `sr:${kind}`;
+/* Suchtreffer-Symbol, bei Parkplätzen und Toiletten mit Münze und Uhr wie auf der Karte */
+function srIcon(sid) {
+  const [kind, ...marks] = sid.slice(3).split("~");
+  const i = placeInfo(kind);
+  return addBadges(drawEmojiIcon(i.emoji, i.color, 44), marks, 44);
+}
+function iconFor(kind, it = {}) {
+  const id = `sr:${kind}${badgeSuffix(it.fee, it.ms)}`;
   if (!ctx.map.hasImage(id)) {
-    const info = placeInfo(kind);
-    ctx.map.addImage(id, imageData(drawEmojiIcon(info.emoji, info.color, 44)), { pixelRatio: 2 });
-    registerIconMaker("sr:", sid => { const i = placeInfo(sid.slice(3)); return drawEmojiIcon(i.emoji, i.color, 44); });
+    ctx.map.addImage(id, imageData(srIcon(id)), { pixelRatio: 2 });
+    registerIconMaker("sr:", srIcon);
   }
   return id;
 }
@@ -447,7 +457,7 @@ function showOnMap(items, label, rerun = null) {
     type: "FeatureCollection",
     features: items.map((it, i) => ({
       type: "Feature", geometry: { type: "Point", coordinates: [it.lon, it.lat] },
-      properties: { idx: i, name: it.name || "", kind: it.kind || "point", icon: iconFor(it.kind), col: it.col || "#e8590c" },
+      properties: { idx: i, name: it.name || "", kind: it.kind || "point", icon: iconFor(it.kind, it), col: it.col || "#e8590c" },
     })),
   });
   if (!items.length) { $("searchChip").hidden = false; return; }
@@ -501,7 +511,7 @@ function pick(idx) {
   ensureLayer();
   ctx.map.getSource(RESULTS_SRC).setData({ type: "FeatureCollection", features: [{
     type: "Feature", geometry: { type: "Point", coordinates: [it.lon, it.lat] },
-    properties: { idx: 0, name: it.name || "", kind: it.kind || "point", icon: iconFor(it.kind) } }] });
+    properties: { idx: 0, name: it.name || "", kind: it.kind || "point", icon: iconFor(it.kind, it) } }] });
   $("searchChip").innerHTML = `${placeInfo(it.kind).emoji} ${escapeHtml(it.name || placeInfo(it.kind).label)} <span class="x">✕</span>`;
   chipFocus = () => ctx.map.flyTo({ center: [it.lon, it.lat], zoom: zoomFor(it.kind), duration: 700 });
   chipFocus();

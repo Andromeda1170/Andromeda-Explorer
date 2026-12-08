@@ -614,14 +614,19 @@ body[data-tab="plan"] #mapBanner:not([hidden]) ~ .compass-fab { top: calc(140px 
 .cat-list input { flex: 1; min-width: 0; font: inherit; padding: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
 .field textarea { width: 100%; font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); resize: vertical; }
 .place-note { white-space: pre-wrap; font-size: 14px; margin: 6px 0 0; }
-.place-extra { display: grid; gap: 6px; margin: 8px 0 0; font-size: 14px; }
-.place-extra .px-row { display: grid; grid-template-columns: 112px 1fr; gap: 8px; }
-.place-extra .px-row > span:first-child { color: var(--muted); }
-.place-extra .px-oh > span { color: var(--muted); }
-.place-extra .oh { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; margin-top: 3px; }
+.place-extra { display: grid; gap: 8px; margin: 8px 0 0; font-size: 14px; }
+.place-extra .px-l { display: block; color: var(--muted); font-size: 12.5px; }
+.place-extra .oh { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; }
 .place-extra .oh-head { grid-column: 1 / -1; font-weight: 600; margin-top: 4px; }
 .place-extra .oh-head:first-child { margin-top: 0; }
 .place-extra .oh-all { grid-column: 1 / -1; }
+.poi-ico { position: relative; }
+.poi-ico .pb { position: absolute; bottom: -5px; width: 17px; height: 17px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box;
+  font: bold 10px/13px sans-serif; font-style: normal; text-align: center; }
+.poi-ico .pb.f1, .poi-ico .pb.f0 { right: -6px; }
+.poi-ico .pb.f1 { background: #f2b705; color: #4a3600; }
+.poi-ico .pb.f0 { background: #2f9e44; color: #fff; background-image: linear-gradient(135deg, transparent 45%, #fff 45%, #fff 57%, transparent 57%); }
+.poi-ico .pb.t { left: -6px; background: #1c7ed6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='5.5' fill='none' stroke='white' stroke-width='2'/%3E%3Cpath d='M10 7v3l2 1' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
 .place-extra a { color: var(--primary); text-decoration: none; word-break: break-all; }
 .px-note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .tour-panel .panel-head { user-select: none; -webkit-user-select: none; }

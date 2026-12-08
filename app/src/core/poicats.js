@@ -7,8 +7,8 @@ export const POI_DEFAULT_OFF = ["bench", "playground", "wayside",
  * eigene Auswahl gespeichert hat, bekommt die mit Standard „aus“ dazu
  * (siehe offlinemap.js, hiddenPois). Neue Kategorien hier anhängen. */
 export const POI_ADDED = { 2: ["pool", "golf", "ski_lift", "zoo", "theme_park", "football", "tennis", "sports_centre", "minigolf",
-  "cemetery", "school", "kindergarten", "university", "library", "townhall", "post_office", "fire_station", "theatre", "cinema"] };
-export const POI_CATS_VERSION = 2;
+  "cemetery", "school", "kindergarten", "university", "library", "townhall", "post_office", "fire_station", "theatre", "cinema"], 3: ["bicycle_parking"] };
+export const POI_CATS_VERSION = 3;
 
 /* POI-Kategorien zur Anzeige — gleiche IDs, Symbole und Gruppenfarben wie
  * die Umgebungssuche der Website (www/scripts/nav/constants.js); die App hat
@@ -76,6 +76,7 @@ export const POI_CATS = {
   bus_stop: { group: "transport", emoji: "🚏", label: "Bushaltestelle" },
   aerialway: { group: "transport", emoji: "🚡", label: "Seilbahn" },
   parking: { group: "transport", emoji: "🅿️", label: "Parkplatz" },
+  bicycle_parking: { group: "transport", emoji: "🚲", label: "Fahrradparkplatz" },
   bicycle: { group: "transport", emoji: "🔧", label: "Radservice" },
   charging: { group: "transport", emoji: "🔌", label: "E-Bike laden" },
   atm: { group: "transport", emoji: "🏧", label: "Bankomat" },
@@ -111,34 +112,53 @@ function canvas(w, h) {
   return Object.assign(document.createElement("canvas"), { width: w, height: h });
 }
 
-/** Kartensymbol: weißer Kreis mit Ring in der Gruppenfarbe, Emoji darin */
+/** Kartensymbol: weißer Kreis mit Ring in der Gruppenfarbe, Emoji darin.
+ *  Zusätze nach „~“: f1 = gebührenpflichtig (Münze mit €), f0 = kostenlos
+ *  (grüne Münze, durchgestrichen), t = Höchstparkdauer (Uhr), z. B. „parking~f0~t“. */
 export function drawPoiIcon(cat, S = 44) {
-  // „parking-fee“, „toilets-fee“: mit Gebühr, kleines Euro-Zeichen unten rechts
-  const fee = cat.endsWith("-fee");
-  const { emoji, color } = poiInfo(fee ? cat.slice(0, -4) : cat);
-  const cv = drawEmojiIcon(emoji, color, S);
-  if (fee) drawFeeBadge(cv, S);
-  return cv;
+  const [base, ...marks] = cat.split("~");
+  const { emoji, color } = poiInfo(base);
+  return addBadges(drawEmojiIcon(emoji, color, S), marks, S);
 }
 
-function drawFeeBadge(cv, S) {
+/** Zusätze für Gebühr und Parkdauer (für Kartensymbole und Suchtreffer) */
+export function badgeSuffix(fee, ms) {
+  return (fee === 1 ? "~f1" : fee === 0 ? "~f0" : "") + (ms && ms !== "no" ? "~t" : "");
+}
+
+export function addBadges(cv, marks, S = 44) {
+  if (!marks || !marks.length) return cv;
   const b = canvas(S, S);
   const g = b.getContext("2d");
-  const r = S * 0.2, x = S - r - 1, y = S - r - 1;
-  g.beginPath();
-  g.arc(x, y, r, 0, Math.PI * 2);
-  g.fillStyle = "#f2b705";          // Münze: hebt sich von allen Randfarben ab
-  g.fill();
-  g.lineWidth = S * 0.045;
-  g.strokeStyle = "#ffffff";
-  g.stroke();
-  g.fillStyle = "#4a3600";
-  g.font = `bold ${Math.round(S * 0.27)}px sans-serif`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("€", x, y + S * 0.01);
+  const r = S * 0.2;
+  const disc = (x, y, fill) => {
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = fill; g.fill();
+    g.lineWidth = S * 0.045; g.strokeStyle = "#ffffff"; g.stroke();
+  };
+  const euro = (x, y, col) => {
+    g.fillStyle = col;
+    g.font = `bold ${Math.round(S * 0.27)}px sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("€", x, y + S * 0.01);
+  };
+  const fx = S - r - 1, y = S - r - 1, tx = r + 1;
+  if (marks.includes("f1")) { disc(fx, y, "#f2b705"); euro(fx, y, "#4a3600"); }
+  if (marks.includes("f0")) {
+    disc(fx, y, "#2f9e44"); euro(fx, y, "#ffffff");
+    g.beginPath(); g.moveTo(fx - r * 0.62, y + r * 0.62); g.lineTo(fx + r * 0.62, y - r * 0.62);
+    g.lineWidth = S * 0.05; g.strokeStyle = "#ffffff"; g.lineCap = "round"; g.stroke();
+  }
+  if (marks.includes("t")) {
+    disc(tx, y, "#1c7ed6");
+    g.beginPath(); g.arc(tx, y, r * 0.58, 0, Math.PI * 2);
+    g.lineWidth = S * 0.04; g.strokeStyle = "#ffffff"; g.stroke();
+    g.beginPath(); g.moveTo(tx, y - r * 0.4); g.lineTo(tx, y); g.lineTo(tx + r * 0.32, y + r * 0.12);
+    g.lineCap = "round"; g.lineJoin = "round"; g.stroke();
+  }
   if (isNightMap()) precompensate(g, S, S);
   cv.getContext("2d").drawImage(b, 0, 0);
+  return cv;
 }
 
 /* ---------- Nachtmodus ----------

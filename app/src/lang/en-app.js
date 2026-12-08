@@ -1564,5 +1564,10 @@ window.AndromedaI18n.addPhrases("en", {
  "ja": "yes",
  "keine": "none",
  "Angaben aus OpenStreetMap, Stand der Offline-Karte. Sie können sich inzwischen geändert haben.": "Details from OpenStreetMap, as of the offline map. They may have changed since.",
- "gebührenpflichtig": "paid"
+ "gebührenpflichtig": "paid",
+ "Fachrichtung": "Speciality",
+ "Parkdauer": "Parking time",
+ "kostenlos": "free",
+ "Parkdauer begrenzt": "limited parking time",
+ "Fahrradparkplatz": "Bicycle parking"
 });

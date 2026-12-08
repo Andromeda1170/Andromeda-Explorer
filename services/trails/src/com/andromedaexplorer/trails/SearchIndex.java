@@ -330,7 +330,8 @@ public final class SearchIndex {
                 en.rank = Math.min(90, 10 + c.priority);
             }
             if (en.name.isEmpty()) en.rank = 95;
-            if (PoiCategories.paid(c, p.tags)) en.addrRef = "f:1";   // gebührenpflichtig (Trefferliste)
+            String flag = PoiCategories.searchFlag(c, p.tags);      // Gebühr und Parkdauer (Trefferliste)
+            if (flag != null) en.addrRef = flag;
             en.needsCtx = !en.name.isEmpty();
             entries.add(en);
         });

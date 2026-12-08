@@ -817,7 +817,7 @@ public final class TrailTiler {
                     + "\"info\":\"String\"}},"
                     + "{\"id\":\"pois\",\"minzoom\":11,\"maxzoom\":" + MAX_ZOOM + ",\"fields\":{"
                     + "\"cat\":\"String\",\"name\":\"String\",\"ele\":\"Number\",\"pr\":\"Number\",\"mz\":\"Number\","
-                    + "\"oh\":\"String\",\"ph\":\"String\",\"web\":\"String\",\"fee\":\"Number\"}}"
+                    + "\"oh\":\"String\",\"ph\":\"String\",\"web\":\"String\",\"fee\":\"Number\",\"ms\":\"String\",\"sp\":\"String\"}}"
                     + (cliffCount == 0 ? "" : ",{\"id\":\"cliffs\",\"minzoom\":13,\"maxzoom\":" + MAX_ZOOM + ",\"fields\":{}}")
                     + (addrNum.isEmpty() ? "" : ",{\"id\":\"addr\",\"minzoom\":" + MAX_ZOOM + ",\"maxzoom\":" + MAX_ZOOM
                         + ",\"fields\":{\"hn\":\"String\"}}")
