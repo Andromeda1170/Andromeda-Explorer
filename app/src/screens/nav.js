@@ -558,7 +558,7 @@ function onLocation(loc) {
   const onTour = N.reached && !(N.approach && !N.approach.arrived);
   if (onTour) {
     N.res = E.project(N.main, pos.lat, pos.lon, N.proj, move, acc);
-    if (N.res && N.res.distance < E.OFF_ROUTE_M) N.lastOnRouteCum = N.res.cumDist;
+    if (N.res && N.res.distance < E.OFF_ROUTE_M) { N.lastOnRouteCum = N.res.cumDist; N.hold = null; }
   }
   // Abstand zur Route ohne Einordnung (für das Ende eines Wegs zur Route)
   const probe = () => E.project(N.main, pos.lat, pos.lon, E.newProj(), move, acc);
@@ -647,7 +647,7 @@ function offRouteAudio() {
   }
   if (off) {
     const grow = S.warnedDist != null && res.distance > S.warnedDist + 150;
-    const again = S.warnedAt && now - S.warnedAt > 180000;
+    const again = S.warnedAt && now - S.warnedAt > 180000 && !holding();
     if (now - S.since > 6000 && (!S.warnedAt || grow || again)) {
       S.warnedAt = now; S.warnedDist = res.distance;
       beep();
@@ -883,14 +883,48 @@ function showNotice(w) {
 }
 
 /* ---------- Weg zur Route / Abstecher ---------- */
+/* ---------- Standort abseits befahrbarer Wege ----------
+ * Liegt der Standort auf einem Grundstück oder an einem privaten Weg, setzt
+ * BRouter den Anfang des Wegs an die nächste erlaubte Stelle. Ein Weg zur
+ * Route ist dann oft ein großer Umweg oder gleich der bisherigen Route.
+ * snapGap: Abstand vom Standort zum Anfang des berechneten Wegs
+ * worthIt: lohnt ein Weg dieser Länge bei d Metern Luftlinie zur Route?
+ * sameTrack: verläuft der neue Weg fast ganz auf dem bisherigen?
+ * hold: Stelle, an der ein Neuberechnen nichts gebracht hat. Erst nach
+ * HOLD_MOVE_M Bewegung wird wieder (still) gerechnet. */
+const NEAR_PROBE_M = 200, HOLD_MOVE_M = 30;
+const snapGap = (me, r) => (r && r.coords && r.coords.length ? H(me.lat, me.lon, r.coords[0][1], r.coords[0][0]) : Infinity);
+const effLen = (me, r) => (r.distance || 0) + snapGap(me, r);
+const worthIt = (len, d) => len <= Math.max(4 * d, d + 300);
+function sameTrack(coords, track) {
+  if (!coords || coords.length < 2 || !track) return false;
+  const step = Math.max(1, Math.floor(coords.length / 60));
+  let n = 0, on = 0;
+  for (let i = 0; i < coords.length; i += step) {
+    const r = E.project(track, coords[i][1], coords[i][0], E.newProj(), null);
+    n++;
+    if (r && r.distance < 15) on++;
+  }
+  return n > 0 && on / n >= 0.9;
+}
+function holding() {
+  if (!N.hold || !N.pos) return false;
+  if (H(N.pos.lat, N.pos.lon, N.hold.lat, N.hold.lon) < HOLD_MOVE_M) return true;
+  N.hold = null;
+  return false;
+}
+function setHold() { if (N && N.pos) N.hold = { lat: N.pos.lat, lon: N.pos.lon }; }
+
 /* targets: ein oder mehrere mögliche Ziele; berechnet werden alle, genommen
  * wird der kürzeste Weg (so kommt man am schnellsten zurück auf die Route). */
-async function calcApproach(targets, mode, again = false) {
+/* auto: von selbst ausgelöst (Neu berechnen bei Abweichung). Lohnt der Weg
+ * nicht (siehe worthIt) oder bringt er nichts Neues, bleibt alles still. */
+async function calcApproach(targets, mode, again = false, auto = false) {
   const me = N.pos || lastPosition();
   if (!me) { toast("Noch keine Position."); return; }
   targets = Array.isArray(targets) ? targets : [targets];
   // neu berechnen nach Abweichung: Fehler nur einmal je Weg melden
-  const fail = msg => { if (!again || !N.recalcWarned) toast(msg, "error"); if (again) N.recalcWarned = true; };
+  const fail = msg => { if (auto) { setHold(); return; } if (!again || !N.recalcWarned) toast(msg, "error"); if (again) N.recalcWarned = true; };
   const miss = missingTiles([[me.lon, me.lat], ...targets.map(t => [t.lon, t.lat])]);
   if (miss.length) { fail(`Dafür fehlt die Offline-Karte ${miss.join(", ")}.`); return; }
   N.busy = again ? "Weg wird neu berechnet …" : mode === "point" ? "Weg wird berechnet …" : "Weg zur Route wird berechnet …";
@@ -902,7 +936,7 @@ async function calcApproach(targets, mode, again = false) {
     for (const t of targets) {
       try {
         const r = await calcRoute([[me.lon, me.lat], [t.lon, t.lat]], act, N.src.planOptions || standardOptions(act), N.src.nogos);
-        const len = r.distance || 0;
+        const len = effLen(me, r);
         if (!best || len < best.len) best = { r, t, len };
       } catch (e) { err = e; }
       if (!N) return;
@@ -910,6 +944,11 @@ async function calcApproach(targets, mode, again = false) {
     if (!best) throw err || new Error("keine Route");
     // inzwischen anders gewählt oder angekommen: nichts ersetzen
     if (again && (!N.approach || N.approach.arrived || N.approach.mode !== mode)) return;
+    // derselbe Weg wie bisher (Standort abseits befahrbarer Wege): behalten, nichts ansagen
+    if (again && sameTrack(best.r.coords, N.approach.track)) { setHold(); return; }
+    // von selbst: nur übernehmen, wenn der Weg kein großer Umweg ist
+    if (auto && N.res && !worthIt(best.len, N.res.distance)) { setHold(); return; }
+    N.hold = null;
     useApproach(best.r, best.t, mode, again);
   } catch (e) {
     fail("Weg nicht berechenbar: " + (e.message || e));
@@ -939,7 +978,7 @@ function preStart(pos, acc, move, cached) {
     if (d <= START_NEAR_M || N.src.kind === "point") { joinRoute(pr.cumDist, pr.cumDist < 30); pushGuidance(); return; }
     N.waiting = true;
     pushGuidance();
-    startSheet();
+    if (d <= NEAR_PROBE_M) probeNear(pos, d, pr); else startSheet();
     return;
   }
   if (!N.waiting) return;
@@ -954,6 +993,42 @@ function preStart(pos, acc, move, cached) {
   // mit Navigationsdienst sagt der an (außer er hat es gerade selbst erkannt)
   if (N.guided) N.announce = text; else say(text, true);
   pushGuidance();
+}
+
+/* Route nahe, aber nicht ganz da: zuerst still einen Weg zur Route suchen.
+ * Gibt es keinen, der sich lohnt (etwa weil der Standort an einem privaten
+ * Weg liegt), beginnt die Navigation gleich hier, ohne Anreise-Dialog. */
+async function probeNear(pos, d, pr) {
+  const token = N;
+  N.busy = "Weg zur Route wird geprüft …";
+  render();
+  const act = N.src.planAct, o = N.src.planOptions || standardOptions(act);
+  const st = N.main.latlngs[0];
+  const targets = [{ lat: st[0], lon: st[1] }, ...rejoinCandidates(0)];
+  let best = Infinity;
+  for (const t of targets) {
+    if (missingTiles([[pos.lon, pos.lat], [t.lon, t.lat]]).length) continue;
+    try {
+      const r = await calcRoute([[pos.lon, pos.lat], [t.lon, t.lat]], act, o, N.src.nogos);
+      best = Math.min(best, effLen(pos, r));
+    } catch {}
+    if (N !== token) return;
+  }
+  N.busy = null;
+  if (N.reached || N.approach) { render(); return; }
+  if (!worthIt(best, d)) {
+    N.waiting = false;
+    joinRoute(pr.cumDist, pr.cumDist < 30);
+    setHold();
+    // bekannt, dass die Route hier daneben liegt: keine Warnung „abseits der Route“ dafür
+    N.off = { since: null, warnedAt: Date.now(), warnedDist: d };
+    drawLines();
+    pushGuidance();
+    render();
+    return;
+  }
+  render();
+  startSheet();
 }
 
 function naviApp() {
@@ -1005,7 +1080,7 @@ async function startSheet(reopen = false) {
       </div>
       <button type="button" class="link-btn" id="arrNavi">Anreise mit Navi-App</button>`,
     actions: [
-      { label: "Abbrechen", onClick: () => { closeSheet(); if (!reopen) stopNav(true); } },
+      { label: "Abbrechen", onClick: () => { closeSheet(); if (!reopen) stopNav(); } },
       { label: "Starten", primary: true, onClick: () => go() },
     ],
     onClose: () => { if (N === token) { restoreView(view); drawLines(); render(); } },
@@ -1158,6 +1233,7 @@ function maybeRecalcApproach(acc) {
   if (!A.offSince) A.offSince = now;
   if (now - A.offSince < APP_RECALC_AFTER_MS) return;
   if (N.appRecalcAt && now - N.appRecalcAt < APP_RECALC_GAP_MS) return;
+  if (holding()) return;
   N.appRecalcAt = now;
   const targets = A.mode === "route" && N.reached ? rejoinCandidates(A.leaveCum != null ? A.leaveCum : 0) : [A.target];
   calcApproach(targets, A.mode, true);
@@ -1260,9 +1336,14 @@ function maybeReroute() {
   const now = Date.now();
   if (N.res.distance < REROUTE_M || !N.off.since || now - N.off.since < REROUTE_AFTER_MS) return;
   if (N.lastReroute && now - N.lastReroute < REROUTE_GAP_MS) return;
+  if (holding()) return;
   N.lastReroute = now;
   // Tour und GPX-Track: die Linie bleibt, nur der Weg zurück wird berechnet
-  if (N.src.kind === "tour" || N.src.kind === "gpx") { backToRoute(false); return; }
+  if (N.src.kind === "tour" || N.src.kind === "gpx") {
+    const base = N.lastOnRouteCum != null ? N.lastOnRouteCum : N.proj.lastCum;
+    calcApproach(rejoinCandidates(base), "route", false, true);
+    return;
+  }
   reroute();
 }
 
@@ -1280,11 +1361,19 @@ async function reroute() {
     const act = N.src.planAct;
     const r = await calcRoute(lonlats, act, N.src.planOptions || standardOptions(act), N.src.nogos);
     if (!N) return;
+    // gleiche Route wie bisher (Standort abseits befahrbarer Wege): behalten, nichts ansagen
+    if (sameTrack(r.coords, N.main)) { setHold(); return; }
+    // großer Umweg gegenüber dem Rückweg zur bisherigen Route: ebenso
+    const d = N.res ? N.res.distance : 0;
+    if (effLen(me, r) > N.main.total - base + Math.max(3 * d, 300)) { setHold(); return; }
+    N.hold = null;
     setMainTrack(E.buildNavTrack(r.coords, r.hints), vias.map(v => ({ lon: v[0], lat: v[1] })));
     N.src.totalTime = r.time * (N.src.group === "running" ? 0.6 : 1) * standardFitness();
     say("Route neu berechnet.", true);
   } catch (e) {
-    toast("Neu berechnen nicht möglich: " + (e.message || e), "error");
+    // nur einmal je Stelle melden
+    if (N && !N.hold) toast("Neu berechnen nicht möglich: " + (e.message || e), "error");
+    setHold();
   } finally {
     if (N) { N.busy = null; render(); }
   }
@@ -1390,6 +1479,7 @@ export async function startNav(src) {
     const r = E.project(main, v[1], v[0], probe, null); probe.lastCum = null;
     return { lon: v[0], lat: v[1], cum: r ? r.cumDist : 0 };
   });
+  const token = N;
   notifLast = { text: "", at: 0 };
   onMapReady(ctx.map, drawLines);
   ctx.showTab("nav");
@@ -1403,9 +1493,10 @@ export async function startNav(src) {
     await acquireGps("nav", { title: `Navigation · ${src.title || ""}`.trim(), text: "Warten auf GPS …", interval: gpsInterval() });
   } catch (e) {
     toast(/PERMISSION/.test(String(e && (e.code || e.message))) ? "Ohne Zugriff auf den Standort geht die Navigation nicht." : "Navigation: " + (e.message || e), "error");
-    stopNav(true);
+    if (N === token) stopNav();
     return;
   }
+  if (N !== token) { releaseGps("nav"); return; }   // inzwischen beendet
   const cfg = navConfig(N.src.group);
   if (cfg.keepAwake) Nav.keepAwake({ on: true }).catch(() => {});
   N.rotate = cfg.rotate !== false;
@@ -1419,25 +1510,31 @@ export async function startNav(src) {
 }
 
 export function stopNav(silent = false) {
-  if (!N) return;
+  // ohne laufende Navigation (etwa nach einem Fehler beim Start): nur die Ansicht verlassen
+  if (!N) { if (!silent && ctx.activeTab() === "nav") ctx.showTab("map"); return; }
   const back = N.returnTab;
   const tour = N.src.tourData;
-  if (N.unComp) N.unComp();
-  if (NATIVE_GUIDE) Nav.setGuidance({}).catch(() => {});
+  const unComp = N.unComp;
   N = null;
-  stopSmooth();
-  try { drawAlerts(); } catch {}
-  ctx.map.easeTo({ bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 });
+  // jeder Schritt für sich: ein Fehler darf das Beenden nicht aufhalten
+  const step = (what, fn) => { try { fn(); } catch (e) { console.warn("Navigation beenden:", what, e); } };
+  step("Kompass", () => { if (unComp) unComp(); });
+  step("Führung", () => { if (NATIVE_GUIDE) Nav.setGuidance({}).catch(() => {}); });
+  step("Anzeige", stopSmooth);
+  step("Warnpunkte", drawAlerts);
+  step("Karte", () => ctx.map.easeTo({ bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }));
   clearInterval(clockTimer);
-  releaseGps("nav");
-  Nav.keepAwake({ on: false }).catch(() => {});
-  if (ctx.map.getSource("nav-main")) { ctx.map.getSource("nav-main").setData(EMPTY); ctx.map.getSource("nav-app").setData(EMPTY); }
-  if (userMarker) { userMarker.remove(); userMarker = null; }
-  if (goalMarker) { goalMarker.remove(); goalMarker = null; }
-  if (detourMarker) { detourMarker.remove(); detourMarker = null; }
+  step("GPS", () => releaseGps("nav"));
+  step("Bildschirm", () => Nav.keepAwake({ on: false }).catch(() => {}));
+  step("Linien", () => { for (const id of ["nav-main", "nav-app"]) { const src = ctx.map.getSource(id); if (src) src.setData(EMPTY); } });
+  step("Marker", () => {
+    if (userMarker) { userMarker.remove(); userMarker = null; }
+    if (goalMarker) { goalMarker.remove(); goalMarker = null; }
+    if (detourMarker) { detourMarker.remove(); detourMarker = null; }
+  });
   $("navPill").hidden = true;
   $("navNotice").hidden = true;
-  if (ctx.records) ctx.records.onNavEnd();
+  step("Aufnahme", () => { if (ctx.records) Promise.resolve(ctx.records.onNavEnd()).catch(e => console.warn(e)); });
   if (silent) return;
   if (back === "tour" && tour && ctx.tourview) ctx.tourview.openData(tour);
   else ctx.showTab(back === "nav" || back === "tour" ? "map" : back);

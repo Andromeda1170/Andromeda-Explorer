@@ -12,6 +12,7 @@ import { uiLocale, uiLang } from "../core/i18n-start.js";
 import maplibregl from "maplibre-gl";
 import { getSettings, setSetting } from "../core/settings.js";
 import { $, toast, openSheet, closeSheet, escapeHtml, fmtKm, fmtDuration, comingSoon, fmtBytes } from "../core/ui.js";
+import { alpineInfo, alpineLabel, alpineSheet } from "../core/alpine.js";
 import {
   ACTIVITIES, FOOT_OPTIONS, BIKE_OPTIONS, SAC_LEVELS, FITNESS, DEFAULT_FITNESS, defaultOptions,
   standardOptions, standardFitness, maxSacOf,
@@ -1015,8 +1016,18 @@ function renderChip() {
   $("planChipOpen").innerHTML = `<span class="sw"></span>${what}`;
 }
 
+/* Alpine Route (über T3): roter Hinweis über der Karte, antippen → Erklärung */
+function renderAlpineChip() {
+  const chip = $("alpineChip");
+  if (!chip) return;
+  const info = state.route && !(ctx && ctx.nav && ctx.nav.navigatedPlan && ctx.nav.navigatedPlan()) ? alpineInfo(state.route.tagSegments) : null;
+  chip.hidden = !info;
+  if (info) chip.textContent = alpineLabel(info);
+}
+
 function render() {
   renderChip();
+  renderAlpineChip();
   $("planClear").disabled = !(state.points.length || state.route || state.gpx || state.busy || state.nogos.length);
   renderDrawBar();
   const a = ACTIVITIES[state.activity];
@@ -1523,8 +1534,9 @@ export function initPlan(c) {
     ({ next: diffShowNext, restore: diffRestore, accept: diffAccept, dismiss: diffDismiss })[b.dataset.diff]();
   });
   $("planChipOpen").addEventListener("click", () => c.showTab("plan"));
+  $("alpineChip").addEventListener("click", () => { const i = state.route && alpineInfo(state.route.tagSegments); if (i) alpineSheet(i); });
   $("planChipClear").addEventListener("click", askClear);
-  $("planNav").addEventListener("click", startNavigation);
+  $("planNav").addEventListener("click", () => startNavigation());
   $("planTpOk").addEventListener("click", () => tpFinish(true));
   $("planTpCancel").addEventListener("click", () => tpFinish(false));
   $("planInfo").addEventListener("click", ev => {
@@ -1785,10 +1797,13 @@ async function doPlanFile() {
 export function onShow() { render(); }
 
 /* Navigation entlang der geplanten Route */
-function startNavigation() {
+function startNavigation(confirmed = false) {
   if (ctx.nav.isActive() && ctx.nav.navigatedPlan && ctx.nav.navigatedPlan()) { ctx.showTab("nav"); return; }
   const r = state.route;
   if (!r) return;
+  // Alpine Route: vor dem Start noch einmal darauf hinweisen
+  const alp = !confirmed && alpineInfo(r.tagSegments);
+  if (alp) { alpineSheet(alp, { onNavigate: () => startNavigation(true) }); return; }
   const a = ACTIVITIES[state.activity];
   ctx.nav.startNav({
     kind: "plan", title: state.savedName || "Geplante Route", group: a.group, planAct: state.activity, planOptions: { ...opts() },
@@ -1827,4 +1842,5 @@ export function setPlanVisible(on) {
   for (const id of PLAN_LAYERS) if (ctx.map.getLayer(id)) ctx.map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   document.body.classList.toggle("hide-plan-markers", !on);
   renderChip();
+  renderAlpineChip();
 }

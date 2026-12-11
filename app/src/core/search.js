@@ -15,7 +15,7 @@ import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { Tiles } from "andromeda-native";
 import { availableNames as installedNames, hasKind, pathFor, onPackagesChange } from "./packages.js";
 import { getSettings } from "./settings.js";
-import { routesNear } from "./routechain.js";
+import { routesNear, routesInBounds } from "./routechain.js";
 
 export const KIND_INFO = {
   city: { label: "Stadt", emoji: "🏙️" },
@@ -383,16 +383,23 @@ function geoBase() {
  * wie die Suche: { name, kind: route_*, route, lon/lat (nächste Stelle), dist } */
 const ROUTE_ONE = { hike: "Wanderweg", bike: "Radweg", mtb: "MTB-Strecke" };
 const NET_LABEL = { 4: "international", 3: "national", 2: "regional", 1: "lokal" };
-export async function routesAround(lon, lat, rtype, radius = null) {
-  let r = radius || 5;
-  let list = await routesNear(lon, lat, r, [rtype]);
-  if (!radius && list.length < 5) { r = 12; list = await routesNear(lon, lat, r, [rtype]); }
-  const items = list.slice(0, 80).map(({ route, dist, at }) => ({
+const routeItems = (list, rtype, lon, lat, max) =>
+  list.slice(0, max).map(({ route, dist, at }) => ({
     name: route.nm || (route.r ? `${ROUTE_ONE[rtype]} ${route.r}` : ROUTE_ONE[rtype]),
     kind: "route_" + rtype, route, dist, lon: at ? at[0] : lon, lat: at ? at[1] : lat, ele: null,
     ctx: [route.r && route.nm ? `Nr. ${route.r}` : "", NET_LABEL[route.n] || ""].filter(Boolean).join(" · "),
   }));
-  return { items, radius: r };
+export async function routesAround(lon, lat, rtype, radius = null) {
+  let r = radius || 5;
+  let list = await routesNear(lon, lat, r, [rtype]);
+  if (!radius && list.length < 5) { r = 12; list = await routesNear(lon, lat, r, [rtype]); }
+  return { items: routeItems(list, rtype, lon, lat, 80), radius: r };
+}
+/* Wege im sichtbaren Kartenausschnitt, nach Abstand zur Kartenmitte */
+export const ROUTES_VIEW_MAX = 150;
+export async function routesInView(bounds, center, rtype) {
+  const list = await routesInBounds(bounds, center, [rtype]);
+  return { items: routeItems(list, rtype, center[0], center[1], ROUTES_VIEW_MAX), total: list.length };
 }
 
 /* Region, Bezirk, Land zu einem Punkt (über den eigenen Server, nur auf

@@ -201,6 +201,54 @@ export async function routesNear(lon, lat, radiusKm, types) {
   return [...found.values()].filter(x => x.dist <= radiusKm).sort((a, b) => a.dist - b.dist);
 }
 
+/* Markierte Wege mit mindestens einer Stelle im Ausschnitt [w, s, e, n];
+ * dist = Abstand der nächsten Stelle im Ausschnitt zu center (km).
+ * Sehr große Ausschnitte: nur die Kacheln um center (höchstens MAX_TILES). */
+const MAX_TILES = 120;
+export async function routesInBounds(bounds, center, types) {
+  const want = new Set(types);
+  const z = 12;
+  let [w, s, e, n] = bounds;
+  let x0 = Math.floor(lon2x(w, z)), x1 = Math.floor(lon2x(e, z));
+  let y0 = Math.floor(lat2y(n, z)), y1 = Math.floor(lat2y(s, z));
+  while ((x1 - x0 + 1) * (y1 - y0 + 1) > MAX_TILES) {
+    // um die Mitte verkleinern
+    const cx = lon2x(center[0], z), cy = lat2y(center[1], z);
+    const hx = Math.max(1, (x1 - x0) / 2 * 0.8), hy = Math.max(1, (y1 - y0) / 2 * 0.8);
+    x0 = Math.floor(cx - hx); x1 = Math.floor(cx + hx); y0 = Math.floor(cy - hy); y1 = Math.floor(cy + hy);
+    w = Math.max(w, x2lon(x0, z)); e = Math.min(e, x2lon(x1 + 1, z));
+    n = Math.min(n, y2lat(y0, z)); s = Math.max(s, y2lat(y1 + 1, z));
+  }
+  const found = new Map();
+  for (let tx = x0; tx <= x1; tx++) for (let ty = y0; ty <= y1; ty++) {
+    let data = null;
+    try { data = await readVectorTile("trails", z, tx, ty); } catch {}
+    if (!data) continue;
+    for (const f of decodeRoutes(data)) {
+      if (f.t && !want.has(f.t)) continue;
+      let list;
+      try { list = JSON.parse(f.info || "[]"); } catch { continue; }
+      if (!Array.isArray(list) || !list.length) continue;
+      let best = Infinity, at = null;
+      for (const ln of f.lines) for (let i = 0; i < ln.length; i++) {
+        const p = [x2lon(tx + ln[i][0] / f.extent, z), y2lat(ty + ln[i][1] / f.extent, z)];
+        if (p[0] < w || p[0] > e || p[1] < s || p[1] > n) continue;
+        const d = H(center, p);
+        if (d < best) { best = d; at = p; }
+      }
+      if (!at) continue;
+      for (const r of list) {
+        if (!r || !r.id) continue;
+        const t = r.t || f.t || "hike";
+        if (!want.has(t)) continue;
+        const prev = found.get(r.id);
+        if (!prev || best < prev.dist * 1000) found.set(r.id, { route: { ...r, t }, dist: best / 1000, at });
+      }
+    }
+  }
+  return [...found.values()].sort((a, b) => a.dist - b.dist);
+}
+
 /* ---------- Kette bauen ---------- */
 export async function loadRouteChain(route) {
   if (!route || !route.id || !Array.isArray(route.bb)) return null;

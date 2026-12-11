@@ -171,13 +171,21 @@ export async function calcRoute(lonlats, activity, options, nogos = null) {
     const m = feat.properties && feat.properties.messages;
     if (Array.isArray(m)) messages.push(...m);
   }
+  // Wandern: Zeit von BRouter, Abschnitte über T3 nach DIN 33466 mit Aufschlag (siehe utils.js)
+  let time = parseFloat(props["total-time"]) || 0;
+  let hike = null;
+  if (ACTIVITIES[activity] && ACTIVITIES[activity].group === "hiking" && window.AndromedaUtils.hikingTime) {
+    hike = window.AndromedaUtils.hikingTime(coords, parseMessagesSegments(messages, coords), time);
+    time = hike.seconds;
+  }
   return {
     geojson: gj,
     coords,
     messages,
     distance: parseFloat(props["track-length"]) || 0,
     ascent: parseFloat(props["filtered ascend"]) || 0,
-    time: parseFloat(props["total-time"]) || 0,
+    time,
+    hike,
     hints: window.AndromedaTurns ? window.AndromedaTurns.fromBrouterGeojson(gj) : [],
     millis: res.millis,
   };

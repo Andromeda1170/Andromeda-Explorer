@@ -377,6 +377,30 @@ def upload_one(name):
 # =============================================================================
 # BEFEHLE
 # =============================================================================
+_tools_stamp = None
+
+
+def tools_stamp():
+    """Prüfsumme der Klassen in andromeda-trails.jar (Wege-Ebene, Suche).
+    Ändert sich der Code, werden alle Kacheln neu gebaut. Zeitstempel im
+    Archiv zählen nicht, ein erneutes install-builder.sh allein also auch nicht."""
+    global _tools_stamp
+    if _tools_stamp is None:
+        import hashlib
+        import zipfile
+        h = hashlib.sha256()
+        try:
+            with zipfile.ZipFile(os.environ["ANDROMEDA_TRAILS_JAR"]) as z:
+                for name in sorted(z.namelist()):
+                    if name.endswith(".class"):
+                        h.update(name.encode())
+                        h.update(z.read(name))
+            _tools_stamp = h.hexdigest()[:12]
+        except (KeyError, OSError, zipfile.BadZipFile):
+            _tools_stamp = "-"
+    return _tools_stamp
+
+
 def cmd_run(only=None, no_update=False, force=False):
     for d in (WORK, OUTBOX, LOGS):
         d.mkdir(parents=True, exist_ok=True)
@@ -402,7 +426,8 @@ def cmd_run(only=None, no_update=False, force=False):
         if seg is None:
             missing.append(name)
             continue
-        key = f"{ts}|{seg.stat().st_size}:{int(seg.stat().st_mtime)}|{mp.TRAILS_FORMAT}|{BUILD_FORMAT}"
+        key = (f"{ts}|{seg.stat().st_size}:{int(seg.stat().st_mtime)}|{mp.TRAILS_FORMAT}|{BUILD_FORMAT}"
+               f"|{tools_stamp()}")
         if not force and st.get("uploaded") == key:
             skipped += 1
             continue
@@ -413,9 +438,10 @@ def cmd_run(only=None, no_update=False, force=False):
 
     errors = uploaded = 0
     # zuerst fertig gebaute, aber noch nicht hochgeladene Kacheln
+    # (nicht mit --force: dann wird wirklich neu gebaut)
     for name, key in todo:
         st = state["tiles"][name]
-        if st.get("built") == key and (OUTBOX / f"{name}.ready.json").is_file():
+        if not force and st.get("built") == key and (OUTBOX / f"{name}.ready.json").is_file():
             try:
                 upload_one(name)
                 st["uploaded"] = key

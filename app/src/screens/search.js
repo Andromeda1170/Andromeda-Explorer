@@ -3,7 +3,7 @@
  * (Kategorien wie im Navigator der Website), Treffer auf der Karte.
  * ============================================================ */
 import { $, escapeHtml } from "../core/ui.js";
-import { searchOffline, searchOnline, searchNearby, searchInBounds, searchTiles, preloadSearch, searchSmart, fold, routesAround, alongKm } from "../core/search.js";
+import { searchOffline, searchOnline, searchNearby, searchInBounds, searchTiles, preloadSearch, searchSmart, fold, routesAround, routesInView, alongKm } from "../core/search.js";
 import { setSetting } from "../core/settings.js";
 import { tx } from "../core/tx.js";
 import { parseQuery } from "../core/query.js";
@@ -376,16 +376,19 @@ function nearbyHead(title, sub = "") {
 async function runRoutesNear(t) {
   const my = ++seq;
   const cat = ROUTE_CATS[t];
-  const c = origin();
-  const where = scope === "map" ? "um die Kartenmitte" : "in der Nähe";
+  const inMap = scope === "map";
+  const where = inMap ? "im Kartenausschnitt" : "in der Nähe";
   $("searchBody").innerHTML = `<p class="muted"><span class="spinner"></span> ${escapeHtml(cat.label)} ${where} …</p>`;
-  let r = { items: [], radius: 12 };
-  try { r = await routesAround(c[0], c[1], t); } catch (e) { console.warn(e); }
+  let r = { items: [], radius: 12, total: 0 };
+  try { r = inMap ? await routesInView(viewBounds(), center(), t) : await routesAround(...origin(), t); } catch (e) { console.warn(e); }
   if (my !== seq) return;
   const items = r.items.map(it => ({ ...it, dist: it.dist }));
   current = items;
+  const sub = inMap
+    ? (!r.total ? "keine im Kartenausschnitt" : r.total > items.length ? `${items.length} von ${r.total}, die nähesten zur Kartenmitte` : `${items.length} im Kartenausschnitt`)
+    : (items.length ? `${items.length} im Umkreis von ${r.radius} km` : `keine im Umkreis von ${r.radius} km`);
   $("searchBody").innerHTML = `
-    ${nearbyHead(`${cat.emoji} ${escapeHtml(cat.label)} ${where}`, items.length ? `${items.length} im Umkreis von ${r.radius} km` : `keine im Umkreis von ${r.radius} km`)}
+    ${nearbyHead(`${cat.emoji} ${escapeHtml(cat.label)} ${where}`, sub)}
     ${items.length ? `<button type="button" class="btn primary block" id="nearbyMap">Auf der Karte zeigen</button>${renderList(items)}`
       : `<p class="muted">Keine markierten Wege gefunden, oder hier ist keine Offline-Karte installiert.</p>`}`;
   $("nearbyBack").addEventListener("click", renderHome);

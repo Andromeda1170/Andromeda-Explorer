@@ -99,6 +99,56 @@
       return { ascent: asc, descent: desc };
     },
 
+    /* Gehzeit beim Wandern: Grundlage ist die Zeit von BRouter (brouterSec).
+     * Abschnitte über T3 der SAC-Skala rechnet BRouter viel zu schnell. Für
+     * diese gilt DIN 33466 (4 km/h waagrecht, 300 Hm/h bergauf, 500 Hm/h
+     * bergab; größerer Anteil + halber kleinerer Anteil), geteilt durch 1,2
+     * (die DIN-Zeit gilt für durchschnittlich Geübte, der Standardfaktor der
+     * persönlichen Zeit ist 1,2). Für die übrigen Abschnitte gilt der
+     * BRouter-Anteil nach Aufwand. Aufschlag je nach SAC-Stufe und
+     * Sichtbarkeit, jeweils nach Aufwand gemittelt.
+     * coords: [[lon, lat, ele?]…], tagSegments: [{ coords, properties: { wayTags } }]
+     * → { seconds, factor, sacMax, hardShare } */
+    hikingTime(coords, tagSegments, brouterSec) {
+      const SAC = { hiking: 1, mountain_hiking: 2, demanding_mountain_hiking: 3, alpine_hiking: 4, demanding_alpine_hiking: 5, difficult_alpine_hiking: 6 };
+      const SAC_F = [1, 1, 1, 1.1, 1.2, 1.35, 1.5];
+      const VIS_F = { excellent: 1, good: 1, intermediate: 1.05, bad: 1.1, horrible: 1.2, no: 1.25 };
+      const hours = (km, up, down) => {
+        const h = km / 4, v = up / 300 + down / 500;
+        return Math.max(h, v) + Math.min(h, v) / 2;
+      };
+      const measure = cs => {
+        let m = 0;
+        for (let i = 1; i < cs.length; i++) m += AndromedaUtils.haversineM(cs[i - 1][1], cs[i - 1][0], cs[i][1], cs[i][0]);
+        const ad = AndromedaUtils.ascentDescent(cs.map(c => (c.length > 2 && isFinite(c[2]) ? c[2] : null)));
+        return { km: m / 1000, up: ad.ascent, down: ad.descent };
+      };
+      const base = isFinite(brouterSec) && brouterSec > 0 ? brouterSec : (() => { const a = measure(coords || []); return hours(a.km, a.up, a.down) * 3600 / 1.2; })();
+      let wN = 0, fN = 0, wA = 0, fA = 0, sacMax = 0;
+      const alp = { km: 0, up: 0, down: 0 };
+      for (const t of Array.isArray(tagSegments) ? tagSegments : []) {
+        if (!t || !Array.isArray(t.coords) || t.coords.length < 2) continue;
+        const wt = t.properties && t.properties.wayTags;
+        const tags = typeof wt === "string" ? wt : "";
+        const sm = /(?:^|\s)sac_scale=([a-z_]+)/.exec(tags);
+        const vm = /(?:^|\s)trail_visibility=([a-z_]+)/.exec(tags);
+        const sac = sm ? SAC[sm[1]] || 0 : 0;
+        const s = measure(t.coords);
+        const w = s.km / 4 + s.up / 300 + s.down / 500;
+        if (!(w > 0)) continue;
+        const f = SAC_F[sac] * (vm ? VIS_F[vm[1]] || 1 : 1);
+        if (sac > sacMax) sacMax = sac;
+        if (sac >= 4) { wA += w; fA += w * f; alp.km += s.km; alp.up += s.up; alp.down += s.down; }
+        else { wN += w; fN += w * f; }
+      }
+      const wSum = wN + wA;
+      if (!(wSum > 0)) return { seconds: base, factor: 1, sacMax: 0, hardShare: 0 };
+      const normal = base * (wN / wSum) * (wN > 0 ? fN / wN : 1);
+      const alpine = wA > 0 ? hours(alp.km, alp.up, alp.down) * 3600 / 1.2 * (fA / wA) : 0;
+      const seconds = normal + alpine;
+      return { seconds, factor: seconds / base, sacMax, hardShare: wA / wSum };
+    },
+
     uuid() {
       if (crypto.randomUUID) return crypto.randomUUID().replace(/-/g, "");
       const b = crypto.getRandomValues(new Uint8Array(16));

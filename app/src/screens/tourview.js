@@ -10,6 +10,7 @@ import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { foldersOn, moveSheet } from "../core/listtools.js";
 import { $, toast, openSheet, closeSheet, escapeHtml, fmtKm, comingSoon } from "../core/ui.js";
+import { alpineInfo, alpineSheet } from "../core/alpine.js";
 import { tilesAlongLine } from "../core/tilemath.js";
 import { isInstalled, getManifest, onPackagesChange, installedVersion, status as pkgStatus } from "../core/packages.js";
 import { tourDate, tourAgeDays, AGE_WARN_DAYS, planCheckRoute, compareRoutes, missingForCheck } from "../core/tourcheck.js";
@@ -468,9 +469,12 @@ async function doGpx() {
 
 /* Navigation entlang der Tour (ohne Herunterladen). Tour älter als ein Jahr:
  * vorher die Aktualitätsprüfung anbieten (abschaltbar in den Einstellungen). */
-function startNavigation({ skipAge = false } = {}) {
+function startNavigation({ skipAge = false, skipAlpine = false } = {}) {
   const d = cur.data;
   if (ctx.nav.navigatedTour() === d) { ctx.showTab("nav"); return; }
+  // Alpine Tour (über T3, aus den Wegmerkmalen der Tour): vor dem Start hinweisen
+  const alp = !skipAlpine && alpineInfo(d.route && Array.isArray(d.route.tag_segments) ? d.route.tag_segments : []);
+  if (alp) { alpineSheet(alp, { onNavigate: () => startNavigation({ skipAge, skipAlpine: true }) }); return; }
   const age = tourAgeDays(d);
   if (!skipAge && !cur.check && getSettings().tourAgeWarn !== false && age != null && age > AGE_WARN_DAYS) {
     const dt = tourDate(d).toLocaleDateString(uiLocale(), { year: "numeric", month: "long", day: "numeric" });
@@ -479,7 +483,7 @@ function startNavigation({ skipAge = false } = {}) {
       html: `<p>Diese Tour stammt vom ${escapeHtml(dt)} und ist älter als ein Jahr. Wege können sich seither geändert haben.</p>
         <p class="muted">Die Aktualitätsprüfung vergleicht die Tour mit dem Wegenetz der installierten Offline-Karte.</p>`,
       actions: [
-        { label: "Ohne Prüfung navigieren", onClick: () => { closeSheet(); startNavigation({ skipAge: true }); } },
+        { label: "Ohne Prüfung navigieren", onClick: () => { closeSheet(); startNavigation({ skipAge: true, skipAlpine: true }); } },
         { label: "Auf Aktualität prüfen", primary: true, onClick: () => { closeSheet(); runCheck({ thenNav: true }); } },
       ],
     });
@@ -542,7 +546,7 @@ async function runCheck({ thenNav = false } = {}) {
       title: "Auf Aktualität prüfen",
       html: `<p>Für die Prüfung ist die Offline-Karte entlang der ganzen Tour erforderlich.</p>
         <p>${missing.map(n => `<button type="button" class="chip-btn" data-tile="${n}">${n} laden</button>`).join(" ")}</p>`,
-      actions: thenNav ? [{ label: "Ohne Prüfung navigieren", onClick: () => { closeSheet(); startNavigation({ skipAge: true }); } }] : [],
+      actions: thenNav ? [{ label: "Ohne Prüfung navigieren", onClick: () => { closeSheet(); startNavigation({ skipAge: true, skipAlpine: true }); } }] : [],
     });
     $("sheetBody").querySelectorAll("[data-tile]").forEach(b => b.addEventListener("click", () => { closeSheet(); ctx.openTiles(b.dataset.tile); }));
     return;
@@ -628,7 +632,7 @@ function checkSheet({ thenNav = false } = {}) {
     title: "Aktualitätsprüfung",
     html: `${head}${outdated}${disclaimerHtml(ms)}`,
     actions: thenNav
-      ? [{ label: "Schließen", onClick: closeSheet }, { label: "Navigieren", primary: true, onClick: () => { closeSheet(); startNavigation({ skipAge: true }); } }]
+      ? [{ label: "Schließen", onClick: closeSheet }, { label: "Navigieren", primary: true, onClick: () => { closeSheet(); startNavigation({ skipAge: true, skipAlpine: true }); } }]
       : [{ label: "Schließen", primary: true, onClick: closeSheet }],
   });
   const body = $("sheetBody");

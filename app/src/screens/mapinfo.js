@@ -251,7 +251,7 @@ function fitRouteBox(ctx, r) {
 export function showWholeRoute(ctx, r) {
   const { map } = ctx;
   focusRoute = r;
-  setRouteFocus(map, r.id, routeColor(r.t, r.n));
+  setRouteFocus(map, r.id, routeColor(r.t, r.n), "top");
   setRouteFocusLines(map, null);
   routeLines(r).then(lines => { if (focusRoute === r) setRouteFocusLines(map, lines, routeColor(r.t, r.n)); }).catch(() => {});
   fitRouteBox(ctx, r);
@@ -263,7 +263,7 @@ export function showWholeRoute(ctx, r) {
 
 export function clearWholeRoute(ctx) {
   focusRoute = null;
-  setRouteFocus(ctx.map, null);
+  setRouteFocus(ctx.map, null, null, "top");   // Treffer der Suche bleiben hervorgehoben
   setRouteFocusLines(ctx.map, null);
   const chip = document.getElementById("routeChip");
   if (chip) chip.hidden = true;

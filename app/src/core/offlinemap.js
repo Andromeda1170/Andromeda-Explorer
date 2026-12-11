@@ -1087,22 +1087,91 @@ export function applyMapSettings(map) {
   } catch (e) { console.warn("Wegfarben", e); }
 }
 
-/* Eine Route (OSM-Relation) überall hervorheben, wo sie in der Wege-Ebene
- * vorkommt. info enthält je Route …"id":123,… (siehe TrailTiler). */
-export function setRouteFocus(map, id, color) {
+/* Routen (OSM-Relationen) überall hervorheben, wo sie in der Wege-Ebene
+ * vorkommen. info enthält je Route …"id":123,… (siehe TrailTiler).
+ *
+ * Zwei Ebenen: „base“ für die Treffer der Suche (oft viele Wege, jeder in
+ * eigener Farbe), „top“ für eine einzeln gewählte Route („Ganze Route
+ * anzeigen“). Solange top gesetzt ist, gilt top; danach wieder base.
+ * Mehrere Routen auf demselben Weg werden als parallele Linien in ihren
+ * Farben gezeichnet (eigene GeoJSON-Ebene, aus den geladenen Kacheln). */
+const focusState = { base: null, top: null };
+const focusOne = x => ["in", `"id":${x},`, ["coalesce", ["get", "info"], ""]];
+const MULTI_SLOTS = 6;
+
+export function setRouteFocus(map, id, color, level = "base") {
+  const ids = id == null ? [] : Array.isArray(id) ? id : [id];
+  focusState[level] = ids.length ? { ids, colors: Array.isArray(color) ? color : [color] } : null;
+  applyRouteFocus(map);
+}
+
+function applyRouteFocus(map) {
   if (!map.getLayer("route-focus")) return;
-  const one = x => ["in", `"id":${x},`, ["coalesce", ["get", "info"], ""]];
-  const f = id == null || (Array.isArray(id) && !id.length) ? ["boolean", false]
-    : Array.isArray(id) ? ["any", ...id.map(one)] : one(id);
+  const st = focusState.top || focusState.base;
+  const ids = st ? st.ids : [];
+  const f = ids.length ? ["any", ...ids.map(focusOne)] : ["boolean", false];
+  const multi = ids.length > 1 && st.colors.length > 1;
   map.setFilter("route-focus", f);
-  map.setFilter("route-focus-casing", f);
-  // mehrere Routen (Suche): jede in eigener Farbe, damit man sie auseinanderhält
-  if (Array.isArray(id) && Array.isArray(color) && id.length) {
-    const c = ["case"];
-    id.forEach((x, i) => c.push(one(x), color[i % color.length]));
-    c.push(color[0]);
-    map.setPaintProperty("route-focus", "line-color", c);
-  } else if (color) map.setPaintProperty("route-focus", "line-color", Array.isArray(color) ? color[0] : color);
+  map.setFilter("route-focus-casing", multi ? ["boolean", false] : f);
+  map.setPaintProperty("route-focus", "line-opacity", multi ? 0.01 : 0.85);   // bleibt antippbar
+  if (st && st.colors[0]) map.setPaintProperty("route-focus", "line-color", st.colors[0]);
+  setMulti(map, multi ? st : null);
+}
+
+/* Parallele Linien für mehrere Routen */
+let multiState = null, multiTimer = null, multiBound = false;
+function setMulti(map, st) {
+  multiState = st;
+  if (!st) { setMultiData(map, []); return; }
+  if (!map.getSource("route-multi")) {
+    map.addSource("route-multi", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    const ids = map.getStyle().layers.map(l => l.id);
+    const i = ids.indexOf("route-focus");
+    const before = i >= 0 && i + 1 < ids.length ? ids[i + 1] : undefined;
+    const Z = (a, b, c) => ["interpolate", ["linear"], ["zoom"], 9, a, 13, b, 16, c];
+    const off = k => ["*", ["get", "off"], k];
+    map.addLayer({ id: "route-multi-casing", type: "line", source: "route-multi",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#ffffff", "line-opacity": 0.9, "line-width": Z(4, 6, 7.5),
+        "line-offset": ["interpolate", ["linear"], ["zoom"], 9, off(2), 13, off(4), 16, off(5)] } }, before);
+    map.addLayer({ id: "route-multi", type: "line", source: "route-multi",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": ["get", "col"], "line-width": Z(2, 4, 5),
+        "line-offset": ["interpolate", ["linear"], ["zoom"], 9, off(2), 13, off(4), 16, off(5)] } }, before);
+  }
+  if (!multiBound) {
+    multiBound = true;
+    const later = () => { clearTimeout(multiTimer); multiTimer = setTimeout(() => multiState && buildMulti(map), 150); };
+    map.on("moveend", later);
+    map.on("sourcedata", e => { if (e.sourceId === "trails" && e.isSourceLoaded) later(); });
+  }
+  buildMulti(map);
+}
+function setMultiData(map, features) {
+  const src = map.getSource("route-multi");
+  if (src) src.setData({ type: "FeatureCollection", features });
+}
+function buildMulti(map) {
+  const st = multiState;
+  if (!st || !map.getSource("trails")) return;
+  const col = new Map(st.ids.map((id, i) => [String(id), st.colors[i % st.colors.length]]));
+  let feats = [];
+  try { feats = map.querySourceFeatures("trails", { sourceLayer: "routes", filter: ["any", ...st.ids.map(focusOne)] }); } catch { feats = []; }
+  const out = [];
+  for (const f of feats) {
+    let list;
+    try { list = JSON.parse(f.properties.info || "[]"); } catch { continue; }
+    if (!Array.isArray(list)) continue;
+    const seen = new Set(), hit = [];
+    for (const r of list) {
+      const k = r && r.id != null ? String(r.id) : "";
+      if (col.has(k) && !seen.has(k)) { seen.add(k); hit.push(k); }
+      if (hit.length >= MULTI_SLOTS) break;
+    }
+    const n = hit.length;
+    hit.forEach((k, i) => out.push({ type: "Feature", geometry: f.geometry, properties: { col: col.get(k), off: i - (n - 1) / 2 } }));
+  }
+  setMultiData(map, out);
 }
 
 /* „Auf der Karte anzeigen“ zusätzlich als eigene Linie: bleibt auch weit

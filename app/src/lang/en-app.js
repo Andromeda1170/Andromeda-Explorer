@@ -1569,5 +1569,16 @@ window.AndromedaI18n.addPhrases("en", {
  "Parkdauer": "Parking time",
  "kostenlos": "free",
  "Parkdauer begrenzt": "limited parking time",
- "Fahrradparkplatz": "Bicycle parking"
+ "Fahrradparkplatz": "Bicycle parking",
+ "Alpine Route": "Alpine route",
+ "Alpine Route · bis T{0}": "Alpine route · up to T{0}",
+ "Die Route führt über alpines Gelände bis T{0} der SAC-Skala.": "The route crosses alpine terrain up to T{0} on the SAC scale.",
+ "Davon {0} über T3.": "Of this, {0} above T3.",
+ "Teile davon sind schlecht sichtbar.": "Parts of it are poorly visible.",
+ "Die Gehzeit ist nur eine grobe Schätzung und kann in diesem Gelände völlig falsch sein.": "The walking time is only a rough estimate and can be entirely wrong in this terrain.",
+ "Erforderlich sind Erfahrung im alpinen Gelände, Trittsicherheit, Schwindelfreiheit und passende Ausrüstung.": "Experience in alpine terrain, sure-footedness, a head for heights and suitable equipment are required.",
+ "Wetter, Verhältnisse am Berg und die eigene Tagesverfassung müssen passen. Eine Umkehrzeit vorab festlegen.": "Weather, mountain conditions and personal condition on the day must be suitable. A turnaround time should be set in advance.",
+ "Die Wegdaten stammen aus OpenStreetMap und können fehlen, falsch oder veraltet sein.": "The trail data come from OpenStreetMap and may be missing, wrong or outdated.",
+ "keine im Kartenausschnitt": "none in the map view",
+ "Weg zur Route wird geprüft …": "Checking the way to the route …"
 });

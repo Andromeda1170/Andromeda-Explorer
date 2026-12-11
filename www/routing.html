@@ -1471,7 +1471,7 @@ async function planRoute() {
     const resultSegments = [];
     const tagSegments = [];
     const gpxSegments = [];
-    let totalDuration_s = 0;
+    let totalDuration_s = 0, totalBrouter_s = 0;
 
     for (const seg of segments) {
       if (seg.type === "brouter") {
@@ -1481,7 +1481,11 @@ async function planRoute() {
           const r = await fetchBrouterSegment(chunks[ci], app.serverProfileName);
           if (!r.coords.length) throw new Error("BRouter hat keine Route geliefert.");
           resultSegments.push({ type: "brouter", coords: r.coords, hints: r.hints, joint: ci > 0 });
-          totalDuration_s += r.duration_s;
+          // Wandern: Abschnitte über T3 nach DIN 33466 mit Aufschlag (siehe utils.js)
+          totalBrouter_s += r.duration_s;
+          totalDuration_s += app.currentActivity === "hiking" && window.AndromedaUtils && AndromedaUtils.hikingTime
+            ? AndromedaUtils.hikingTime(r.coords, parseMessagesSegments(r.messages, r.coords), r.duration_s).seconds
+            : r.duration_s;
 
           for (const rs of parseMessagesSegments(r.messages, r.coords)) {
             tagSegments.push({
@@ -1507,7 +1511,9 @@ async function planRoute() {
           coords: coords,
           tags: "type=offgrid"
         });
-        totalDuration_s += estimateStraightDuration(seg.from, seg.to);
+        const sd = estimateStraightDuration(seg.from, seg.to);
+        totalDuration_s += sd;
+        totalBrouter_s += sd;
       }
     }
 
@@ -1548,6 +1554,7 @@ async function planRoute() {
         ascent_m: ascent,
         descent_m: descent,
         duration_s: totalDuration_s,
+        brouter_s: totalBrouter_s,
       },
       messages: [],
     };
@@ -1757,7 +1764,7 @@ function updateStats(parsed) {
   $("statDescent").textContent = fmtElevation(s.descent_m);
   const adj = computeAdjustedTime(s.duration_s);
   $("statTime").textContent = fmtDuration(adj);
-  $("statTimeRaw").textContent = s.duration_s ? `BRouter: ${fmtDuration(s.duration_s)}` : "";
+  $("statTimeRaw").textContent = !s.duration_s ? "" : `BRouter: ${fmtDuration(s.brouter_s || s.duration_s)}`;
   const label = app.currentActivity === "cycling" ? "Fahrzeit"
               : app.currentActivity === "running" ? "Laufzeit" : "Gehzeit";
   $("statTimeLbl").textContent = label + " (angepasst)";
