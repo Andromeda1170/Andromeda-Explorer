@@ -373,6 +373,13 @@ function nearbyHead(title, sub = "") {
       <div class="nb-text"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</div>
     </div>`;
 }
+/* Netz der Wege: lokal, regional, national (national auch international).
+ * Mehrfachauswahl, mindestens eines bleibt gewählt; gilt für alle Wegarten. */
+const NETS = [["loc", "Lokal"], ["reg", "Regional"], ["nat", "National"]];
+const netOf = r => (r && r.n >= 3 ? "nat" : r && r.n === 2 ? "reg" : "loc");
+let netSel = new Set(NETS.map(n => n[0]));
+try { const v = JSON.parse(localStorage.getItem("ae.routeNets") || "null"); if (Array.isArray(v) && v.some(x => NETS.some(n => n[0] === x))) netSel = new Set(v.filter(x => NETS.some(n => n[0] === x))); } catch {}
+
 async function runRoutesNear(t) {
   const my = ++seq;
   const cat = ROUTE_CATS[t];
@@ -382,18 +389,36 @@ async function runRoutesNear(t) {
   let r = { items: [], radius: 12, total: 0 };
   try { r = inMap ? await routesInView(viewBounds(), center(), t) : await routesAround(...origin(), t); } catch (e) { console.warn(e); }
   if (my !== seq) return;
-  const items = r.items.map(it => ({ ...it, dist: it.dist }));
-  current = items;
-  const sub = inMap
-    ? (!r.total ? "keine im Kartenausschnitt" : r.total > items.length ? `${items.length} von ${r.total}, die nähesten zur Kartenmitte` : `${items.length} im Kartenausschnitt`)
-    : (items.length ? `${items.length} im Umkreis von ${r.radius} km` : `keine im Umkreis von ${r.radius} km`);
-  $("searchBody").innerHTML = `
-    ${nearbyHead(`${cat.emoji} ${escapeHtml(cat.label)} ${where}`, sub)}
-    ${items.length ? `<button type="button" class="btn primary block" id="nearbyMap">Auf der Karte zeigen</button>${renderList(items)}`
-      : `<p class="muted">Keine markierten Wege gefunden, oder hier ist keine Offline-Karte installiert.</p>`}`;
-  $("nearbyBack").addEventListener("click", renderHome);
-  const m = $("nearbyMap");
-  if (m) m.addEventListener("click", () => { showOnMap(items, `${cat.emoji} ${items.length} ${cat.label}`, () => runRoutesNear(t)); close(); });
+  const all = r.items.map(it => ({ ...it, dist: it.dist }));
+  const draw = () => {
+    const items = all.filter(it => netSel.has(netOf(it.route)));
+    current = items;
+    const cut = inMap && r.total > all.length;      // Obergrenze erreicht: nur die nähesten
+    const sub = inMap
+      ? (!items.length ? "keine im Kartenausschnitt" : cut ? `${items.length}, die nähesten zur Kartenmitte` : `${items.length} im Kartenausschnitt`)
+      : (items.length ? `${items.length} im Umkreis von ${r.radius} km` : `keine im Umkreis von ${r.radius} km`);
+    const chips = `<div class="seg-scroll disc-chips route-nets">${NETS.map(([k, l]) =>
+      `<button type="button" data-net="${k}" class="${netSel.has(k) ? "active" : ""}" aria-pressed="${netSel.has(k)}">${netSel.has(k) ? `<span aria-hidden="true">✓</span>` : ""}<span>${l}</span></button>`).join("")}</div>`;
+    $("searchBody").innerHTML = `
+      ${nearbyHead(`${cat.emoji} ${escapeHtml(cat.label)} ${where}`, sub)}
+      ${all.length ? chips : ""}
+      ${items.length ? `<button type="button" class="btn primary block" id="nearbyMap">Auf der Karte zeigen</button>${renderList(items)}`
+        : all.length ? `<p class="muted">Keine Wege in dieser Auswahl.</p>`
+        : `<p class="muted">Keine markierten Wege gefunden, oder hier ist keine Offline-Karte installiert.</p>`}`;
+    $("nearbyBack").addEventListener("click", renderHome);
+    const box = $("searchBody").querySelector(".route-nets");
+    if (box) box.addEventListener("click", e => {
+      const b = e.target.closest("[data-net]");
+      if (!b) return;
+      const k = b.dataset.net;
+      if (netSel.has(k)) { if (netSel.size === 1) return; netSel.delete(k); } else netSel.add(k);
+      try { localStorage.setItem("ae.routeNets", JSON.stringify([...netSel])); } catch {}
+      draw();
+    });
+    const m = $("nearbyMap");
+    if (m) m.addEventListener("click", () => { showOnMap(items, `${cat.emoji} ${items.length} ${cat.label}`, () => runRoutesNear(t)); close(); });
+  };
+  draw();
 }
 
 /* ---------- Treffer auf der Karte ---------- */

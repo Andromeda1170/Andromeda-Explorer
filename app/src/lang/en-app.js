@@ -1580,5 +1580,10 @@ window.AndromedaI18n.addPhrases("en", {
  "Wetter, Verhältnisse am Berg und die eigene Tagesverfassung müssen passen. Eine Umkehrzeit vorab festlegen.": "Weather, mountain conditions and personal condition on the day must be suitable. A turnaround time should be set in advance.",
  "Die Wegdaten stammen aus OpenStreetMap und können fehlen, falsch oder veraltet sein.": "The trail data come from OpenStreetMap and may be missing, wrong or outdated.",
  "keine im Kartenausschnitt": "none in the map view",
- "Weg zur Route wird geprüft …": "Checking the way to the route …"
+ "Weg zur Route wird geprüft …": "Checking the way to the route …",
+ "Lokal": "Local",
+ "Regional": "Regional",
+ "National": "National",
+ "Keine Wege in dieser Auswahl.": "No routes in this selection.",
+ "{0}, die nähesten zur Kartenmitte": "{0}, nearest to the map centre"
 });

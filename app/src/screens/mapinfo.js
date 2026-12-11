@@ -440,11 +440,12 @@ export function showPlace(ctx, pl) {
     if (x) pl = { ...pl, ...x, tile: true };
   }
   const info = placeInfo(pl.kind);
-  const sub = [info.label, pl.ele != null ? `▲ ${pl.ele} m` : "", pl.ctx || ""].filter(Boolean).join(" · ");
+  // Art steht schon als Titel oben: im Untertitel nur Höhe und Lage
+  const sub = [pl.ele != null ? `▲ ${pl.ele} m` : "", pl.ctx || ""].filter(Boolean).join(" · ");
   openSheet({
     title: info.label,
     html: `<div class="poi-head"><span class="poi-ico" id="placeIco" style="border-color:${info.color}">${info.emoji}${headBadges(pl)}</span>
-      <span><b>${escapeHtml(pl.name || info.label)}</b><small>${escapeHtml(sub)}</small></span></div>
+      <span><b>${escapeHtml(pl.name || info.label)}</b>${sub ? `<small>${escapeHtml(sub)}</small>` : ""}</span></div>
       <p class="muted">${pl.lat.toFixed(5)}, ${pl.lon.toFixed(5)}</p>
       ${pl.note ? `<p class="place-note">${escapeHtml(pl.note)}</p>` : ""}
       <div id="placeExtra">${extrasHtml(pl)}</div>

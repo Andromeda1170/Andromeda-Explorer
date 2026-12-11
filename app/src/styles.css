@@ -403,6 +403,7 @@ body[data-tab="plan"] .plan-chrome { display: flex; }
 .disc-search input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; background: var(--bg); color: var(--text); }
 .disc-chips { padding: 0 16px 8px; }
 .disc-chips button { padding: 6px 11px; font-size: 13.5px; }
+.route-nets { padding: 2px 0 10px; }
 
 /* ---------- Tour-Viewer ---------- */
 .tour-panel { max-height: 62vh; transition: max-height .2s ease; }
