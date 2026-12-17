@@ -138,6 +138,18 @@ The design assumes that the source code is public and known to an attacker.
 - **Input validation** with strict whitelists for TourPack entries, IDs, file
   names, BRouter parameters and profile values. Path traversal is excluded by
   construction.
+- **TourPack normalisation.** The sanitizer keeps only known fields of
+  `manifest.json`, `route.json` and `geometry.geojson` with fixed types and
+  limits (`services/tourpack_rules.py`) and recalculates distance, ascent,
+  descent and centre from the geometry. Invisible and bidirectional control
+  characters are removed from titles and names.
+- **Rate limits per client** count IPv4 addresses and IPv6 /64 networks.
+- **Internal interfaces** (`/internal/*`) require a direct local connection
+  and the shared secret in `/etc/andromeda/internal.key`.
+- **Overpass** requests are passed on only if they match the two query forms
+  of the website (POI search around a point, objects at a point).
+- **Static tour pages** are generated with every value escaped and are served
+  with a strict Content-Security-Policy.
 - **Rate limits** per client IP, taken from the last `X-Forwarded-For` entry
   set by Caddy.
 
@@ -182,8 +194,9 @@ sudo /opt/andromeda/app/deploy/setup.sh
 
 `setup.sh` is idempotent and can be repeated at any time. It installs missing
 packages (`python3-pil`, `python3-qrcode`, OpenJDK, `osmium-tool`, `pmtiles`),
-creates one system user per service and the shared group
-`andromeda-pipeline`, creates the directories under `/var/lib/andromeda` with
+creates one system user per service and the shared groups
+`andromeda-pipeline` and `andromeda-internal`, the shared secret
+`/etc/andromeda/internal.key`, creates the directories under `/var/lib/andromeda` with
 their owners and modes, creates `/etc/andromeda/andromeda.env` from the
 template, creates `/opt/andromeda/www` owned by the invoking user, compiles
 BRouter from `third_party/brouter/` and the trails tool from
@@ -337,6 +350,7 @@ python3 services/geo-gateway.py      # requires BRouter on 127.0.0.1:17777 for r
 | `/opt/andromeda/www` | administrating user | 755 | rsync | Caddy |
 | `/etc/andromeda/andromeda.env` | root : root | 644 | | all services |
 | `/etc/andromeda/admin.json` | root : andromeda-admin | 640 | admin-init.sh | tours-admin |
+| `/etc/andromeda/internal.key` | root : andromeda-internal | 640 | setup.sh | tours-account, tours-upload, tours-admin, tours-api |
 | `/var/lib/andromeda/tours/inbox`, `jobs` | andromeda-upload : andromeda-pipeline | 2770 | upload, sanitizer, admin | sanitizer, admin |
 | `/var/lib/andromeda/tours/staging` | andromeda-sanitizer : andromeda-pipeline | 2770 | sanitizer, admin | admin |
 | `/var/lib/andromeda/tours/published` | andromeda-admin : andromeda-tours | 2750 | admin | tours-api |

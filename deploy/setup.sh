@@ -54,12 +54,13 @@ ensure_user() {  # name [zusatzgruppen]
 }
 
 ensure_group andromeda-pipeline          # upload, sanitizer, admin: Eingang/Aufträge/staging
+ensure_group andromeda-internal          # dürfen /etc/andromeda/internal.key lesen
 ensure_user andromeda-geo
-ensure_user andromeda-tours
-ensure_user andromeda-upload    andromeda-pipeline
+ensure_user andromeda-tours     andromeda-internal
+ensure_user andromeda-upload    andromeda-pipeline,andromeda-internal
 ensure_user andromeda-sanitizer andromeda-pipeline
-ensure_user andromeda-admin     andromeda-pipeline
-ensure_user andromeda-account   # Konten (eigene SQLite-Datenbank)
+ensure_user andromeda-admin     andromeda-pipeline,andromeda-internal
+ensure_user andromeda-account   andromeda-internal   # Konten (eigene SQLite-Datenbank)
 ensure_user brouter
 ensure_user andromeda-maps     brouter       # liest lookups.dat
 ensure_user andromeda-guard    brouter       # map-guard: liest nur Dateigrößen
@@ -228,6 +229,11 @@ if [[ -f $CONF/admin.json ]]; then
 else
   warn "$CONF/admin.json fehlt — einrichten mit: sudo $APP/deploy/admin-init.sh"
 fi
+# Gemeinsames Geheimnis der /internal/*-Schnittstellen (Tour-Dienste)
+if [[ ! -s $CONF/internal.key ]]; then
+  ( umask 077; head -c 32 /dev/urandom | base64 | tr -d '\n=' > "$CONF/internal.key" )
+fi
+chown root:andromeda-internal "$CONF/internal.key"; chmod 0640 "$CONF/internal.key"
 if [[ ! -f $CONF/andromeda.env ]]; then
   install -o root -g root -m 0644 "$APP/deploy/andromeda.env.example" "$CONF/andromeda.env"
 fi

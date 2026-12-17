@@ -20,6 +20,7 @@ Umgebungsvariablen (alle optional):
 """
 
 import io
+import ipaddress
 import json
 import os
 import re
@@ -30,6 +31,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -111,6 +113,42 @@ def make_logger(tag):
     def log(msg):
         print(f"[{tag}] {msg}", flush=True)
     return log
+
+
+# =============================================================================
+# GEMEINSAMES GEHEIMNIS FÜR /internal/* (Fund 15)
+# =============================================================================
+# /etc/andromeda/internal.key (root:andromeda-internal 0640), angelegt von
+# deploy/setup.sh. Fehlt die Datei, gilt wie bisher nur „direkt lokal“.
+INTERNAL_KEY_FILE = CONFIG_DIR / "internal.key"
+INTERNAL_HEADER = "X-Andromeda-Internal"
+
+
+def _load_internal_key():
+    try:
+        k = INTERNAL_KEY_FILE.read_text(encoding="utf-8").strip()
+        return k if len(k) >= 32 else None
+    except OSError:
+        return None
+
+
+INTERNAL_KEY = _load_internal_key()
+
+
+# =============================================================================
+# CLIENT-SCHLÜSSEL
+# =============================================================================
+def client_key(ip):
+    """IPv4 → Adresse, IPv6 → /64-Netz (IPv4-gemappt → IPv4)."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if a.version == 6:
+        if a.ipv4_mapped:
+            return str(a.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{a}/64", strict=False))
+    return str(a)
 
 
 # =============================================================================
@@ -274,10 +312,26 @@ class BaseHandler(BaseHTTPRequestHandler):
                 return xff.split(",")[-1].strip()
         return self.client_address[0]
 
+    def client_key(self):
+        """Schlüssel für Begrenzer: IPv4-Adresse oder IPv6-/64-Netz.
+        Ein Anschluss bekommt meist ein ganzes /64, pro voller Adresse
+        wären die Limits wirkungslos (Fund 4)."""
+        return client_key(self.client_ip())
+
     def is_direct_local(self):
         """Anfrage kommt direkt vom Server selbst (nicht über Caddy)."""
         return (self.client_address[0] in ("127.0.0.1", "::1")
                 and not self.headers.get("X-Forwarded-For"))
+
+    def is_internal_caller(self):
+        """Direkt lokal und, wenn eingerichtet, mit dem gemeinsamen
+        Geheimnis. Für alle /internal/*-Schnittstellen der Tour-Dienste."""
+        if not self.is_direct_local():
+            return False
+        if INTERNAL_KEY is None:
+            return True
+        import hmac
+        return hmac.compare_digest(self.headers.get(INTERNAL_HEADER, ""), INTERNAL_KEY)
 
     def log_message(self, fmt, *args):
         pass
@@ -411,6 +465,8 @@ def http_request(url, data=None, headers=None, method=None, timeout=60):
     """Liefert (status, headers, body). HTTP-Fehlerstatus sind keine
     Ausnahme; Netzwerkfehler schon (OSError/URLError)."""
     h = {"User-Agent": USER_AGENT}
+    if INTERNAL_KEY and url.startswith("http://127.0.0.1:") and "/internal/" in url:
+        h[INTERNAL_HEADER] = INTERNAL_KEY
     h.update(headers or {})
     req = urllib.request.Request(url, data=data, headers=h, method=method)
     try:
@@ -468,7 +524,7 @@ def dir_size(path):
 # =============================================================================
 TOURPACK_MIMETYPE = "application/vnd.andromedaexplorer+zip"
 TOURPACK_FORMAT = "andromedaexplorer"
-ACTIVITIES = {"hiking", "cycling", "running", "skiing"}
+ACTIVITIES = {"hiking", "cycling", "running"}
 
 SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 SAFE_FILENAME_RE = re.compile(r"^[^/\\\x00-\x1f]{1,200}\.tourpack$", re.IGNORECASE)
@@ -500,7 +556,7 @@ def inspect_tourpack(source):
     try:
         zf = zipfile.ZipFile(io.BytesIO(source) if isinstance(source, (bytes, bytearray))
                              else source, "r")
-    except (zipfile.BadZipFile, OSError):
+    except (zipfile.BadZipFile, OSError, EOFError, ValueError):
         return False, "Kein gültiges ZIP"
     with zf:
         infos = zf.infolist()
@@ -528,6 +584,8 @@ def inspect_tourpack(source):
             mime = zf.read("mimetype").decode("utf-8", "ignore").strip()
         except KeyError:
             return False, "mimetype fehlt"
+        except (zipfile.BadZipFile, zlib.error, OSError, EOFError, NotImplementedError):
+            return False, "Archiv beschädigt"
         if mime != TOURPACK_MIMETYPE:
             return False, "mimetype stimmt nicht"
 
@@ -539,6 +597,10 @@ def inspect_tourpack(source):
                 return False, f"{name} fehlt"
             except (UnicodeDecodeError, json.JSONDecodeError) as e:
                 return False, f"{name} unlesbar: {e}"
+            except (zipfile.BadZipFile, zlib.error, OSError, EOFError, NotImplementedError):
+                return False, "Archiv beschädigt"
+            except (ValueError, RecursionError):
+                return False, f"{name} enthält ungültige Zahlen oder ist zu tief verschachtelt"
             if not isinstance(obj, dict):
                 return False, f"{name} ist kein Objekt"
             docs[name] = obj
@@ -552,9 +614,10 @@ def inspect_tourpack(source):
         return False, "Keine gültige ID im TourPack"
     title = manifest.get("title") or route.get("title")
     activity = route.get("type")
+    from tourpack_rules import clean_name           # unsichtbare Zeichen (Fund 18)
     return True, {
         "id": tp_id,
-        "title": title[:200] if isinstance(title, str) else None,
+        "title": (clean_name(title, 200) or None) if isinstance(title, str) else None,
         "activity": activity if activity in ACTIVITIES else None,
     }
 

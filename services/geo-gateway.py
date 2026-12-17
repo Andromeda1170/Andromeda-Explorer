@@ -66,6 +66,7 @@ CHANGE_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,60}$")
 # Kommentarzeichen o. ä. (sonst ließen sich Profilzeilen einschleusen).
 CHANGE_VALUE_RE = re.compile(r"^[A-Za-z0-9_.+-]{1,64}$")
 PROFILE_MAX_AGE_S = 30 * 60
+MAX_TEMP_PROFILES = 500
 
 # Gleich der Thread-Zahl, mit der BRouter läuft (vorletztes Argument im
 # brouter.service). Davon ist ein Slot kurzen Routen vorbehalten.
@@ -93,10 +94,10 @@ CACHE_TTL_OVERPASS = 7 * 86400
 
 nominatim_pacer = GlobalPacer(1.0, 20)        # Nominatim: max. 1/s gesamt
 overpass_pacer = GlobalPacer(1.0, 20)
-nominatim_per_ip = TokenBucket(1.0, 5)
-overpass_per_ip = TokenBucket(1.0, 10)
+nominatim_per_ip = TokenBucket(0.2, 5)        # pro /64: deutlich unter der Gesamtrate (Fund 13)
+overpass_per_ip = TokenBucket(0.5, 6)
 overpass_daily_per_ip = DailyQuota(100)
-overpass_daily_global = DailyQuota(10_000)
+overpass_daily_global = DailyQuota(2_000)     # Fund 3: Kontingent gesenkt
 
 
 # =============================================================================
@@ -319,6 +320,50 @@ def cleanup_old_profiles(max_age_s=PROFILE_MAX_AGE_S):
 
 
 # =============================================================================
+# OVERPASS: NUR BEKANNTE ABFRAGEFORMEN
+# =============================================================================
+# Form der Website (scripts/nav/poi.js, scripts/nav/search.js):
+#   [out:json][timeout:25];(nwr(around:R,LAT,LON)["k"="v"]["k"~"^(a|b)$"][!"k"];…);out center tags 600;
+OVERPASS_MAX_RADIUS_M = 15_000
+OVERPASS_MAX_STATEMENTS = 20
+OVERPASS_MAX_LIMIT = 600
+OVERPASS_MAX_QUERY = 4096
+_OP_KEY = r'"[A-Za-z0-9_:]{1,40}"'
+_OP_VAL = r'"[A-Za-z0-9_:;|^$()\\. -]{0,200}"'
+_OP_FILTER = rf'\[(?:!?{_OP_KEY}|{_OP_KEY}(?:=|!=|~|!~){_OP_VAL})\]'
+_OP_NUM = r'-?\d{1,3}(?:\.\d{1,8})?'
+_OP_STMT_RE = re.compile(rf'(nwr|node|way|relation)\(around:(\d{{1,5}}),({_OP_NUM}),({_OP_NUM})\)((?:{_OP_FILTER}){{0,12}});')
+_OP_QUERY_RE = re.compile(r'^\[out:json\]\[timeout:(\d{1,2})\];\((.+)\);out center tags(?: (\d{1,4}))?;$', re.S)
+
+
+def overpass_query_from_body(body):
+    """Abfrage aus dem Formular-Body, wenn sie einer bekannten Form folgt."""
+    try:
+        q = parse_qs(body.decode("utf-8"), max_num_fields=4).get("data", [""])[0]
+    except (UnicodeDecodeError, ValueError):
+        return None
+    if not q or len(q) > OVERPASS_MAX_QUERY:
+        return None
+    m = _OP_QUERY_RE.match(q)
+    if not m or int(m.group(1)) > 25 or int(m.group(3) or 0) > OVERPASS_MAX_LIMIT:
+        return None
+    rest, n = m.group(2), 0
+    while rest:
+        st = _OP_STMT_RE.match(rest)
+        if not st:
+            return None
+        n += 1
+        r, lat, lon = int(st.group(2)), float(st.group(3)), float(st.group(4))
+        if n > OVERPASS_MAX_STATEMENTS or r > OVERPASS_MAX_RADIUS_M or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return None
+        # ohne Filter nur kleine Umkreise (Objektabfrage an einem Punkt)
+        if not st.group(5) and r > 50:
+            return None
+        rest = rest[st.end():]
+    return q
+
+
+# =============================================================================
 # HTTP
 # =============================================================================
 class Handler(BaseHandler):
@@ -339,24 +384,24 @@ class Handler(BaseHandler):
         path = urlparse(self.path).path
         if path == "/brouter":
             self.cors_origin = ORIGIN
-            ok, wait = BROUTER_RATE.check(self.client_ip())
+            ok, wait = BROUTER_RATE.check(self.client_key())
             if not ok:
                 return self.send_too_many(wait)
             return self.handle_brouter("GET", None)
         if path.startswith("/nominatim/"):
-            self.cors_origin = "*"
+            self.cors_origin = ORIGIN          # App fragt nativ ab (ohne CORS)
             return self.handle_nominatim()
         self.send_text(404, "Nicht gefunden.")
 
     def do_POST(self):
         path = urlparse(self.path).path
         if path == "/overpass":
-            self.cors_origin = "*"
+            self.cors_origin = ORIGIN
             return self.handle_overpass()
         if path not in ("/profile/prepare", "/brouter"):
             return self.send_text(404, "Nicht gefunden.")
         self.cors_origin = ORIGIN
-        ok, wait = BROUTER_RATE.check(self.client_ip())
+        ok, wait = BROUTER_RATE.check(self.client_key())
         if not ok:
             return self.send_too_many(wait)
         try:
@@ -404,9 +449,24 @@ class Handler(BaseHandler):
             (applied if ok else not_found).append(
                 f"{key}={format_value(value)}" if ok else key)
 
-        name = f"tourpack_{int(time.time() * 1000)}_{uuid.uuid4().hex[:4]}"
+        # Gleiche Inhalte teilen sich eine Datei (Fund 14); die Zahl der
+        # temporären Profile ist begrenzt
+        name = "tourpack_" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
+        target = Paths.profiles / f"{name}.brf"
+        if target.is_file():
+            try:
+                os.utime(target)            # Ablauf neu beginnen
+            except OSError:
+                pass
+            self.rlog(f"prepare: {profile} → {name} (vorhanden)")
+            return self.send_json(200, {"profile_name": name, "base": profile, "applied": applied,
+                                        "not_found": not_found, "deleted_old": deleted})
+        if sum(1 for _ in Paths.profiles.glob("tourpack_*.brf")) >= MAX_TEMP_PROFILES:
+            self.rlog("BLOCK — zu viele temporäre Profile")
+            return self.send_json(503, {"error": "Zu viele Profile in Arbeit. Bitte gleich erneut versuchen."},
+                                  {"Retry-After": "30"})
         try:
-            (Paths.profiles / f"{name}.brf").write_text(text, encoding="utf-8")
+            target.write_text(text, encoding="utf-8")
         except OSError as e:
             self.rlog(f"! Profil schreiben fehlgeschlagen: {e}")
             return self.send_json(500, {"error": "Profil konnte nicht angelegt werden."})
@@ -512,7 +572,7 @@ class Handler(BaseHandler):
         if hit:
             return self.send_bytes(200, hit[0], hit[1])
 
-        ok, wait = nominatim_per_ip.check(self.client_ip())
+        ok, wait = nominatim_per_ip.check(self.client_key())
         if not ok:
             return self.send_too_many(wait)
         if not nominatim_pacer.acquire():
@@ -537,6 +597,13 @@ class Handler(BaseHandler):
         body = self.read_body(MAX_OVERPASS_BODY)
         if not body:
             return self.send_text(400, "Leerer oder zu großer Body.")
+        # Nur die beiden Abfragen der Website (POI-Suche im Umkreis,
+        # Objekte an einem Punkt) werden weitergereicht (Fund 3)
+        query = overpass_query_from_body(body)
+        if query is None:
+            self.rlog("BLOCK — Overpass-Abfrage nicht erlaubt")
+            return self.send_text(400, "Abfrage nicht erlaubt.")
+        body = urlencode({"data": query}).encode("ascii")
         key = "o:" + hashlib.sha256(body).hexdigest()
         hit = cache.get(key, CACHE_TTL_OVERPASS)
         if hit:

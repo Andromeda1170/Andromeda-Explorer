@@ -324,7 +324,6 @@
   .map-bubble.hiking { background: #2e8b57; }
   .map-bubble.cycling { background: #2a6fbf; }
   .map-bubble.running { background: #b26a00; }
-  .map-bubble.skiing { background: #5a9bc5; }
   .map-bubble.mixed { background: #5b6470; }
 
   .tour-popup { min-width: 200px; }
@@ -422,7 +421,6 @@
   .tour-card.hiking::before { background: #2e8b57; }
   .tour-card.cycling::before { background: #2a6fbf; }
   .tour-card.running::before { background: #b26a00; }
-  .tour-card.skiing::before { background: #5a9bc5; }
   .tour-card:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-md);
@@ -463,7 +461,6 @@
   .tour-card.hiking .activity { background: rgba(46,139,87,.14); }
   .tour-card.cycling .activity { background: rgba(42,111,191,.14); }
   .tour-card.running .activity { background: rgba(178,106,0,.14); }
-  .tour-card.skiing .activity { background: rgba(90,155,197,.14); }
 
   .tour-card .title-wrap { flex: 1; min-width: 0; }
   .tour-card .title {
@@ -1158,14 +1155,12 @@ const ACTIVITY_META = {
   hiking:  { label: "Wandern",   icon: "🥾" },
   cycling: { label: "Radfahren", icon: "🚴" },
   running: { label: "Laufen",    icon: "🏃" },
-  skiing:  { label: "Skitour",   icon: "🎿" },
 };
 
 const ACTIVITY_COLORS = {
   hiking:  "#2e8b57",
   cycling: "#2a6fbf",
   running: "#b26a00",
-  skiing:  "#5a9bc5",
 };
 
 function activityColor(activity) {

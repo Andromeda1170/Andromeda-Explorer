@@ -9,7 +9,7 @@
  * veralteten Routen- oder Suchantworten ausliefern.
  */
 
-const CACHE_NAME = "tourpack-nav-shell-v107";
+const CACHE_NAME = "tourpack-nav-shell-v108";
 
 // Diese Dateien werden beim Install des Service Workers vorab geladen.
 // Sie sind danach offline verfügbar, ohne dass der Nutzer die Seite
@@ -74,8 +74,8 @@ const PRECACHE_URLS = [
   "./favicon.png",
   "./logo.svg",
 
-  // JSZip (cdnjs)
-  "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+  // JSZip (lokal, MIT/GPLv3, siehe scripts/vendor/jszip.LICENSE.md)
+  "./scripts/vendor/jszip.min.js",
 ];
 
 // Welche Origins dürfen durch den Cache. Alles andere geht direkt ans Netz.
@@ -84,7 +84,6 @@ const PRECACHE_URLS = [
 // der Seite konkurrieren.
 const CACHEABLE_ORIGINS = [
   self.location.origin,
-  "https://cdnjs.cloudflare.com",
 ];
 
 // Pfade, die NIE über den Service Worker laufen dürfen.

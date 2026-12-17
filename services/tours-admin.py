@@ -942,7 +942,7 @@ class Handler(BaseHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path.startswith("/internal/"):
-            if not self.is_direct_local():
+            if not self.is_internal_caller():
                 return self.send_text(404, "Nicht gefunden.")
             return self.internal_post(path)
         origin = self.headers.get("Origin")
@@ -951,10 +951,10 @@ class Handler(BaseHandler):
             return self.send_json(403, {"error": "Ungültige Origin"})
         path = urlparse(self.path).path
         if path == "/admin/api/login":
-            ok, wait = LOGIN_LIMIT.check(self.client_ip())
+            ok, wait = LOGIN_LIMIT.check(self.client_key())
             return self.handle_login() if ok else self.send_too_many(wait, "Versuche")
         if path == "/admin/api/verify":
-            ok, wait = VERIFY_LIMIT.check(self.client_ip())
+            ok, wait = VERIFY_LIMIT.check(self.client_key())
             return self.handle_verify() if ok else self.send_too_many(wait, "Versuche")
         if path == "/admin/api/logout":
             with _lock:

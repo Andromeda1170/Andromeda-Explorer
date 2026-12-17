@@ -11,7 +11,9 @@ erzeugt aus tours/inbox/<job>.tourpack einen sauberen Ordner
 tours/staging/<job>/:
 
 - Jede Datei wird neu geschrieben, nichts wird 1:1 übernommen:
-  · manifest.json, route.json, geometry.geojson: geparst, geprüft und
+  · manifest.json, route.json, geometry.geojson: geparst, nach den
+    Prüfregeln in tourpack_rules.py normalisiert (nur bekannte Felder
+    mit festen Typen, Kennzahlen aus der Geometrie neu berechnet) und
     neu serialisiert; die Tour bekommt die ID aus dem Auftrag, die
     tours-account vergeben hat — nie die aus der Datei (ein Upload kann
     so nie eine fremde Tour ersetzen).
@@ -43,6 +45,7 @@ from andromeda_lib import (
     IMAGE_PATH_RE, MAX_TOURPACK_BYTES, SAFE_ID_RE, Paths, atomic_write_json,
     inspect_tourpack, make_logger, read_json_file,
 )
+import tourpack_rules
 
 Image.MAX_IMAGE_PIXELS = 50_000_000          # Schutz vor Dekompressionsbomben
 ImageFile.LOAD_TRUNCATED_IMAGES = False
@@ -53,6 +56,10 @@ MAX_EDGE = 1920
 JPEG_QUALITY = 82
 WEBP_QUALITY = 82
 MAX_GIF_FRAMES = 300
+MAX_GIF_PIXELS = 60_000_000      # Bilder × Breite × Höhe, vor dem Dekodieren geprüft
+MAX_IMAGES = 60                  # je Tour
+MAX_RECODED_BYTES = 50 * 1024 * 1024
+MAX_ATTEMPTS = 2                 # Abbrüche (z. B. Speicher) bis der Auftrag als Fehler gilt
 
 # Endung → (Pillow-Format beim Speichern, erlaubte erkannte Formate)
 FORMAT_BY_EXT = {
@@ -61,8 +68,7 @@ FORMAT_BY_EXT = {
 ACCEPTED_INPUT = {"JPEG", "PNG", "WEBP", "GIF"}
 
 
-class Reject(Exception):
-    """Upload ist ungültig — Auftrag endet mit Fehler."""
+Reject = tourpack_rules.Reject      # Upload ist ungültig, Auftrag endet mit Fehler
 
 
 # =============================================================================
@@ -76,7 +82,18 @@ def _fit(img):
     return img
 
 
+def _gif_pixels(img):
+    """Bilder × Breite × Höhe, ohne Bilddaten zu dekodieren."""
+    n = getattr(img, "n_frames", 1)
+    if n > MAX_GIF_FRAMES:
+        raise Reject(f"GIF mit mehr als {MAX_GIF_FRAMES} Bildern")
+    w, h = img.size
+    return n * w * h
+
+
 def _recode_gif(img):
+    if _gif_pixels(img) > MAX_GIF_PIXELS:
+        raise Reject("GIF zu groß (Bilder × Pixel)")
     frames, durations = [], []
     for i, frame in enumerate(ImageSequence.Iterator(img)):
         if i >= MAX_GIF_FRAMES:
@@ -173,41 +190,61 @@ def clean_markdown(data):
 # =============================================================================
 # TOURPACK → ORDNER
 # =============================================================================
-def sanitize_tourpack(src_path, dst_dir, new_id):
+def sanitize_tourpack(src_path, dst_dir, new_id, fallback_title=""):
     if src_path.stat().st_size > MAX_TOURPACK_BYTES:
         raise Reject("Datei zu groß")
     ok, info = inspect_tourpack(src_path)       # Struktur, Whitelist, Größen
     if not ok:
         raise Reject(info)
 
-    stats = {"images": 0, "original_id": None}
+    stats = {"images": 0, "original_id": None, "notes": []}
     with zipfile.ZipFile(src_path) as zf:
         names = [n for n in zf.namelist() if not n.endswith("/") and n != "mimetype"]
+        image_names = [n for n in names if IMAGE_PATH_RE.match(n)]
+        if len(image_names) > MAX_IMAGES:
+            raise Reject(f"Mehr als {MAX_IMAGES} Bilder")
+        try:
+            docs = {n: parse_json(n, zf.read(n)) for n in ("manifest.json", "route.json")}
+            if "geometry.geojson" not in names:
+                raise Reject("geometry.geojson fehlt")
+            geometry = parse_json("geometry.geojson", zf.read("geometry.geojson"))
+            description = (clean_markdown(zf.read("description.md")).decode("utf-8")
+                           if "description.md" in names else None)
+        except (zipfile.BadZipFile, OSError, EOFError) as e:
+            raise Reject(f"Archiv beschädigt: {e}") from None
+        for name in ("manifest.json", "route.json"):
+            old = docs[name].get("id")
+            if isinstance(old, str) and (name == "manifest.json" or not stats["original_id"]):
+                stats["original_id"] = tourpack_rules.clean_name(old, 64)
+
+        # Bilder zuerst: die Prüfregeln brauchen die Liste der vorhandenen Bilder
         dst_dir.mkdir(parents=True)
-        for name in names:
-            data = zf.read(name)
-            if name in ("manifest.json", "route.json"):
-                obj = parse_json(name, data)
-                old = obj.get("id")
-                if isinstance(old, str) and (name == "manifest.json" or not stats["original_id"]):
-                    stats["original_id"] = old[:64]
-                obj["id"] = new_id
-                data = dump_json(obj)
-            elif name == "geometry.geojson":
-                data = dump_json(parse_json(name, data), compact=True)
-            elif name == "description.md":
-                data = clean_markdown(data)
-            elif IMAGE_PATH_RE.match(name):
-                try:
-                    data = recode_image(data, Path(name).suffix.lower())
-                except Reject as e:
-                    raise Reject(f"{name}: {e}") from None
-                stats["images"] += 1
-            else:                                        # durch inspect_tourpack ausgeschlossen
-                raise Reject(f"Unerlaubter Eintrag: {name[:60]}")
+        written, total = set(), 0
+        for name in image_names:
+            try:
+                data = recode_image(zf.read(name), Path(name).suffix.lower())
+            except Reject as e:
+                raise Reject(f"{name}: {e}") from None
+            except (zipfile.BadZipFile, OSError, EOFError) as e:
+                raise Reject(f"{name}: Archiv beschädigt ({e})") from None
+            total += len(data)
+            if total > MAX_RECODED_BYTES:
+                raise Reject("Bilder zusammen größer als 50 MB")
             out = dst_dir / name
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(data)
+            written.add(name)
+            stats["images"] += 1
+
+    manifest, route, geometry, description, notes = tourpack_rules.normalize_tourpack(
+        docs["manifest.json"], docs["route.json"], geometry, description, written,
+        new_id, fallback_title)
+    stats["notes"] = notes
+    (dst_dir / "manifest.json").write_bytes(dump_json(manifest))
+    (dst_dir / "route.json").write_bytes(dump_json(route))
+    (dst_dir / "geometry.geojson").write_bytes(dump_json(geometry, compact=True))
+    if description is not None:
+        (dst_dir / "description.md").write_bytes(description.encode("utf-8"))
     return stats
 
 
@@ -248,7 +285,7 @@ def process_job(job_path, job):
         new_id = str(uuid.uuid4())
     t0 = time.monotonic()
     try:
-        stats = sanitize_tourpack(src, tmp_dir, new_id)
+        stats = sanitize_tourpack(src, tmp_dir, new_id, (job.get("original_name") or "").rsplit(".", 1)[0])
         tmp_dir.rename(final_dir)
     except Exception as e:  # noqa: BLE001 — jeder Fehler beendet nur diesen Auftrag
         _rmtree(tmp_dir)
@@ -262,7 +299,7 @@ def process_job(job_path, job):
     src.unlink(missing_ok=True)
     job.update(status="done", processed_at=time.time(), images_processed=stats["images"],
                images_replaced=stats["images"], assigned_id=new_id,
-               original_id=stats["original_id"])
+               original_id=stats["original_id"], notes=stats["notes"], attempts=0)
     atomic_write_json(job_path, job)
     log(f"✓ {job_id}: {stats['images']} Bilder neu kodiert, ID → {new_id} "
         f"({time.monotonic() - t0:.1f}s)")
@@ -293,7 +330,15 @@ def main():
     for job_path in Paths.jobs.glob("*.json"):
         job = read_json_file(job_path)
         if isinstance(job, dict) and job.get("status") == "processing":
-            job["status"] = "requested"
+            # Abbruch mitten im Auftrag (etwa Speichergrenze): höchstens
+            # MAX_ATTEMPTS Mal neu versuchen, sonst blockiert ein Paket alles
+            n = int(job.get("attempts") or 0) + 1
+            if n >= MAX_ATTEMPTS:
+                job.update(status="error", attempts=n,
+                           error="Aufbereitung wiederholt abgebrochen (zu groß oder beschädigt)")
+                log(f"✗ {job.get('id')}: nach {n} Abbrüchen verworfen")
+            else:
+                job.update(status="requested", attempts=n)
             atomic_write_json(job_path, job)
     log(f"Bereit. Eingang {Paths.inbox}, Ausgabe {Paths.staging}")
     while _running:

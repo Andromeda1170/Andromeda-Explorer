@@ -17,7 +17,7 @@ import { readZip, ZipError } from "./zip.js";
 
 export const TOURPACK_MIMETYPE = "application/vnd.andromedaexplorer+zip";
 export const TOURPACK_FORMAT = "andromedaexplorer";
-export const ACTIVITIES = ["hiking", "cycling", "running", "skiing"];
+export const ACTIVITIES = ["hiking", "cycling", "running"];
 export const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 export const IMAGE_PATH_RE = /^media\/images\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif)$/i;
 const ROOT_FILES = ["manifest.json", "route.json", "geometry.geojson", "description.md"];

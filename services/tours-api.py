@@ -307,6 +307,7 @@ def _get_version(dir_path):
 PREVIEW_TOL_LO = 0.0008      # ≈ 60–90 m: für kleine Zoomstufen
 PREVIEW_TOL_HI = 0.00015     # ≈ 12–17 m: ab Zoom 12
 PREVIEW_MAX_PTS = 600
+RDP_MAX_IN = 10_000
 LINES_MAX_TOURS = 200
 LINES_MAX_SPAN_DEG = 8.0
 
@@ -377,6 +378,10 @@ def _make_preview(dir_path):
     allp = [p for ln in lines for p in ln]
     bbox = [round(min(p[0] for p in allp), 5), round(min(p[1] for p in allp), 5),
             round(max(p[0] for p in allp), 5), round(max(p[1] for p in allp), 5)]
+
+    # Douglas-Peucker ist bei Zickzack-Linien quadratisch: vorher auf
+    # höchstens RDP_MAX_IN Punkte ausdünnen (jeden n-ten Punkt)
+    lines = [ln if len(ln) <= RDP_MAX_IN else ln[::-(-len(ln) // RDP_MAX_IN)] + [ln[-1]] for ln in lines]
 
     def simplify(tol):
         out = []
@@ -666,8 +671,23 @@ def _md_to_html(text):
     return "\n".join(out)
 
 def _generate_tour_html(tp_id, dir_path, manifest, route):
-    """Erzeugt eine kompakte, statische HTML-Seite für eine Tour."""
-    title = html.escape(manifest.get("title") or route.get("title") or "Untitled Tour")
+    """Erzeugt eine kompakte, statische HTML-Seite für eine Tour.
+    Jeder Wert aus dem Paket wird vor dem Einsetzen geprüft und maskiert,
+    auch Zahlenfelder (Fund 1 des Sicherheitstests)."""
+    E = html.escape
+
+    def as_dict(v):
+        return v if isinstance(v, dict) else {}
+
+    def as_list(v):
+        return v if isinstance(v, list) else []
+
+    def num(v):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) \
+            and math.isfinite(v) else 0.0
+
+    raw_title = manifest.get("title") or route.get("title") or "Untitled Tour"
+    title = E(raw_title if isinstance(raw_title, str) else "Untitled Tour")
     desc = route.get("description", {})
     desc_text = ""
     if isinstance(desc, str):
@@ -678,18 +698,19 @@ def _generate_tour_html(tp_id, dir_path, manifest, route):
             try: desc_text = desc_file.read_text(encoding="utf-8")
             except Exception: pass
 
-    stats = route.get("stats", {})
-    dist = f"{stats.get('distance_m', 0) / 1000:.1f} km" if stats.get("distance_m") else ""
-    asc = f"{round(stats.get('ascent_m', 0))} m" if stats.get("ascent_m") else ""
-    desc_asc = f"{round(stats.get('descent_m', 0))} m" if stats.get("descent_m") else ""
-    dur_h = stats.get("duration_h", 0)
-    dur_m = stats.get("duration_min", 0)
+    stats = as_dict(route.get("stats"))
+    dist_m, asc_m, des_m = num(stats.get("distance_m")), num(stats.get("ascent_m")), num(stats.get("descent_m"))
+    dist = f"{dist_m / 1000:.1f} km" if dist_m else ""
+    asc = f"{round(asc_m)} m" if asc_m else ""
+    desc_asc = f"{round(des_m)} m" if des_m else ""
+    dur_h = int(max(0, min(999, num(stats.get("duration_h")))))
+    dur_m = int(max(0, min(59, num(stats.get("duration_min")))))
     dur = f"{dur_h} h {dur_m} min" if dur_h or dur_m else ""
 
-    ratings = route.get("difficulty", {}).get("ratings", {})
+    ratings = as_dict(as_dict(route.get("difficulty")).get("ratings"))
 
     def star_row(label, val):
-        val = int(val) if val else 0
+        val = int(max(0, min(5, num(val))))
         stars = "★" * val + "☆" * (5 - val)
         val_str = f"{val} / 5" if val > 0 else "—"
         return (
@@ -702,7 +723,7 @@ def _generate_tour_html(tp_id, dir_path, manifest, route):
         )
 
     diff_html = ""
-    if any(ratings.values()):
+    if any(num(ratings.get(k)) for k in ("overall", "technique", "condition")):
         diff_html = f"""
         <div style="margin-top:15px; border-top:1px solid var(--border); padding-top:10px; max-width:250px;">
             {star_row("Difficulty", ratings.get("overall", 0))}
@@ -711,20 +732,22 @@ def _generate_tour_html(tp_id, dir_path, manifest, route):
         </div>
         """
 
-    loc = route.get("location", {}).get("start", {})
-    loc_str = ", ".join(filter(None, [loc.get("place"), loc.get("region"), loc.get("country")]))
+    loc = as_dict(as_dict(route.get("location")).get("start"))
+    loc_str = ", ".join(v for v in (loc.get("place"), loc.get("region"), loc.get("country"))
+                        if isinstance(v, str) and v)
 
-    activity = route.get("type", "hiking")
-    act_label = {"hiking": "Hiking", "cycling": "Cycling", "running": "Running", "skiing": "Ski Tour"}.get(activity, activity)
+    activity = route.get("type")
+    act_label = {"hiking": "Hiking", "cycling": "Cycling", "running": "Running"}.get(
+        activity if isinstance(activity, str) else "", "Tour")
 
     imgs = []
     def _safe_img(p):
         return isinstance(p, str) and IMAGE_PATH_RE.match(p)
-    for img in route.get("images", []):
+    for img in as_list(route.get("images")):
         p = img.get("path") if isinstance(img, dict) else img
         if _safe_img(p) and p not in imgs: imgs.append(p)
-    for wp in route.get("waypoints", []):
-        for p in wp.get("images", []):
+    for wp in as_list(route.get("waypoints")):
+        for p in as_list(as_dict(wp).get("images")):
             if _safe_img(p) and p not in imgs: imgs.append(p)
 
     img_html = ""
@@ -808,28 +831,7 @@ def _generate_tour_html(tp_id, dir_path, manifest, route):
 <div id="lightbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out;padding:20px;">
   <img id="lightboxImg" alt="" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;">
 </div>
-<script>
-(function() {{
-  var lb = document.getElementById('lightbox');
-  var lbImg = document.getElementById('lightboxImg');
-  document.querySelectorAll('[data-lightbox]').forEach(function(img) {{
-    img.addEventListener('click', function() {{
-      lbImg.src = img.src;
-      lb.style.display = 'flex';
-    }});
-  }});
-  lb.addEventListener('click', function() {{
-    lb.style.display = 'none';
-    lbImg.src = '';
-  }});
-  document.addEventListener('keydown', function(e) {{
-    if (e.key === 'Escape' && lb.style.display === 'flex') {{
-      lb.style.display = 'none';
-      lbImg.src = '';
-    }}
-  }});
-}})();
-</script>
+<script src="/scripts/tour-lightbox.js" defer></script>
 </body>
 </html>"""
 
@@ -845,9 +847,9 @@ def _generate_tour_list():
     items_html = ""
     for e in entries:
         tp_id = e.get("id")
-        title = html.escape(e.get("title") or "Untitled Tour")
-        loc = e.get("location", {}).get("start", {})
-        loc_str = ", ".join(filter(None, [loc.get("place"), loc.get("region")]))
+        title = html.escape(str(e.get("title") or "Untitled Tour"))
+        loc = (e.get("location") or {}).get("start") or {}
+        loc_str = ", ".join(str(v) for v in (loc.get("place"), loc.get("region")) if v)
         items_html += f'<li style="margin-bottom:8px;"><a href="/tourpack/{tp_id}/" style="color:var(--primary);text-decoration:none;font-size:15px;">{title}</a> <span style="color:var(--text-muted);font-size:12px;">({html.escape(loc_str)})</span></li>'
 
     html_content = f"""<!DOCTYPE html>
@@ -916,16 +918,28 @@ def _scan_published():
                 and (Paths.api_pages / f"{tp_id}.html").is_file():
             seen.add(tp_id)
             continue
-        result = _index_from_dir(tp_id, dir_path, version)
+        # Eine fehlerhafte Tour darf den Durchlauf nicht abbrechen (Fund 16)
+        try:
+            result = _index_from_dir(tp_id, dir_path, version)
+        except Exception as e:  # noqa: BLE001
+            log(f"  ! {tp_id}: nicht indexierbar: {type(e).__name__}: {e}")
+            result = None
         if result is None:
             stats["skipped"] += 1
+            if existing:
+                seen.add(tp_id)          # alte Fassung bleibt im Index
             continue
         entry, manifest, route = result
         try:
             _generate_tour_html(tp_id, dir_path, manifest, route)
         except Exception as e:  # noqa: BLE001
             log(f"  ! Tour-Seite für {tp_id} fehlgeschlagen: {e}")
-        _write_index_entry(entry)
+        try:
+            _write_index_entry(entry)
+        except Exception as e:  # noqa: BLE001
+            log(f"  ! {tp_id}: Index-Eintrag nicht schreibbar: {e}")
+            stats["skipped"] += 1
+            continue
         with _index_lock:
             _index[tp_id] = entry
         seen.add(tp_id)
@@ -1262,7 +1276,7 @@ class Handler(BaseHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         is_file = path.startswith("/tourpack/") or path.startswith("/thumbnail/")
-        ok, wait = (FILE_LIMITER if is_file else SEARCH_LIMITER).check(self.client_ip())
+        ok, wait = (FILE_LIMITER if is_file else SEARCH_LIMITER).check(self.client_key())
         if not ok:
             return self.send_too_many(wait)
 
@@ -1272,7 +1286,7 @@ class Handler(BaseHandler):
             return self.handle_lines(parsed)
         if path == "/internal/ids":
             # nur für tours-admin (direkt, nicht über Caddy)
-            if not self.is_direct_local():
+            if not self.is_internal_caller():
                 return self.send_text(404, "Nicht gefunden.")
             with _index_lock:
                 ids = sorted(_index)

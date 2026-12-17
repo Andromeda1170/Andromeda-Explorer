@@ -29,7 +29,6 @@ export const TOUR_ACT = {
   hiking: { label: "Wandern", icon: "🥾", group: "hiking", plan: "hiking" },
   cycling: { label: "Radfahren", icon: "🚲", group: "cycling", plan: "trekking" },
   running: { label: "Laufen", icon: "🏃", group: "running", plan: "running" },
-  skiing: { label: "Skitour", icon: "⛷️", group: "hiking", plan: "hiking" },
 };
 
 let ctx = null;

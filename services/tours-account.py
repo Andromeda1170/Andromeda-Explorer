@@ -79,7 +79,9 @@ POW_TTL_S = 600
 
 REGISTER_QUOTA = DailyQuota(3)                       # neue Konten pro IP und Tag
 LOGIN_LIMIT = SlidingWindowLimiter(10, 900, 900)     # pro IP
-LOGIN_NAME_LIMIT = SlidingWindowLimiter(10, 900, 900)  # pro Kontoname
+LOGIN_NAME_LIMIT = SlidingWindowLimiter(10, 900, 900)  # pro Kontoname und /64-Netz
+LOGIN_NAME_GLOBAL = SlidingWindowLimiter(200, 900, 900) # pro Kontoname insgesamt (Fund 5:
+                                                        # fremde Konten nicht sperrbar)
 LINK_LIMIT = SlidingWindowLimiter(10, 900, 900)
 CHALLENGE_LIMIT = SlidingWindowLimiter(30, 3600, 3600)
 ACTION_LIMIT = SlidingWindowLimiter(60, 600, 600)    # sonstige POSTs pro IP
@@ -584,11 +586,11 @@ class Handler(BaseHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path.startswith("/internal/"):
-            if not self.is_direct_local():
+            if not self.is_internal_caller():
                 return self.send_text(404, "Nicht gefunden.")
             return self.internal_get(path, parse_qs(parsed.query))
         if path == "/account/api/challenge":
-            ok, wait = CHALLENGE_LIMIT.check(self.client_ip())
+            ok, wait = CHALLENGE_LIMIT.check(self.client_key())
             if not ok:
                 return self.send_too_many(wait)
             return self.send_json(200, make_challenge(), {"Cache-Control": "no-store"})
@@ -609,7 +611,7 @@ class Handler(BaseHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path.startswith("/internal/"):
-            if not self.is_direct_local():
+            if not self.is_internal_caller():
                 return self.send_text(404, "Nicht gefunden.")
             body = self.read_json(256 * 1024)
             if body is None:
@@ -643,7 +645,7 @@ class Handler(BaseHandler):
             return self.send_text(404, "Nicht gefunden.")
         if path not in ("/account/api/register", "/account/api/login",
                         "/account/api/link/redeem"):
-            ok, wait = ACTION_LIMIT.check(self.client_ip())
+            ok, wait = ACTION_LIMIT.check(self.client_key())
             if not ok:
                 return self.send_too_many(wait)
         fn(body)
@@ -656,7 +658,7 @@ class Handler(BaseHandler):
         if not check_pow(body.get("challenge"), body.get("nonce")):
             return self.send_json(400, {"error": "Die Prüfung ist abgelaufen. "
                                                  "Bitte erneut versuchen.", "code": "pow"})
-        ok, _ = REGISTER_QUOTA.consume(self.client_ip())
+        ok, _ = REGISTER_QUOTA.consume(self.client_key())
         if not ok:
             self.rlog("register: Tageslimit")
             return self.send_json(429, {"error": "Von dieser Verbindung wurden heute "
@@ -686,14 +688,16 @@ class Handler(BaseHandler):
 
     # --- Anmelden -----------------------------------------------------------
     def handle_login(self, body):
-        ok, wait = LOGIN_LIMIT.check(self.client_ip())
+        ok, wait = LOGIN_LIMIT.check(self.client_key())
         if not ok:
             return self.send_too_many(wait, "Anmeldeversuche")
         name = normalize_name(body.get("name"))
         raw = normalize_key(body.get("key"))
         fail = {"error": "Name oder Schlüssel stimmt nicht."}
         if name:
-            ok, wait = LOGIN_NAME_LIMIT.check(name.lower())
+            ok, wait = LOGIN_NAME_LIMIT.check(f"{name.lower()}|{self.client_key()}")
+            if ok:
+                ok, wait = LOGIN_NAME_GLOBAL.check(name.lower())
             if not ok:
                 return self.send_too_many(wait, "Anmeldeversuche")
         if not name or not raw:
@@ -776,7 +780,7 @@ class Handler(BaseHandler):
                              "expires_in": LINK_CODE_MINUTES * 60})
 
     def handle_link_redeem(self, body):
-        ok, wait = LINK_LIMIT.check(self.client_ip())
+        ok, wait = LINK_LIMIT.check(self.client_key())
         if not ok:
             return self.send_too_many(wait, "Versuche")
         raw = normalize_code(body.get("code"))
@@ -924,6 +928,7 @@ class Handler(BaseHandler):
     def internal_post(self, path, body):
         fn = {
             "/internal/upload-begin": self.int_upload_begin,
+            "/internal/session-check": self.int_session_check,
             "/internal/tour-event": self.int_tour_event,
             "/internal/may-auto-publish": self.int_may_auto,
             "/internal/set-status": self.int_set_status,
@@ -937,6 +942,18 @@ class Handler(BaseHandler):
         if not fn:
             return self.send_text(404, "Nicht gefunden.")
         fn(body)
+
+    def int_session_check(self, body):
+        """tours-upload fragt vor dem Lesen der Datei: gültige Sitzung?"""
+        s, a = session_for_token(body.get("token"))
+        if not s:
+            return self.send_json(200, {"ok": False, "code": "login",
+                                        "error": "Zum Hochladen anmelden."})
+        if a["status"] == "blocked":
+            return self.send_json(200, {"ok": False, "code": "blocked",
+                                        "error": "Dieses Konto ist gesperrt."})
+        return self.send_json(200, {"ok": True, "account_id": a["id"],
+                                    "established": a["status"] == "established"})
 
     def int_upload_begin(self, body):
         """tours-upload fragt: Wer lädt hoch, welche Tour-ID, sofort

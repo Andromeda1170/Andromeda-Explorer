@@ -755,7 +755,7 @@
      Scripts
      ============================================================ -->
 <script src="scripts/andromap.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="scripts/vendor/jszip.min.js"></script>
 
 <!-- Shared Scripts (Reihenfolge beachten) -->
 <script src="scripts/config.js"></script>
@@ -788,7 +788,7 @@ const {
   migrateRoute, fmtPlaceSequence, fmtRegionList, fmtCountryList, renderMarkdown,
 } = AndromedaTour;
 const ACTIVITY_LABELS = {
-  hiking: "Wanderung", cycling: "Radtour", running: "Lauf", skiing: "Skitour",
+  hiking: "Wanderung", cycling: "Radtour", running: "Lauf",
 };
 
 const ARROW_SIZE = 24;
@@ -2841,10 +2841,18 @@ async function tryLoadFromSrc() {
   const params = new URLSearchParams(window.location.search);
   const src = params.get("src");
   if (!src) return false;
+  // Nur eigene Pfade (Prüfung im Admin, veröffentlichte Touren), keine fremden Adressen
+  let srcUrl = null;
+  try { srcUrl = new URL(src, location.href); } catch (e) { srcUrl = null; }
+  if (!srcUrl || srcUrl.origin !== location.origin
+      || !/^\/(admin\/api\/(pending|staging|published|version)\/|tourpack\/)/.test(srcUrl.pathname)) {
+    toast("Diese Adresse lässt sich hier nicht öffnen.", "error");
+    return false;
+  }
 
   showLoading("TourPack wird geladen …");
   try {
-    const res = await fetch(src, { credentials: "same-origin" });
+    const res = await fetch(srcUrl.href, { credentials: "same-origin" });
     if (!res.ok) throw new Error("HTTP " + res.status);
 
     let fileName = "tourpack.tourpack";

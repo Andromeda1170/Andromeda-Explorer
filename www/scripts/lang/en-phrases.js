@@ -755,6 +755,7 @@ AndromedaI18n.addPhrases("en", {
   "TourPack hochgeladen.": "TourPack uploaded.",
   "TourPack hochladen": "Upload TourPack",
   "TourPack konnte nicht geladen werden.": "TourPack could not be loaded.",
+  "Diese Adresse lässt sich hier nicht öffnen.": "This address cannot be opened here.",
   "TourPack oder GPX hier loslassen": "Drop TourPack or GPX here",
   "TourPack veröffentlichen": "Publish a TourPack",
   "TourPack veröffentlichen · Andromeda-Explorer": "Publish a TourPack · Andromeda-Explorer",

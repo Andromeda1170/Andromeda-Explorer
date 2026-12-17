@@ -14,8 +14,16 @@ andromeda-explorer.com {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		# nicht in fremde Seiten einbettbar
+		X-Frame-Options "SAMEORIGIN"
+		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
 		-Server
 	}
+
+	# Tourseiten und Tourliste sind aus hochgeladenen Daten erzeugt:
+	# strenge Content-Security-Policy, kein Skript außer eigenen Dateien
+	@tourpages path /tourpack/* /touren /touren/*
+	header @tourpages Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
 
 	# --- geo-gateway: Routing, Ortssuche, POIs ------------------------
 	@geo path /brouter /profile/* /nominatim/* /overpass
@@ -46,6 +54,14 @@ andromeda-explorer.com {
 	}
 
 	# --- tours-admin --------------------------------------------------
+	# Optional zusätzlich auf bekannte Adressen beschränken (Fund 12),
+	# etwa das IPv6-Präfix des eigenen Anschlusses (Platzhalter unten
+	# ersetzen, dann die vier Zeilen einkommentieren)
+	#@admin_fremd {
+	#	path /admin*
+	#	not remote_ip 2001:db8:1234::/48
+	#}
+	#respond @admin_fremd 404
 	handle /admin* {
 		request_body {
 			max_size 106MB

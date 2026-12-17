@@ -20,14 +20,17 @@ tours/inbox/<job>.tourpack mit einem Auftragszettel in tours/jobs/.
 Erst wenn der Admin „Aufbereiten“ wählt, verarbeitet tours-sanitizer
 die Datei.
 
-Schutz: 20 Uploads pro Stunde und Konto, 30 pro Stunde und IP,
-max. 30 MB pro Datei, max. 1 GB im Eingang insgesamt.
+Schutz: 20 Uploads pro Stunde und Konto, 30 pro Stunde und IP (/64),
+max. 30 MB pro Datei, max. 1 GB im Eingang insgesamt, wartende Uploads
+je Konto höchstens 100 MB (neue Konten 60 MB), höchstens 4 Uploads
+gleichzeitig. Die Sitzung wird geprüft, bevor die Datei gelesen wird.
 
 Schreibt nur: Paths.inbox, Paths.jobs.
 """
 
 import json
 import threading
+import tourpack_rules
 import time
 import uuid
 from pathlib import PurePosixPath
@@ -43,6 +46,10 @@ log = make_logger("tours-upload")
 
 MAX_FILE_BYTES = 30 * 1024 * 1024
 MAX_INBOX_BYTES = 1024 * 1024 * 1024
+MAX_ACCOUNT_PENDING = 100 * 1024 * 1024        # wartende Uploads je Konto (Fund 7)
+MAX_ACCOUNT_PENDING_NEW = 60 * 1024 * 1024
+MAX_PARALLEL = 4                               # gleichzeitige Uploads (Fund 6)
+_parallel = threading.BoundedSemaphore(MAX_PARALLEL)
 RATE = SlidingWindowLimiter(30, 3600, 3600)
 ACCOUNT_RATE = SlidingWindowLimiter(20, 3600, 3600)
 ACCOUNT_COOKIE = "andromeda_account"
@@ -58,6 +65,34 @@ def inbox_usage_bytes():
         except OSError:
             pass
     return total
+
+
+def account_pending_bytes(account_id):
+    """Größe der noch nicht erledigten Uploads eines Kontos im Eingang."""
+    total = 0
+    for jp in Paths.jobs.glob("*.json"):
+        try:
+            job = json.loads(jp.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(job, dict) and job.get("account_id") == account_id \
+                and job.get("status") in ("waiting", "requested", "processing"):
+            total += int(job.get("size") or 0)
+    return total
+
+
+def session_check(token):
+    """Sitzung prüfen, ohne eine Tour anzulegen. None = nicht erreichbar."""
+    try:
+        status, _, body = http_request(
+            f"http://127.0.0.1:{PORT_ACCOUNT}/internal/session-check",
+            data=json.dumps({"token": token}).encode(),
+            headers={"Content-Type": "application/json"}, method="POST", timeout=10)
+        data = json.loads(body or b"{}")
+        return data if status == 200 else None
+    except (OSError, ValueError) as e:
+        log(f"! tours-account nicht erreichbar: {e}")
+        return None
 
 
 def upload_begin(token, tour_id, title):
@@ -113,12 +148,12 @@ class Handler(BaseHandler):
         token = self.account_token()
         if not token:
             return self.send_json(401, {"error": "Zum Hochladen anmelden.", "code": "login"})
-        ok, wait = RATE.check(self.client_ip())
+        ok, wait = RATE.check(self.client_key())
         if not ok:
             return self.send_too_many(wait, "Uploads")
 
-        name = PurePosixPath(self.headers.get("X-Tourpack-Name", "").strip()
-                             .replace("\\", "/")).name
+        name = tourpack_rules.clean_name(PurePosixPath(self.headers.get("X-Tourpack-Name", "").strip()
+                                                       .replace("\\", "/")).name)
         if not name:
             return self.send_json(400, {"error": "Dateiname fehlt"})
         if not SAFE_FILENAME_RE.match(name):
@@ -129,7 +164,34 @@ class Handler(BaseHandler):
             length = 0
         if length <= 0 or length > MAX_FILE_BYTES:
             return self.send_json(413, {"error": "Datei zu groß. Maximal 30 MB."})
-        data = self.read_body(MAX_FILE_BYTES)
+
+        # Sitzung, Kontingent und Kontolimit prüfen, bevor 30 MB gelesen werden
+        chk = session_check(token)
+        if chk is None:
+            return self.send_json(503, {"error": "Hochladen ist gerade nicht möglich. "
+                                                 "Bitte später erneut versuchen."})
+        if not chk.get("ok"):
+            self.close_connection = True
+            status = 403 if chk.get("code") == "blocked" else 401
+            return self.send_json(status, {"error": chk.get("error") or "Zum Hochladen anmelden.",
+                                           "code": chk.get("code") or "login"})
+        ok, wait = ACCOUNT_RATE.check(chk["account_id"])
+        if not ok:
+            self.close_connection = True
+            return self.send_too_many(wait, "Uploads")
+        limit = MAX_ACCOUNT_PENDING if chk.get("established") else MAX_ACCOUNT_PENDING_NEW
+        if account_pending_bytes(chk["account_id"]) + length > limit:
+            self.close_connection = True
+            return self.send_json(429, {"error": "Zu viele Uploads warten noch auf die Prüfung. "
+                                                 "Bitte später erneut versuchen."})
+        if not _parallel.acquire(blocking=False):
+            self.close_connection = True
+            return self.send_json(503, {"error": "Gerade laufen viele Uploads. Bitte gleich erneut versuchen."},
+                                  {"Retry-After": "10"})
+        try:
+            data = self.read_body(MAX_FILE_BYTES)
+        finally:
+            _parallel.release()
         if data is None:
             return self.send_json(400, {"error": "Konnte Datei nicht lesen"})
 
@@ -152,10 +214,6 @@ class Handler(BaseHandler):
             return self.send_json(status, {"error": acc.get("error") or "Zum Hochladen anmelden.",
                                            "code": acc.get("code") or "login"})
         account = acc["account"]
-        ok, wait = ACCOUNT_RATE.check(account["id"])
-        if not ok:
-            tour_event(acc["tour_id"], "job-removed")
-            return self.send_too_many(wait, "Uploads")
 
         job_id = uuid.uuid4().hex
         src = Paths.inbox / f"{job_id}.tourpack"
