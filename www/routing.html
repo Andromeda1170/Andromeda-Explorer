@@ -290,8 +290,8 @@
               <select id="optSacLimit">
                 <option value="0">T0: nur einfachste Wege</option>
                 <option value="1">T1: Wandern</option>
-                <option value="2">T2: Bergwandern</option>
-                <option value="3" selected>T3: anspruchsvolles Bergwandern</option>
+                <option value="2" selected>T2: Bergwandern</option>
+                <option value="3">T3: anspruchsvolles Bergwandern</option>
                 <option value="4">T4: Alpinwandern</option>
                 <option value="5">T5: anspruchsvolles Alpinwandern</option>
                 <option value="6">T6: schwieriges Alpinwandern</option>
@@ -884,7 +884,7 @@ function renderReadOnlyInfo() {
       params.push(["Möglichst schnell am Ziel", "ja"]);
   } else {
     const sacLimit = $("optSacLimit").value;
-    if (sacLimit !== "3")
+    if (sacLimit !== "2")
       params.push(["Max. Schwierigkeit", "T" + sacLimit]);
     const sacPref = $("optSacPreferred").value;
     if (sacPref !== "1")

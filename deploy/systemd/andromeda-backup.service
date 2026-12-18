@@ -1,0 +1,18 @@
+[Unit]
+Description=Andromeda nächtlicher Schnappschuss (Touren, Konten, Statistik)
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/andromeda/andromeda.env
+ExecStart=/bin/bash /opt/andromeda/app/deploy/backup.sh
+Nice=15
+IOSchedulingClass=idle
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes

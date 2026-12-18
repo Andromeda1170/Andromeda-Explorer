@@ -1,5 +1,5 @@
 /* Englisch für die App: deutscher Text → Übersetzung (siehe www/scripts/i18n.js).
- * {0}, {1}: Platzhalter; {0:t} = Text am Satzanfang. Erzeugt aus /tmp/i18n/tr. */
+ * {0}, {1}: Platzhalter; {0:t} = Text am Satzanfang. Neue Einträge direkt hier ergänzen. */
 window.AndromedaI18n.addPhrases("en", {
  "Aufzeichnen": "Record",
  "Norden oben": "North up",
@@ -1585,5 +1585,6 @@ window.AndromedaI18n.addPhrases("en", {
  "Regional": "Regional",
  "National": "National",
  "Keine Wege in dieser Auswahl.": "No routes in this selection.",
- "{0}, die nähesten zur Kartenmitte": "{0}, nearest to the map centre"
+ "{0}, die nähesten zur Kartenmitte": "{0}, nearest to the map centre",
+ "Die Anzeige wurde nach einem Fehler der Darstellung neu geladen.": "The view was reloaded after a rendering error."
 });

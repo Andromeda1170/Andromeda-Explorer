@@ -46,6 +46,7 @@ installation.
                    │                                                                          │
                    │  brouter-updater :8084 keeps the routing segments current                │
                    │  map-import / map-manifest publish uploaded map packages                 │
+                   │  site-stats :8091 counts requests from the Caddy access log              │
                    └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -61,15 +62,16 @@ account checks (`/internal/*`) are accepted only from local callers.
 | Service | Port | Purpose |
 |---|---|---|
 | geo-gateway | 8080 | Forwards route requests to BRouter through a fair queue: never more concurrent requests than BRouter threads, one slot reserved for short routes, abandoned requests discarded. `POST /profile/prepare` creates a temporary profile copy with validated parameters, removed after 30 minutes. Proxies Nominatim (`/search`, `/reverse`) and Overpass with per-IP limits, global pacing, daily quotas and an SQLite cache. |
-| brouter-updater | 8084 | Checks the installed `.rd5` files weekly with `If-Modified-Since`, downloads only changed files, replaces them atomically while BRouter is idle and requests a restart. Local only. |
+| brouter-updater | 8084 | Checks the installed `.rd5` files weekly with `If-Modified-Since`, downloads only changed files, replaces them atomically while BRouter is idle and requests a restart. Registers and removes tiles on request of tours-admin and publishes the list of tiles as `/maps/segments4/index.json`. Local only. |
 | tours-api | 8081 | Indexes the published tours and answers searches. Serves tour files, thumbnails, simplified preview lines for map views (`/lines`), static tour pages, the tour list and the sitemap. Read-only access to published tours. |
 | tours-account | 8086 | Accounts, sessions and device linking, stored in SQLite. |
 | tours-upload | 8083 | Upload for signed-in accounts. Checks only the structure (ZIP, permitted entries, sizes, mimetype, manifest, route) and never decodes an image. Limits: 30 MB per file, 1 GB in the inbox. Assigns the tour ID or confirms ownership in case of an update. |
 | tours-sanitizer | none | Runs without network access. Re-serialises every JSON file, checks the Markdown, decodes, rotates, scales and re-encodes every image without metadata. |
-| tours-admin | 8082 | Administration: review, publication, rejection, suspension of accounts, rollback over five versions, trash with a retention of 30 days, automatic publication for established accounts. |
+| tours-admin | 8082 | Administration: review, publication, rejection, suspension of accounts, rollback over five versions, trash with a retention of 30 days, automatic publication for established accounts, statistics, abuse overview, download of several tours as one ZIP, selection of routing tiles on a map. |
 | BRouter | 17777 | Routing engine (Java). |
 | map-packager | none | `map-import` verifies and publishes uploaded map packages, `map-manifest` rewrites the catalogue when routing segments change. |
 | map-guard | 8085 | Caddy `forward_auth` for `/maps/*`: at most 40 GB per client in 24 hours and 240 requests in 10 minutes. |
+| site-stats | 8087, 8091 | Receives the access log of Caddy on 8091 and keeps daily counters (pages, visitors, referring domains, device class, downloads, use of the services) and abuse counters per truncated network (IPv4 /24, IPv6 /48, 14 days). No IP address and no visitor checksum is written to disk. Queries on 8087 for tours-admin. |
 
 ## Accounts
 
@@ -120,6 +122,7 @@ The design assumes that the source code is public and known to an attacker.
   | tours-sanitizer | andromeda-sanitizer | `tours/inbox/`, `jobs/`, `staging/` | none (`PrivateNetwork`) |
   | tours-admin | andromeda-admin | `tours/*` | localhost |
   | map-import, map-guard | andromeda-maps, andromeda-guard | `maps/`, own state | localhost |
+  | site-stats | andromeda-stats | `site-stats/` | localhost |
 
 - **systemd hardening** of every unit: `NoNewPrivileges`, empty capability
   set, `PrivateTmp`, `PrivateDevices`, `ProtectHome`, kernel and cgroup
@@ -242,7 +245,8 @@ the full request path, so `handle` is used throughout, not `handle_path`.
 
 ```bash
 sudo systemctl enable --now brouter brouter-restart.path geo-gateway brouter-updater \
-     tours-api tours-account tours-upload tours-sanitizer tours-admin map-guard
+     tours-api tours-account tours-upload tours-sanitizer tours-admin map-guard \
+     site-stats andromeda-backup.timer
 ```
 
 ## Configuration
@@ -273,8 +277,15 @@ current by brouter-updater from then on:
 
 ```bash
 python3 /opt/andromeda/app/services/brouter-updater.py register E15_N45
+python3 /opt/andromeda/app/services/brouter-updater.py unregister E15_N45
 python3 /opt/andromeda/app/services/brouter-updater.py status
 ```
+
+The same is possible on the map in the admin tab "Karten". Removed files are
+moved to `brouter/segments4_backup/`. The restart of BRouter also starts
+`map-manifest`, which deletes the map packages of removed tiles and rewrites
+the catalogue. The map builder reads `/maps/segments4/index.json` to learn
+which tiles to build.
 
 After replacing files, the updater writes `brouter/restart-request`, the path
 unit `brouter-restart.path` then restarts BRouter at most four times per hour.
@@ -312,10 +323,32 @@ the content of `/var/lib/andromeda/tours-api` while the service is stopped
 causes index, thumbnails and pages to be rebuilt.
 
 **Backups.** Only the administrator login (`/etc/andromeda/`), the published
-tours (`/var/lib/andromeda/tours/published/`) and the accounts
-(`/var/lib/andromeda/accounts/`) are irreplaceable. Indexes, thumbnails, caches
-and segments are recreated automatically. After a restore, `setup.sh`
-corrects owners and modes.
+tours (`/var/lib/andromeda/tours/published/`), the replaced versions, the
+accounts (`/var/lib/andromeda/accounts/`) and the statistics are
+irreplaceable. Indexes, thumbnails, caches and segments are recreated
+automatically. `andromeda-backup.timer` runs `deploy/backup.sh` every night:
+snapshots in `/var/backups/andromeda/<date>/` with hard links to the previous
+snapshot for unchanged files, consistent SQLite copies, `andromeda.env` and
+the Caddyfile. 14 daily snapshots and the first snapshot of each of the last
+12 months are kept. The snapshots are on the same disk, a copy to another
+machine is made with
+
+```bash
+rsync -aH --delete <user>@<server>:/var/backups/andromeda/ <local directory>/
+```
+
+with an account that may read `/var/backups/andromeda` (root only by
+default). After a restore, `setup.sh` corrects owners and modes.
+
+**Access log and statistics.** Caddy writes the access log with truncated
+addresses to `/var/log/caddy/andromeda-access.log` (14 days) and sends the same
+lines to site-stats. Thresholds for abuse hints can be overridden in
+`/etc/andromeda/site-stats.json` (root, mode 644), for example
+`{"notfound": {"n": 50}, "limit": {"n": 30}}`. The access log port 8091 accepts
+lines from every local process, a local account could therefore distort the
+counters but not read anything. `caddy validate` has to run as user `caddy`,
+otherwise it creates the log file owned by root and the following reload
+fails.
 
 **Diagnosis.** Most faults are visible in `journalctl -u <service>`.
 "Permission denied" usually indicates lost ownership and is corrected by
@@ -350,12 +383,14 @@ python3 services/geo-gateway.py      # requires BRouter on 127.0.0.1:17777 for r
 | `/opt/andromeda/www` | administrating user | 755 | rsync | Caddy |
 | `/etc/andromeda/andromeda.env` | root : root | 644 | | all services |
 | `/etc/andromeda/admin.json` | root : andromeda-admin | 640 | admin-init.sh | tours-admin |
-| `/etc/andromeda/internal.key` | root : andromeda-internal | 640 | setup.sh | tours-account, tours-upload, tours-admin, tours-api |
+| `/etc/andromeda/internal.key` | root : andromeda-internal | 640 | setup.sh | tours-account, tours-upload, tours-admin, tours-api, site-stats |
 | `/var/lib/andromeda/tours/inbox`, `jobs` | andromeda-upload : andromeda-pipeline | 2770 | upload, sanitizer, admin | sanitizer, admin |
 | `/var/lib/andromeda/tours/staging` | andromeda-sanitizer : andromeda-pipeline | 2770 | sanitizer, admin | admin |
 | `/var/lib/andromeda/tours/published` | andromeda-admin : andromeda-tours | 2750 | admin | tours-api |
 | `/var/lib/andromeda/tours-api` | andromeda-tours | 750 | tours-api | |
 | `/var/lib/andromeda/geo-cache` | andromeda-geo | 750 | geo-gateway | |
+| `/var/lib/andromeda/site-stats` | andromeda-stats | 700 | site-stats | |
+| `/var/backups/andromeda` | root | 700 | backup.sh | |
 | `/var/lib/andromeda/brouter` | brouter | 755 | brouter-updater | BRouter |
 | `/var/lib/andromeda/brouter/profiles2` | andromeda-geo : brouter | 2750 | geo-gateway | BRouter |
 
@@ -373,4 +408,6 @@ the directory and remain readable for the next service in the chain.
 | 8084 | brouter-updater (not exposed) |
 | 8085 | map-guard (Caddy forward_auth only) |
 | 8086 | tours-account |
+| 8087 | site-stats (queries) |
+| 8091 | site-stats (access log from Caddy) |
 | 17777 | BRouter |

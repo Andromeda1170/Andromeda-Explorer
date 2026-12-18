@@ -179,7 +179,25 @@ CREATE TABLE IF NOT EXISTS tours (
 );
 CREATE INDEX IF NOT EXISTS sessions_account ON sessions(account_id);
 CREATE INDEX IF NOT EXISTS tours_account ON tours(account_id);
+-- Verlauf je Tour (bleibt nach dem Löschen der Tour, fällt mit dem Konto)
+CREATE TABLE IF NOT EXISTS tour_events (
+    id          INTEGER PRIMARY KEY,
+    at          REAL NOT NULL,
+    tour_id     TEXT NOT NULL,
+    account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    event       TEXT NOT NULL,                  -- upload | published | rejected | removed | deleted
+    mode        TEXT NOT NULL DEFAULT '',       -- new | update (upload, published)
+    bytes       INTEGER NOT NULL DEFAULT 0,     -- Größe des Uploads bzw. der Fassung
+    images      INTEGER NOT NULL DEFAULT 0,
+    distance_m  REAL NOT NULL DEFAULT 0,
+    title       TEXT NOT NULL DEFAULT '',
+    reason      TEXT NOT NULL DEFAULT ''        -- Grund (rejected), kurz
+);
+CREATE INDEX IF NOT EXISTS tour_events_account ON tour_events(account_id, at);
+CREATE INDEX IF NOT EXISTS tour_events_tour ON tour_events(tour_id, at);
+CREATE INDEX IF NOT EXISTS tour_events_at ON tour_events(at);
 """
+SCHEMA_VERSION = 3          # 2: tour_events (mit Übernahme der bestehenden Touren), 3: reason
 
 
 def db():
@@ -190,7 +208,49 @@ def db():
         _db.execute("PRAGMA foreign_keys = ON")
         _db.execute("PRAGMA journal_mode = WAL")
         _db.executescript(SCHEMA)
+        version = _db.execute("PRAGMA user_version").fetchone()[0]
+        if version < 2:
+            _backfill_events(_db)
+        if version < 3:
+            cols = {r["name"] for r in _db.execute("PRAGMA table_info(tour_events)")}
+            if "reason" not in cols:
+                _db.execute("ALTER TABLE tour_events ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
+        if version < SCHEMA_VERSION:
+            _db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     return _db
+
+
+def _backfill_events(conn):
+    """Bestehende Touren bekommen einmalig ein Upload- und ein
+    Veröffentlichungs-Ereignis, damit die Verläufe nicht leer beginnen."""
+    if conn.execute("SELECT 1 FROM tour_events LIMIT 1").fetchone():
+        return
+    conn.execute("BEGIN")
+    for t in conn.execute("SELECT * FROM tours").fetchall():
+        conn.execute("INSERT INTO tour_events (at, tour_id, account_id, event, mode, title)"
+                     " VALUES (?,?,?,?,?,?)", (t["created"], t["id"], t["account_id"], "upload", "new", t["title"]))
+        if t["first_published"]:
+            conn.execute("INSERT INTO tour_events (at, tour_id, account_id, event, mode, title)"
+                         " VALUES (?,?,?,?,?,?)", (t["first_published"], t["id"], t["account_id"],
+                                                   "published", "new", t["title"]))
+    conn.execute("COMMIT")
+
+
+def _int(v, lo=0, hi=10**12):
+    try:
+        return max(lo, min(hi, int(v)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def log_event(conn, tour_id, account_id, event, mode="", bytes_=0, images=0, distance_m=0.0, title="",
+              reason=""):
+    conn.execute("INSERT INTO tour_events (at, tour_id, account_id, event, mode, bytes, images,"
+                 " distance_m, title, reason) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                 (time.time(), tour_id, account_id, event, mode if mode in ("new", "update") else "",
+                  _int(bytes_), _int(images, 0, 10000),
+                  float(distance_m) if isinstance(distance_m, (int, float)) and 0 <= distance_m < 1e8 else 0.0,
+                  str(title or "")[:200], str(reason or "")[:200]))
 
 
 def q(sql, args=()):
@@ -468,6 +528,47 @@ def me_payload(account, session):
         "tours": tour_rows(account["id"]),
         "devices": session_rows(account["id"], session["id"]),
     }
+
+
+REJECTED_ALERT_PER_DAY = 5   # Hinweis im Admin ab so vielen Ablehnungen je Konto und Tag
+
+
+def tour_stats():
+    """Kennzahlen für den Admin: Wochenverlauf, je Tour, je Konto."""
+    weeks = {}
+    for r in q("SELECT event, CAST((at + 3*86400) / 604800 AS INTEGER) AS w, COUNT(*) AS n"
+               " FROM tour_events GROUP BY event, w"):
+        weeks.setdefault(r["w"], {})[r["event"]] = r["n"]
+    weekly = [{"week_start": w * 604800 - 3 * 86400, **v} for w, v in sorted(weeks.items())]
+    tours = [dict(r) for r in q(
+        "SELECT e.tour_id AS id, MAX(e.title) AS title, a.name AS account, a.id AS account_id,"
+        " MIN(CASE WHEN e.event = 'upload' THEN e.at END) AS first_upload,"
+        " MAX(CASE WHEN e.event IN ('upload','published') THEN e.at END) AS last_change,"
+        " SUM(e.event = 'upload') AS uploads, SUM(e.event = 'published') AS publications,"
+        " SUM(e.event = 'rejected') AS rejections, MAX(e.event = 'deleted') AS deleted,"
+        " t.published AS published, t.pending AS pending, t.rejected AS rejected"
+        " FROM tour_events e JOIN accounts a ON a.id = e.account_id"
+        " LEFT JOIN tours t ON t.id = e.tour_id"
+        " GROUP BY e.tour_id ORDER BY last_change DESC")]
+    accounts = [dict(r) for r in q(
+        "SELECT a.id, a.name, a.status, a.created, a.last_seen,"
+        " (SELECT COUNT(*) FROM tours t WHERE t.account_id = a.id AND t.published = 1) AS published,"
+        " (SELECT COUNT(*) FROM tours t WHERE t.account_id = a.id AND t.pending > 0) AS pending,"
+        " (SELECT COUNT(*) FROM tours t WHERE t.account_id = a.id AND t.rejected = 1) AS rejected,"
+        " (SELECT COUNT(*) FROM tour_events e WHERE e.account_id = a.id AND e.event = 'upload') AS uploads,"
+        " (SELECT COALESCE(SUM(bytes), 0) FROM tour_events e WHERE e.account_id = a.id"
+        "  AND e.event = 'upload') AS upload_bytes,"
+        " (SELECT MAX(at) FROM tour_events e WHERE e.account_id = a.id AND e.event = 'upload') AS last_upload"
+        " FROM accounts a ORDER BY a.last_seen DESC")]
+    # Auffälligkeit: viele abgelehnte Uploads eines Kontos an einem Tag (14 Tage)
+    since = time.time() - 14 * 86400
+    upload_alerts = [dict(r) for r in q(
+        "SELECT e.account_id, a.name, CAST(e.at / 86400 AS INTEGER) * 86400 AS day, COUNT(*) AS n"
+        " FROM tour_events e JOIN accounts a ON a.id = e.account_id"
+        " WHERE e.event = 'rejected' AND e.at >= ? GROUP BY e.account_id, day"
+        " HAVING n >= ? ORDER BY day DESC", (since, REJECTED_ALERT_PER_DAY))]
+    return {"weekly": weekly, "tours": tours, "accounts": accounts,
+            "upload_alerts": upload_alerts, "upload_alert_threshold": REJECTED_ALERT_PER_DAY}
 
 
 def admin_account_row(a):
@@ -922,7 +1023,12 @@ class Handler(BaseHandler):
                 r = q1("SELECT first_published FROM tours WHERE id = ?", (t["id"],))
                 t["first_published"] = r["first_published"] if r else None
             data["device_list"] = session_rows(aid)
+            data["events"] = [dict(r) for r in q(
+                "SELECT at, tour_id, event, mode, bytes, images, distance_m, title, reason FROM tour_events"
+                " WHERE account_id = ? ORDER BY at DESC LIMIT 300", (aid,))]
             return self.send_json(200, data)
+        if path == "/internal/stats":
+            return self.send_json(200, tour_stats())
         self.send_text(404, "Nicht gefunden.")
 
     def internal_post(self, path, body):
@@ -982,6 +1088,7 @@ class Handler(BaseHandler):
             conn.execute("UPDATE tours SET pending = pending + 1, rejected = 0, updated = ?,"
                          " title = CASE WHEN ? != '' THEN ? ELSE title END WHERE id = ?",
                          (now, title, title, tour_id))
+            log_event(conn, tour_id, a["id"], "upload", mode, body.get("size"), title=title)
             return mode, tour_id
 
         mode, tour_id = tx(work)
@@ -1010,6 +1117,12 @@ class Handler(BaseHandler):
                 return False
             now = time.time()
             title = str(body.get("title") or "")[:200]
+            if event in ("published", "rejected", "deleted", "job-removed"):
+                log_event(conn, tour_id, row["account_id"],
+                          "removed" if event == "job-removed" else event,
+                          body.get("mode") or "", body.get("bytes"), body.get("images"),
+                          body.get("distance_m") or 0.0, title or row["title"],
+                          body.get("reason") if event == "rejected" else "")
             if event == "published":
                 conn.execute(
                     "UPDATE tours SET published = 1, pending = MAX(pending - 1, 0),"

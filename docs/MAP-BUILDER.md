@@ -32,6 +32,8 @@ rsync → E15_N45.ready.json (last)        ──►  map-import.path starts map
 - **Tiles at the border of the region** are completed from the Geofabrik
   extracts of the neighbouring regions, downloaded at most once a month.
 - Only tiles whose routing segment is registered on the server are built.
+  The list comes from `/maps/segments4/index.json` (one request per run).
+  Tiles are registered on the map in the admin tab "Karten",
   `map-builder.py tiles` lists missing registrations.
 
 ## Setup

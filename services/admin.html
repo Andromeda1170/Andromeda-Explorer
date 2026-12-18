@@ -129,11 +129,6 @@
     border: 1px solid var(--border);
     flex-wrap: wrap;
   }
-  .tp-row.promoted {
-    border-color: var(--gold);
-    background: rgba(201,162,39,.06);
-  }
-  body.dark .tp-row.promoted { background: rgba(212,177,62,.08); }
   .tp-row .tp-info { flex: 1; min-width: 200px; }
   .tp-row .tp-title {
     font-size: 14px; font-weight: 700;
@@ -170,11 +165,6 @@
     background: var(--primary-soft);
     border-color: var(--primary);
     text-decoration: none;
-  }
-  .tp-row .tp-actions button.promoted {
-    background: var(--gold);
-    color: white;
-    border-color: var(--gold);
   }
   .tp-row .tp-actions button.danger {
     color: var(--danger);
@@ -384,6 +374,8 @@
     font-weight: 600; cursor: pointer;
   }
   .tp-toolbar button:hover { background: var(--primary-soft); }
+  .tp-toolbar button.danger { color: var(--danger); }
+  .tp-toolbar button:disabled { opacity: .45; cursor: default; background: var(--bg); }
   .tp-toolbar .result { font-size: 13px; color: var(--text-muted, #666); flex-basis: 100%; }
 
   .chip {
@@ -444,6 +436,42 @@
     .tp-row { flex-direction: column; align-items: stretch; }
     .tp-row .tp-actions { justify-content: flex-start; }
   }
+
+  /* --- Statistik, Auffälligkeiten, Karten ------------------------------ */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 18px 0; }
+  .kpi { background: var(--bg); border-radius: var(--radius-sm); padding: 10px 12px; }
+  .kpi .v { font-size: 20px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .kpi .l { font-size: 12px; color: var(--text-muted, #666); }
+  .chart { width: 100%; height: 180px; display: block; margin: 4px 0 6px 0; }
+  .chart .ax { stroke: var(--border); stroke-width: 1; }
+  .chart text { fill: var(--text-muted, #666); font-size: 10px; font-family: inherit; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted, #666); margin-bottom: 14px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .stat-grid h4, .admin-card h4 { margin: 16px 0 6px 0; font-size: 14px; }
+  .dlg-table td.num, .dlg-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+  .alert-banner { background: color-mix(in srgb, var(--warn) 14%, var(--panel)); border: 1px solid var(--warn);
+    color: var(--text); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 20px; cursor: pointer; font-size: 14px; }
+  .alert-banner b { color: var(--warn); }
+  .chip-warn { color: var(--warn); font-weight: 700; }
+  .btn-link { font-size: 13px; font-weight: 600; color: var(--primary); text-decoration: none; }
+  .btn-link:hover { text-decoration: underline; }
+  .tp-row .tp-check { align-self: center; width: 18px; height: 18px; margin: 0 4px 0 0; accent-color: var(--primary); }
+  .seg-map { width: 100%; height: auto; display: block; background: var(--bg); border-radius: var(--radius-sm); user-select: none; }
+  .seg-map .land { fill: var(--panel); stroke: var(--border); stroke-width: 0.6; }
+  .seg-map .cell { stroke: var(--border); stroke-width: 0.5; fill: transparent; cursor: pointer; }
+  .seg-map .cell.none { cursor: default; fill: transparent; stroke: transparent; }
+  .seg-map .cell.avail { fill: color-mix(in srgb, var(--primary) 5%, transparent); }
+  .seg-map .cell.avail:hover { fill: color-mix(in srgb, var(--primary) 18%, transparent); }
+  .seg-map .cell.reg { fill: color-mix(in srgb, var(--warn) 45%, transparent); }
+  .seg-map .cell.online { fill: color-mix(in srgb, var(--success) 50%, transparent); }
+  .seg-map .cell.sel { stroke: var(--primary); stroke-width: 2.2; }
+  .seg-map .cell.regout { fill: color-mix(in srgb, var(--text-muted, #888) 35%, transparent); }
+  .seg-map .region { fill: none; stroke: var(--text-muted, #888); stroke-width: 1.2; stroke-dasharray: 6 4; pointer-events: none; }
+  .dlg-table th.sortable { cursor: pointer; user-select: none; }
+  .dlg-table th.sortable:hover { color: var(--primary); }
+  .seg-map text { font-size: 7px; fill: var(--text-muted, #666); pointer-events: none; }
 </style>
 </head>
 <body class="admin">
@@ -459,7 +487,12 @@
     <button type="button" data-tab="tours" class="active">Touren</button>
     <button type="button" data-tab="accounts">Konten<span class="badge-count" id="accountsCount"></span></button>
     <button type="button" data-tab="trash">Papierkorb<span class="badge-count" id="trashCount"></span></button>
+    <button type="button" data-tab="stats">Statistik</button>
+    <button type="button" data-tab="abuse">Auffälligkeiten<span class="badge-count" id="abuseCount"></span></button>
+    <button type="button" data-tab="maps">Karten</button>
   </nav>
+
+  <div class="alert-banner hidden" id="alertBanner"></div>
 
   <!-- Ansicht: nicht konfiguriert -->
   <section class="admin-card hidden" id="viewNotConfigured">
@@ -572,7 +605,6 @@ sudo systemctl restart tours-admin</pre>
         <option value="all">Alle</option>
         <option value="own">Eigene (ohne Konto)</option>
         <option value="accounts">Von Konten</option>
-        <option value="promoted">Promoted</option>
         <option value="unindexed">Nicht indexiert</option>
       </select>
       <select id="tpSort" title="Sortierung">
@@ -584,6 +616,12 @@ sudo systemctl restart tours-admin</pre>
         <option value="owner">Nach Konto</option>
         <option value="activity">Nach Aktivität</option>
       </select>
+    </div>
+    <div class="tp-toolbar">
+      <button type="button" id="dlSelected" disabled>Auswahl herunterladen</button>
+      <button type="button" id="selectShown">Angezeigte auswählen</button>
+      <button type="button" id="selectNone" disabled>Auswahl aufheben</button>
+      <button type="button" id="dlAll">Alle herunterladen</button>
     </div>
     <div class="tp-list" id="tpList">
       <div class="admin-empty">Lade …</div>
@@ -625,6 +663,67 @@ sudo systemctl restart tours-admin</pre>
     <div class="tp-list" id="trashList"><div class="admin-empty">Lade …</div></div>
   </section>
 
+
+  <section class="admin-card hidden" id="viewStats">
+    <h2>Statistik</h2>
+    <p class="sub">Tageszähler ohne IP-Adressen (site-stats) und Ereignisse der Touren (Kontodienst).</p>
+    <div class="tp-toolbar">
+      <select id="statDays" title="Zeitraum">
+        <option value="30">Letzte 30 Tage</option>
+        <option value="90">Letzte 90 Tage</option>
+        <option value="365">Letztes Jahr</option>
+        <option value="0">Gesamter Zeitraum</option>
+      </select>
+      <button type="button" id="statReload">Aktualisieren</button>
+    </div>
+    <div id="statSite"><div class="admin-empty">Lade …</div></div>
+    <h3>Dienste</h3>
+    <div id="statServices"></div>
+    <h3>Touren und Uploads</h3>
+    <div id="statTours"><div class="admin-empty">Lade …</div></div>
+    <h3>Konten</h3>
+    <div id="statAccounts"></div>
+  </section>
+
+  <section class="admin-card hidden" id="viewAbuse">
+    <h2>Auffälligkeiten</h2>
+    <p class="sub">Zähler je gekürztem Netz (IPv4 /24, IPv6 /48) in 10-Minuten-Fenstern, 14 Tage lang. Danach bleibt nur die Tagessumme je Art. Hinweise entstehen bei festen Schwellwerten.</p>
+    <div class="tp-toolbar">
+      <select id="abuseDays" title="Zeitraum">
+        <option value="1">Letzte 24 Stunden</option>
+        <option value="7" selected>Letzte 7 Tage</option>
+        <option value="14">Letzte 14 Tage</option>
+      </select>
+      <button type="button" id="abuseReload">Aktualisieren</button>
+    </div>
+    <div id="abuseBody"><div class="admin-empty">Lade …</div></div>
+  </section>
+
+  <section class="admin-card hidden" id="viewMaps">
+    <h2>Karten und Routing-Segmente</h2>
+    <p class="sub">Kacheln zu 5 × 5 Grad. Ein Klick wählt eine Kachel aus oder ab. Neue Kacheln lädt der Server von brouter.de, das Kartenpaket baut danach der Kartenbau-Rechner. Entfernte Kacheln bleiben als Sicherung in segments4_backup.</p>
+    <div class="tp-toolbar">
+      <select id="mapView" title="Ausschnitt">
+        <option value="europe">Europa</option>
+        <option value="world">Welt</option>
+      </select>
+      <button type="button" id="mapAdd" disabled>Hinzufügen</button>
+      <button type="button" id="mapRemove" class="danger" disabled>Entfernen</button>
+      <button type="button" id="mapClear" disabled>Auswahl aufheben</button>
+      <button type="button" id="mapReload">Aktualisieren</button>
+    </div>
+    <div class="legend">
+      <span><i style="background:color-mix(in srgb, var(--success) 50%, transparent)"></i>Routing und Kartenpaket</span>
+      <span><i style="background:color-mix(in srgb, var(--warn) 45%, transparent)"></i>nur Routing (Kartenpaket fehlt)</span>
+      <span><i style="background:color-mix(in srgb, var(--text-muted, #888) 35%, transparent)"></i>nur Routing, außerhalb der Kartenbau-Region</span>
+      <span><i style="border:1px dashed var(--text-muted, #888)"></i>Kartenbau-Region (Vorgabe Europa)</span>
+      <span><i style="border:1px solid var(--border)"></i>bei brouter.de verfügbar</span>
+      <span><i style="border:2px solid var(--primary)"></i>ausgewählt</span>
+    </div>
+    <div id="mapStatus" class="muted" style="font-size:13px;margin-bottom:8px">Lade …</div>
+    <div id="mapWrap"></div>
+    <div id="mapSel" style="margin-top:10px"></div>
+  </section>
 </main>
 
 <dialog class="admin-dialog" id="dlg">
@@ -651,6 +750,11 @@ const state = {
   accFilter: "all",
   accSort: "new",
   accSearch: "",
+  selected: new Set(),
+  shown: [],
+  seg: null,
+  mapSel: new Set(),
+  mapView: "europe",
 };
 
 function $(id) { return document.getElementById(id); }
@@ -666,7 +770,8 @@ function show(viewId) {
   $("adminTabs").classList.toggle("hidden", hideLists);
   $("logoutBtn").classList.toggle("hidden", viewId !== "viewDashboard");
   if (hideLists) {
-    ["viewList", "viewQuarantine", "viewPending", "viewAccounts", "viewTrash"].forEach(id => {
+    ["viewList", "viewQuarantine", "viewPending", "viewAccounts", "viewTrash",
+     "viewStats", "viewAbuse", "viewMaps", "alertBanner"].forEach(id => {
       const el = $(id);
       if (el) el.classList.add("hidden");
     });
@@ -679,6 +784,9 @@ const TAB_VIEWS = {
   tours: ["viewDashboard", "viewQuarantine", "viewPending", "viewList"],
   accounts: ["viewAccounts"],
   trash: ["viewTrash"],
+  stats: ["viewStats"],
+  abuse: ["viewAbuse"],
+  maps: ["viewMaps"],
 };
 
 function applyTab() {
@@ -690,6 +798,10 @@ function applyTab() {
     b.classList.toggle("active", b.dataset.tab === tab));
   if (tab === "accounts") refreshAccounts();
   if (tab === "trash") refreshTrash();
+  if (tab === "stats") refreshStats();
+  if (tab === "abuse") refreshAbuse();
+  if (tab === "maps") refreshSegments();
+  renderAlertBanner();
 }
 
 let toastTimer = null;
@@ -1046,7 +1158,8 @@ function formatBytes(n) {
   if (n == null) return "—";
   if (n < 1024) return n + " B";
   if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
-  return (n / (1024 * 1024)).toFixed(1) + " MB";
+  if (n < 1024 ** 3) return (n / (1024 * 1024)).toFixed(1) + " MB";
+  return (n / 1024 ** 3).toFixed(1) + " GB";
 }
 
 function escapeHtml(s) {
@@ -1082,7 +1195,6 @@ function renderList() {
   let list = all.filter(tp => {
     if (mode === "own" && tp.owner) return false;
     if (mode === "accounts" && !tp.owner) return false;
-    if (mode === "promoted" && !tp.promoted) return false;
     if (mode === "unindexed" && tp.indexed) return false;
     if (!q) return true;
     const loc = tp.location || {};
@@ -1103,6 +1215,10 @@ function renderList() {
     activity: (a, b) => String(a.activity || "~").localeCompare(String(b.activity || "~")) || byTitle(a, b),
   };
   list = list.slice().sort(sorters[state.listSort] || sorters.new);
+  state.shown = list.map(tp => tp.id);
+  const ids = new Set(all.map(tp => tp.id));
+  for (const id of [...state.selected]) if (!ids.has(id)) state.selected.delete(id);
+  updateSelectionButtons();
 
   if (!all.length) {
     sub.textContent = "Noch keine TourPacks im Bestand.";
@@ -1124,7 +1240,18 @@ function renderList() {
   wrap.innerHTML = "";
   for (const tp of list) {
     const row = document.createElement("div");
-    row.className = "tp-row" + (tp.promoted ? " promoted" : "");
+    row.className = "tp-row";
+
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.className = "tp-check";
+    cb.title = "Für den Download auswählen";
+    cb.checked = state.selected.has(tp.id);
+    cb.onchange = () => {
+      if (cb.checked) state.selected.add(tp.id); else state.selected.delete(tp.id);
+      updateSelectionButtons();
+    };
+    row.appendChild(cb);
 
     const loc = tp.location || {};
     const place = loc.municipality || loc.place || loc.county || loc.region || "";
@@ -1159,12 +1286,6 @@ function renderList() {
     dlLink.textContent = "Download";
     actions.appendChild(dlLink);
 
-    const promoteBtn = document.createElement("button");
-    promoteBtn.textContent = tp.promoted ? "★ Promoted" : "☆ Promoten";
-    promoteBtn.className = tp.promoted ? "promoted" : "";
-    promoteBtn.onclick = () => togglePromote(tp, promoteBtn);
-    actions.appendChild(promoteBtn);
-
     if (tp.versions) {
       const vBtn = document.createElement("button");
       vBtn.textContent = "Fassungen";
@@ -1186,28 +1307,6 @@ function renderList() {
 
     row.appendChild(actions);
     wrap.appendChild(row);
-  }
-}
-
-async function togglePromote(tp, btn) {
-  btn.disabled = true;
-  try {
-    const want = !tp.promoted;
-    const r = await api("/promote", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: tp.id, promoted: want }),
-    });
-    if (!r.ok || !r.data || !r.data.ok) {
-      toast("Konnte Status nicht ändern.", "error");
-      return;
-    }
-    tp.promoted = r.data.promoted;
-    renderList();
-    toast(tp.promoted ? "Zur Promoted-Liste hinzugefügt." : "Aus Promoted-Liste entfernt.",
-          "success");
-  } finally {
-    btn.disabled = false;
   }
 }
 
@@ -1275,6 +1374,7 @@ async function doUpload(file) {
 }
 
 function refreshAllLists() {
+  refreshAlerts();
   refreshQuarantine();
   refreshPending();
   refreshList();
@@ -1487,6 +1587,7 @@ async function openAccount(id) {
     <div class="dlg-actions" style="margin-top:6px"><button id="noteSave">Notiz speichern</button></div>
 
     <h4>Touren (${a.tour_list.length})</h4>
+    ${a.published ? `<div class="dlg-actions" style="margin-bottom:6px"><a class="btn-link" href="${API}/download-many?account=${a.id}">Veröffentlichte Touren herunterladen (${a.published})</a></div>` : ""}
     ${a.tour_list.length ? `<table class="dlg-table"><tr><th>Titel</th><th>Zustand</th><th>Zuerst veröffentlicht</th><th>Fassungen</th></tr>
       ${a.tour_list.map(t => `<tr><td>${t.where === "published" ? '<a href="/tourpack-viewer.html?open=' + encodeURIComponent(t.id) + '" target="_blank" rel="noopener">' + escapeHtml(t.title || t.id) + "</a>" : escapeHtml(t.title || t.id)}</td>
         <td>${whereName(t)}</td><td>${formatDate(t.first_published)}</td><td>${t.versions || ""}</td></tr>`).join("")}
@@ -1498,6 +1599,13 @@ async function openAccount(id) {
         <td>${formatDate(d.created, true)}</td><td>${formatDate(d.last_seen, true)}</td>
         <td>${d.trusted ? "—" : "bis " + formatDate(d.trusted_from)}</td></tr>`).join("")}
       </table>` : '<p class="muted">Kein Gerät angemeldet.</p>'}
+
+    <h4>Verlauf (${(a.events || []).length})</h4>
+    ${(a.events || []).length ? `<div class="table-wrap" style="max-height:260px"><table class="dlg-table"><tr><th>Zeit</th><th>Ereignis</th><th>Tour</th><th class="num">Größe</th><th class="num">Bilder</th><th class="num">km</th></tr>
+      ${a.events.map(e => `<tr><td>${formatDate(e.at, true)}</td><td>${escapeHtml(eventName(e))}${e.reason ? `<br><span class="muted">${escapeHtml(e.reason)}</span>` : ""}</td>
+        <td>${escapeHtml(e.title || e.tour_id)}</td><td class="num">${e.bytes ? formatBytes(e.bytes) : ""}</td>
+        <td class="num">${e.images != null ? e.images : ""}</td><td class="num">${e.distance_m ? (e.distance_m / 1000).toFixed(1) : ""}</td></tr>`).join("")}
+      </table></div>` : '<p class="muted">Keine Ereignisse.</p>'}
 
     ${a.trash && a.trash.length ? `<h4>Im Papierkorb (${a.trash.length})</h4>
       <table class="dlg-table"><tr><th>Titel</th><th>Gelöscht</th><th>Grund</th></tr>
@@ -1629,6 +1737,445 @@ async function refreshTrash() {
 /* ============================================================
  * Events
  * ============================================================ */
+
+/* ============================================================
+ * Auswahl und Massendownload (Veröffentlicht)
+ * ============================================================ */
+const MAX_SELECTED_URL = 150;   // längere Listen: „Alle herunterladen“ oder je Konto
+
+function updateSelectionButtons() {
+  const n = state.selected.size;
+  $("dlSelected").disabled = n === 0;
+  $("dlSelected").textContent = n ? `Auswahl herunterladen (${n})` : "Auswahl herunterladen";
+  $("selectNone").disabled = n === 0;
+}
+
+function startDownload(query) {
+  const a = document.createElement("a");
+  a.href = API + "/download-many?" + query;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast("Download startet. Das ZIP wird beim Senden erzeugt.", "success");
+}
+
+function downloadSelected() {
+  const ids = [...state.selected];
+  if (!ids.length) return;
+  if (ids.length > MAX_SELECTED_URL) {
+    toast(`Höchstens ${MAX_SELECTED_URL} Touren pro Auswahl. Für mehr „Alle herunterladen“ verwenden.`, "error");
+    return;
+  }
+  startDownload("ids=" + ids.map(encodeURIComponent).join(","));
+}
+
+function downloadAll() {
+  if (!confirm(`Alle ${state.tourpacks.length} veröffentlichten Touren als ein ZIP herunterladen?`)) return;
+  startDownload("all=1");
+}
+
+/* ============================================================
+ * Hinweise (Auffälligkeiten der letzten 24 Stunden)
+ * ============================================================ */
+state.alerts = null;
+
+async function refreshAlerts() {
+  const r = await api("/alerts?days=1");
+  state.alerts = r.ok ? r.data : null;
+  const n = state.alerts ? (state.alerts.count || 0) + (state.alerts.upload_alerts || []).length : 0;
+  $("abuseCount").textContent = n ? String(n) : "";
+  renderAlertBanner();
+}
+
+function renderAlertBanner() {
+  const el = $("alertBanner");
+  const a = state.alerts;
+  const nNets = a ? a.count || 0 : 0;
+  const nUp = a ? (a.upload_alerts || []).length : 0;
+  if (!a || (!nNets && !nUp) || state.tab === "abuse" || $("adminTabs").classList.contains("hidden")) {
+    el.classList.add("hidden");
+    return;
+  }
+  const parts = [];
+  if (nNets) parts.push(`${nNets} Netz${nNets === 1 ? "" : "e"} über einem Schwellwert`);
+  if (nUp) parts.push(`${nUp} Konto${nUp === 1 ? "" : "en"} mit vielen abgelehnten Uploads`);
+  el.innerHTML = `<b>Auffälligkeiten in den letzten 24 Stunden:</b> ${parts.join(", ")}. Details im Reiter „Auffälligkeiten“.`;
+  el.classList.remove("hidden");
+}
+
+/* ============================================================
+ * Statistik
+ * ============================================================ */
+const SERVICE_NAMES = {
+  routing: "Routing gesamt", "routing:Wandern": "Routing Wandern", "routing:Trekkingrad": "Routing Trekkingrad",
+  "routing:Rennrad": "Routing Rennrad", "routing:Laufen": "Routing Laufen", "routing:angepasst": "Routing eigenes Profil",
+  "routing:andere": "Routing sonstige", ortssuche: "Ortssuche", poi: "POI-Suche", toursuche: "Toursuche",
+  tourabruf: "Tourabruf", upload: "Upload", profil: "Profil-Upload", konto: "Konto",
+};
+const MAP_KIND_NAMES = { map: "Karte", terrain: "Höhendaten", trails: "Wege", segments4: "Routing-Segmente" };
+const EVENT_NAMES = { upload: "hochgeladen", published: "veröffentlicht", rejected: "abgelehnt", removed: "entfernt", deleted: "gelöscht" };
+const ABUSE_NAMES = { limit: "Sperren durch Limits", login: "Anmeldesperren", notfound: "404-Antworten",
+  maplimit: "Kartendownload-Limit", overpass: "Abgelehnte Overpass-Abfragen", attack: "Angriffspfade" };
+const C1 = "var(--primary)", C2 = "var(--success)", C3 = "var(--danger)", C4 = "var(--warn)";
+
+function eventName(e) {
+  const n = EVENT_NAMES[e.event] || e.event;
+  return e.event === "upload" && e.mode === "update" ? "Änderung hochgeladen"
+       : e.event === "published" && e.mode === "update" ? "Änderung veröffentlicht" : n;
+}
+function fmtNum(n) { return (n || 0).toLocaleString("de-AT"); }
+function dayLabel(d) { const p = String(d).split("-"); return p.length === 3 ? `${+p[2]}.${+p[1]}.` : d; }
+
+/* Säulendiagramm. series: [{key, color, label}], rows: [{label, …}] */
+function barChart(rows, series, opts) {
+  const o = Object.assign({ height: 180, stacked: false }, opts || {});
+  if (!rows.length) return '<p class="muted">Noch keine Daten.</p>';
+  const W = 900, H = o.height, L = 44, B = 20, T = 8, R = 6;
+  const val = r => o.stacked ? series.reduce((s, x) => s + (r[x.key] || 0), 0)
+                             : Math.max(...series.map(x => r[x.key] || 0));
+  const max = Math.max(1, ...rows.map(val));
+  const step = Math.pow(10, Math.floor(Math.log10(max)));
+  let top = Math.ceil(max / step) * step;
+  if (top < 40) top = Math.ceil(max / 4) * 4;   // ganze Zahlen an der Achse
+  const bw = (W - L - R) / rows.length;
+  const y = v => T + (H - T - B) * (1 - v / top);
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = top * i / 4, yy = y(v);
+    svg += `<line class="ax" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text x="${L - 4}" y="${yy + 3}" text-anchor="end">${fmtNum(Math.round(v))}</text>`;
+  }
+  const every = Math.max(1, Math.ceil(rows.length / 12));
+  rows.forEach((r, i) => {
+    const x = L + i * bw;
+    if (o.stacked) {
+      let acc = 0;
+      for (const sr of series) {
+        const v = r[sr.key] || 0;
+        if (v) svg += `<rect x="${x + bw * 0.12}" width="${bw * 0.76}" y="${y(acc + v)}" height="${y(acc) - y(acc + v)}" fill="${sr.color}"><title>${escapeHtml(r.label)}: ${sr.label} ${fmtNum(v)}</title></rect>`;
+        acc += v;
+      }
+    } else {
+      const w = bw * 0.76 / series.length;
+      series.forEach((sr, k) => {
+        const v = r[sr.key] || 0;
+        if (v) svg += `<rect x="${x + bw * 0.12 + k * w}" width="${w}" y="${y(v)}" height="${y(0) - y(v)}" fill="${sr.color}"><title>${escapeHtml(r.label)}: ${sr.label} ${fmtNum(v)}</title></rect>`;
+      });
+    }
+    if (i % every === 0) svg += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${escapeHtml(r.label)}</text>`;
+  });
+  svg += "</svg>";
+  const legend = `<div class="legend">${series.map(x => `<span><i style="background:${x.color}"></i>${x.label}</span>`).join("")}</div>`;
+  return svg + legend;
+}
+
+function table(head, rows, numCols) {
+  const nc = new Set(numCols || []);
+  if (!rows.length) return '<p class="muted">Keine Einträge.</p>';
+  return `<div class="table-wrap"><table class="dlg-table sortable-table"><tr>${head.map((h, i) => `<th class="sortable${nc.has(i) ? " num" : ""}" title="Sortieren">${h}</th>`).join("")}</tr>
+    ${rows.map(r => `<tr>${r.map((c, i) => `<td${nc.has(i) ? ' class="num"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
+}
+
+async function refreshStats() {
+  const days = $("statDays").value;
+  const [site, tours] = await Promise.all([api("/site?days=" + days), api("/stats")]);
+  renderSiteStats(site);
+  renderTourStats(tours, site.ok ? site.data : null, +days);
+}
+
+function renderSiteStats(r) {
+  if (!r.ok || !r.data) {
+    $("statSite").innerHTML = `<p class="muted">site-stats nicht erreichbar${r.data && r.data.error ? " (" + escapeHtml(r.data.error) + ")" : ""}.</p>`;
+    $("statServices").innerHTML = "";
+    return;
+  }
+  const d = r.data, t = d.totals || {};
+  const rows = (d.days || []).map(x => ({ label: dayLabel(x.day), views: x.views || 0, visitors: x.visitors || 0 }));
+  const mapRows = (d.days || []).map(x => ({ label: dayLabel(x.day), apk: x["dl:apk"] || 0,
+    maps: Object.keys(x).filter(k => k.startsWith("dl:map:")).reduce((s, k) => s + x[k], 0) }));
+  $("statSite").innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="v">${fmtNum(t.views)}</div><div class="l">Seitenaufrufe</div></div>
+      <div class="kpi"><div class="v">${fmtNum(t.visitors)}</div><div class="l">Besucher (Summe der Tage)</div></div>
+      <div class="kpi"><div class="v">${fmtNum(t["dl:apk"])}</div><div class="l">App-Downloads</div></div>
+      <div class="kpi"><div class="v">${formatBytes(t["bytes:map"] || 0)}</div><div class="l">Kartendaten ausgeliefert</div></div>
+    </div>
+    <h4>Aufrufe pro Tag</h4>
+    ${barChart(rows, [{ key: "views", color: C1, label: "Seitenaufrufe" }, { key: "visitors", color: C2, label: "Besucher" }])}
+    <h4>Downloads pro Tag</h4>
+    ${barChart(mapRows, [{ key: "maps", color: C4, label: "Kartendateien" }, { key: "apk", color: C1, label: "App" }], { height: 140 })}
+    <div class="stat-grid">
+      <div><h4>Seiten</h4>${table(["Seite", "Aufrufe"], (d.pages || []).map(([k, v]) => [escapeHtml(k), fmtNum(v)]), [1])}</div>
+      <div><h4>Herkunft</h4>${table(["Domain", "Aufrufe"], (d.referrers || []).map(([k, v]) => [escapeHtml(k), fmtNum(v)]), [1])}</div>
+      <div><h4>Geräte</h4>${table(["Typ", "Aufrufe"], (d.devices || []).map(([k, v]) => [k === "mobil" ? "Mobil" : "Desktop", fmtNum(v)]), [1])}</div>
+      <div><h4>Kartendateien</h4>${table(["Art", "Downloads"], (d.maps || []).map(([k, v]) => [escapeHtml(MAP_KIND_NAMES[k] || k), fmtNum(v)]), [1])}</div>
+      <div><h4>Gefragteste Kacheln</h4>${table(["Kachel", "Downloads"], (d.maptiles || []).slice(0, 15).map(([k, v]) => [escapeHtml(k), fmtNum(v)]), [1])}</div>
+    </div>`;
+  const svc = Object.entries(d.services || {}).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
+  const svcRows = (d.days || []).map(x => ({ label: dayLabel(x.day),
+    wandern: x["svc:routing:Wandern:n"] || 0, trekking: x["svc:routing:Trekkingrad:n"] || 0,
+    rennrad: x["svc:routing:Rennrad:n"] || 0, laufen: x["svc:routing:Laufen:n"] || 0,
+    andere: (x["svc:routing:n"] || 0) - ["Wandern", "Trekkingrad", "Rennrad", "Laufen"].reduce((a, k) => a + (x[`svc:routing:${k}:n`] || 0), 0),
+    suche: (x["svc:ortssuche:n"] || 0) + (x["svc:poi:n"] || 0) + (x["svc:toursuche:n"] || 0) }));
+  $("statServices").innerHTML = `<h4>Routenberechnungen pro Tag</h4>
+    ${barChart(svcRows, [{ key: "wandern", color: C2, label: "Wandern" }, { key: "trekking", color: C1, label: "Trekkingrad" },
+      { key: "rennrad", color: C3, label: "Rennrad" }, { key: "laufen", color: C4, label: "Laufen" },
+      { key: "andere", color: "var(--text-muted, #888)", label: "eigenes Profil, sonstige" }], { stacked: true, height: 150 })}
+    <h4>Suchen pro Tag</h4>
+    ${barChart(svcRows, [{ key: "suche", color: C1, label: "Ortssuche, POI und Toursuche" }], { height: 110 })}
+    <h4>Summen im Zeitraum</h4>` + table(["Dienst", "Anfragen", "Ø Antwortzeit", "Fehler (5xx)", "Durch Limit gesperrt"],
+    svc.map(([k, v]) => [escapeHtml(SERVICE_NAMES[k] || k), fmtNum(v.n), v.avg_ms + " ms",
+      v.err ? `<span class="chip-warn">${fmtNum(v.err)}</span>` : "0", fmtNum(v.limited)]), [1, 2, 3, 4]);
+}
+
+function renderTourStats(r, site, days) {
+  if (!r.ok || !r.data) {
+    $("statTours").innerHTML = '<p class="muted">Kontodienst nicht erreichbar.</p>';
+    $("statAccounts").innerHTML = "";
+    return;
+  }
+  const d = r.data;
+  const since = days ? Date.now() / 1000 - days * 86400 : 0;
+  const weekly = (d.weekly || []).filter(w => w.week_start + 7 * 86400 >= since).map(w => {
+    const dt = new Date(w.week_start * 1000);
+    return Object.assign({ label: `${dt.getUTCDate()}.${dt.getUTCMonth() + 1}.` }, w);
+  });
+  const views = (site && site.tours) || {};
+  const tours = (d.tours || []).map(t => [
+    t.online ? `<a href="/tourpack-viewer.html?open=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">${escapeHtml(t.title || t.id)}</a>` : escapeHtml(t.title || t.id) + (t.deleted ? ' <span class="muted">(gelöscht)</span>' : ""),
+    `<a href="#" data-acc="${t.account_id}">${escapeHtml(t.account || "")}</a>`,
+    formatDate(t.first_upload, true), formatDate(t.last_change, true),
+    fmtNum(t.uploads), fmtNum(t.rejections), fmtNum(t.versions),
+    fmtNum((views[t.id] || {}).page), fmtNum((views[t.id] || {}).load),
+  ]);
+  $("statTours").innerHTML = `
+    <h4>Pro Woche</h4>
+    ${barChart(weekly, [{ key: "upload", color: C1, label: "Uploads" }, { key: "published", color: C2, label: "Veröffentlicht" },
+                        { key: "rejected", color: C3, label: "Abgelehnt" }, { key: "deleted", color: C4, label: "Gelöscht" }], { height: 160 })}
+    <h4>Touren von Konten (${tours.length})</h4>
+    <p class="muted" style="margin:0 0 6px 0">Im gewählten Zeitraum. Seitenaufrufe: Tourseite im Browser. Abrufe: Laden der Tour in App, Betrachter oder Navigation, darin enthalten auch Downloads (der Download baut das TourPack aus diesen Dateien). Eigene Touren ohne Konto erscheinen hier nicht.</p>
+    ${table(["Tour", "Konto", "Erster Upload", "Letzte Änderung", "Uploads", "Abgelehnt", "Fassungen", "Seitenaufrufe", "Abrufe"], tours, [4, 5, 6, 7, 8])}`;
+  const accs = (d.accounts || []).map(a => [
+    `<a href="#" data-acc="${a.id}">${escapeHtml(a.name)}</a> ${statusChip(a.status)}`,
+    formatDate(a.created), formatDate(a.last_seen, true), formatDate(a.last_upload, true),
+    fmtNum(a.uploads), formatBytes(a.upload_bytes || 0), fmtNum(a.published), fmtNum(a.pending), fmtNum(a.rejected),
+  ]);
+  $("statAccounts").innerHTML = table(["Konto", "Angelegt", "Zuletzt aktiv", "Letzter Upload", "Uploads", "Hochgeladen",
+    "Veröffentlicht", "Wartend", "Abgelehnt"], accs, [4, 5, 6, 7, 8]);
+  document.querySelectorAll("#viewStats a[data-acc]").forEach(a => a.onclick = e => {
+    e.preventDefault();
+    if (a.dataset.acc) openAccount(+a.dataset.acc);
+  });
+}
+
+/* Klick auf eine Spaltenüberschrift sortiert die Tabelle (Zahlen, Datum, Text). */
+function sortKey(td) {
+  const t = td.textContent.trim().replace(/[\s\u00a0\u202f]+/g, " ");
+  const dm = t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})(?:,?\s*(\d{1,2}):(\d{2}))?/);
+  if (dm) {
+    const y = dm[3].length === 2 ? 2000 + +dm[3] : +dm[3];
+    return +new Date(y, +dm[2] - 1, +dm[1], +(dm[4] || 0), +(dm[5] || 0));
+  }
+  const units = { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3, TB: 1024 ** 4, ms: 1 };
+  const um = t.match(/^(\d+(?:\.\d+)?) (B|KB|MB|GB|TB|ms)$/);          // formatBytes: Punkt = Komma
+  if (um) return +um[1] * units[um[2]];
+  const nm = t.replace(/ /g, "").match(/^-?\d+(?:,\d+)?$/);            // fmtNum: Leerzeichen = Tausender
+  if (nm) return +nm[0].replace(",", ".");
+  if (t === "" || t === "—") return -Infinity;
+  return t.toLowerCase();
+}
+document.addEventListener("click", e => {
+  const th = e.target.closest("table.sortable-table th.sortable");
+  if (!th) return;
+  const tr = th.parentElement, tbl = tr.closest("table");
+  const col = [...tr.children].indexOf(th);
+  const dir = th.dataset.dir === "asc" ? "desc" : "asc";
+  tr.querySelectorAll("th").forEach(x => delete x.dataset.dir);
+  th.dataset.dir = dir;
+  const rows = [...tbl.querySelectorAll("tr")].slice(1);
+  rows.sort((a, b) => {
+    const x = sortKey(a.children[col]), y = sortKey(b.children[col]);
+    const r = typeof x === typeof y ? (x < y ? -1 : x > y ? 1 : 0) : (typeof x === "number" ? -1 : 1);
+    return dir === "asc" ? r : -r;
+  });
+  rows.forEach(r => r.parentElement.appendChild(r));
+});
+
+/* ============================================================
+ * Auffälligkeiten
+ * ============================================================ */
+async function refreshAbuse() {
+  const days = $("abuseDays").value;
+  const [r, al] = await Promise.all([api("/abuse?days=" + days), api("/stats")]);
+  const out = $("abuseBody");
+  if (!r.ok || !r.data) {
+    out.innerHTML = `<p class="muted">site-stats nicht erreichbar${r.data && r.data.error ? " (" + escapeHtml(r.data.error) + ")" : ""}.</p>`;
+    return;
+  }
+  const d = r.data, th = d.thresholds || {};
+  const kinds = Object.keys(ABUSE_NAMES);
+  const colors = { limit: C1, login: C3, notfound: "var(--text-muted, #888)", maplimit: C4, overpass: C2, attack: "var(--gold)" };
+  const dayRows = (d.days || []).map(x => Object.assign({ label: dayLabel(x.day) }, x));
+  const nets = (d.nets || []).map(n => [
+    `<code>${escapeHtml(n.net)}</code>`,
+    n.alerts ? `<span class="chip-warn">${n.alerts}</span>` : "",
+    Object.entries(n.kinds).map(([k, v]) => `${escapeHtml(ABUSE_NAMES[k] || k)} ${fmtNum(v)}`).join(", "),
+    formatDate(n.first, true), formatDate(n.last, true),
+    `<code>${escapeHtml(n.sample || "")}</code>`,
+  ]);
+  const st = al.ok && al.data ? al.data : {};
+  const up = (st.upload_alerts || []).map(a => [formatDate(a.day), `<a href="#" data-acc="${a.account_id}">${escapeHtml(a.name)}</a>`, fmtNum(a.n)]);
+  const older = {};
+  for (const o of d.older || []) (older[o.day] = older[o.day] || {})[o.kind] = o.n;
+  const olderRows = Object.entries(older).slice(0, 60).map(([day, k]) => [formatDate(Date.parse(day) / 1000), ...kinds.map(x => fmtNum(k[x]))]);
+  out.innerHTML = `
+    <p class="muted" style="margin:0 0 12px 0">Schwellwerte (je Netz) sind fest und in /etc/andromeda/site-stats.json änderbar. Abgelehnte Uploads: ab ${st.upload_alert_threshold || 5} pro Konto und Tag.</p>
+    <h4>Schwellwerte im Zeitraum</h4>
+    ${table(["Art", "Schwelle", "Angeschlagen", "Ereignisse gesamt"], kinds.map(k => {
+      const t = th[k] || {};
+      const total = (d.days || []).reduce((a, x) => a + (x[k] || 0), 0);
+      return [escapeHtml(ABUSE_NAMES[k]), t.n ? `ab ${t.n} ${t.window === "bucket" ? "in 10 Minuten" : "pro Stunde"}` : "nur gezählt",
+              t.n ? fmtNum((d.hits || {})[k]) : "", fmtNum(total)];
+    }), [2, 3])}
+    <h4>Pro Tag</h4>
+    ${barChart(dayRows, kinds.map(k => ({ key: k, color: colors[k], label: ABUSE_NAMES[k] })), { stacked: true, height: 160 })}
+    <h4>Netze (${nets.length})</h4>
+    ${table(["Netz", "Hinweise", "Ereignisse", "Erstes", "Letztes", "Beispiel"], nets, [1])}
+    <h4>Konten mit vielen abgelehnten Uploads (14 Tage)</h4>
+    ${table(["Tag", "Konto", "Abgelehnt"], up, [2])}
+    ${olderRows.length ? `<h4>Ältere Tagessummen</h4>${table(["Tag", ...kinds.map(k => ABUSE_NAMES[k])], olderRows, kinds.map((_, i) => i + 1))}` : ""}`;
+  out.querySelectorAll("a[data-acc]").forEach(a => a.onclick = e => { e.preventDefault(); openAccount(+a.dataset.acc); });
+}
+
+/* ============================================================
+ * Karten: Routing-Segmente je Kachel (5 × 5 Grad)
+ * ============================================================ */
+const MAP_VIEWS = {
+  europe: { w: -30, e: 50, s: 25, n: 75 },
+  world: { w: -180, e: 180, s: -60, n: 85 },
+};
+let _overview = null, _segPoll = null;
+
+function tileName(lon, lat) {
+  return `${lon >= 0 ? "E" : "W"}${Math.abs(lon)}_${lat >= 0 ? "N" : "S"}${Math.abs(lat)}`;
+}
+
+async function refreshSegments() {
+  if (!_overview) {
+    const g = await api("/overview.geojson");
+    _overview = g.ok && g.data ? g.data : { features: [] };
+  }
+  const r = await api("/segments");
+  if (!r.ok || !r.data) { $("mapStatus").textContent = "Abfrage fehlgeschlagen."; return; }
+  state.seg = r.data;
+  renderSegments();
+  const busy = (r.data.status || {}).update_in_progress;
+  if (busy && !_segPoll) _segPoll = setInterval(() => { if (state.tab === "maps") refreshSegments(); }, 5000);
+  if (!busy && _segPoll) { clearInterval(_segPoll); _segPoll = null; }
+}
+
+const BUILD_REGION = { w: -25, s: 35, e: 45, n: 72 };   // Vorgabe des Kartenbau-Rechners (map-builder.py)
+
+function inBuildRegion(name) {
+  const m = name.match(/^([EW])(\d+)_([NS])(\d+)$/);
+  if (!m) return false;
+  const lon = (m[1] === "W" ? -1 : 1) * +m[2], lat = (m[3] === "S" ? -1 : 1) * +m[4];
+  const w = Math.floor(BUILD_REGION.w / 5) * 5, s = Math.floor(BUILD_REGION.s / 5) * 5;
+  return lon >= w && lon < BUILD_REGION.e && lat >= s && lat < BUILD_REGION.n;
+}
+
+function cellState(name) {
+  const s = state.seg;
+  if (s.registered[name]) return s.packages[name] ? "online" : inBuildRegion(name) ? "reg" : "regout";
+  if (s.available[name]) return "avail";
+  return Object.keys(s.available).length ? "none" : "avail";   // ohne Verzeichnis: alles wählbar
+}
+
+const STATE_NAMES = { online: "Routing und Kartenpaket", reg: "nur Routing, Kartenpaket fehlt noch",
+  regout: "nur Routing, außerhalb der Kartenbau-Region (keine Offline-Karte)", avail: "nicht registriert, bei brouter.de verfügbar",
+  none: "bei brouter.de nicht vorhanden" };
+const DISK_RESERVE = 5e9;   // so viel soll nach dem Hinzufügen frei bleiben
+
+function renderSegments() {
+  const s = state.seg, v = MAP_VIEWS[state.mapView];
+  const k = state.mapView === "europe" ? Math.cos(50 * Math.PI / 180) : 1;
+  const W = 1000, sc = W / ((v.e - v.w) * k), H = Math.round((v.n - v.s) * sc);
+  const px = lon => ((lon - v.w) * k * sc).toFixed(1), py = lat => ((v.n - lat) * sc).toFixed(1);
+  let svg = `<svg class="seg-map" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const f of _overview.features || []) {
+    const g = f.geometry; if (!g) continue;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    let d = "";
+    for (const poly of polys) for (const ring of poly) {
+      if (!ring.some(([x, y]) => x >= v.w - 10 && x <= v.e + 10 && y >= v.s - 10 && y <= v.n + 10)) continue;
+      d += "M" + ring.map(([x, y]) => px(x) + "," + py(y)).join("L") + "Z";
+    }
+    if (d) svg += `<path class="land" d="${d}"/>`;
+  }
+  for (let lat = v.s - (v.s % 5 + 5) % 5; lat < v.n; lat += 5) {
+    for (let lon = v.w - (v.w % 5 + 5) % 5; lon < v.e; lon += 5) {
+      const name = tileName(lon, lat), st = cellState(name);
+      const x = +px(lon), y = +py(lat + 5), w = +px(lon + 5) - x, h = +py(lat) - y;
+      const sel = state.mapSel.has(name) ? " sel" : "";
+      const info = STATE_NAMES[st];
+      svg += `<rect class="cell ${st}${sel}" data-t="${name}" x="${x}" y="${y}" width="${w}" height="${h}"><title>${name}: ${info}</title></rect>`;
+      if (state.mapView === "europe" && st !== "none") svg += `<text x="${x + 2}" y="${y + 8}">${name}</text>`;
+    }
+  }
+  svg += `<rect class="region" x="${px(BUILD_REGION.w)}" y="${py(BUILD_REGION.n)}" width="${px(BUILD_REGION.e) - px(BUILD_REGION.w)}" height="${py(BUILD_REGION.s) - py(BUILD_REGION.n)}"/>`;
+  svg += "</svg>";
+  $("mapWrap").innerHTML = svg;
+  $("mapWrap").querySelectorAll("rect.cell:not(.none)").forEach(c => c.onclick = () => {
+    const t = c.dataset.t;
+    if (state.mapSel.has(t)) state.mapSel.delete(t); else state.mapSel.add(t);
+    renderSegments();
+  });
+
+  const st = s.status || {};
+  const nReg = Object.keys(s.registered).length, nPkg = Object.keys(s.packages).length;
+  const regBytes = Object.values(s.registered).reduce((a, x) => a + (x.size || 0), 0);
+  const pkgBytes = Object.values(s.packages).reduce((a, x) => a + (x.size || 0), 0);
+  const disk = s.disk || {};
+  $("mapStatus").innerHTML = `${nReg} Kacheln mit Routing (${formatBytes(regBytes)}), ${nPkg} mit Kartenpaket (${formatBytes(pkgBytes)}).`
+    + (disk.total ? ` Frei am Server: ${formatBytes(disk.free)} von ${formatBytes(disk.total)}.` : "")
+    + (st.update_in_progress ? ' <span class="chip-warn">Auftrag läuft …</span>' : "")
+    + (st.last_error ? ` <span class="chip-warn">Letzter Fehler: ${escapeHtml(st.last_error)}</span>` : "")
+    + (st.error ? ` <span class="chip-warn">${escapeHtml(st.error)}</span>` : "")
+    + (s.available_fetched ? ` Verzeichnis von brouter.de vom ${formatDate(s.available_fetched, true)}.` : " Verzeichnis von brouter.de nicht geladen.");
+
+  const sel = [...state.mapSel].sort();
+  const add = sel.filter(t => !s.registered[t]), rem = sel.filter(t => s.registered[t]);
+  const addBytes = add.reduce((a, t) => a + ((s.available[t] || {}).size || 0), 0);
+  const tooFull = disk.free != null && add.length && disk.free - addBytes < DISK_RESERVE;
+  $("mapAdd").disabled = !add.length || st.update_in_progress || tooFull;
+  $("mapAdd").textContent = add.length ? `Hinzufügen (${add.length}, ${formatBytes(addBytes)})` : "Hinzufügen";
+  $("mapAdd").title = tooFull ? `Zu wenig Speicher: nach dem Hinzufügen blieben weniger als ${formatBytes(DISK_RESERVE)} frei.` : "";
+  if (tooFull) $("mapStatus").innerHTML += ` <span class="chip-warn">Zu wenig freier Speicher für die Auswahl.</span>`;
+  $("mapRemove").disabled = !rem.length || st.update_in_progress;
+  $("mapRemove").textContent = rem.length ? `Entfernen (${rem.length})` : "Entfernen";
+  $("mapClear").disabled = !sel.length;
+  $("mapSel").innerHTML = sel.length ? table(["Kachel", "Zustand", "Routing", "Kartenpaket", "brouter.de"], sel.map(t => [
+    t, STATE_NAMES[cellState(t)],
+    s.registered[t] ? formatBytes(s.registered[t].size) : "",
+    s.packages[t] ? `${formatBytes(s.packages[t].size)}${s.packages[t].version ? " · Stand " + escapeHtml(s.packages[t].version) : ""}` : "",
+    s.available[t] ? `${formatBytes(s.available[t].size)} ${escapeHtml(s.available[t].date || "")}` : "",
+  ]), [2, 3]) : "";
+}
+
+async function changeSegments(what) {
+  const s = state.seg;
+  const names = [...state.mapSel].filter(t => what === "register" ? !s.registered[t] : s.registered[t]).sort();
+  if (!names.length) return;
+  const msg = what === "register"
+    ? `${names.length} Kachel${names.length === 1 ? "" : "n"} von brouter.de laden und registrieren?\n\n${names.join(" ")}\n\nBRouter startet danach kurz neu. Das Kartenpaket baut der Kartenbau-Rechner beim nächsten Lauf.`
+    : `${names.length} Kachel${names.length === 1 ? "" : "n"} entfernen?\n\n${names.join(" ")}\n\nRouting ist dort danach nicht mehr möglich, die Kartenpakete werden aus dem Manifest entfernt. Die Segmentdateien bleiben in segments4_backup.`;
+  if (!confirm(msg)) return;
+  const r = await post("/segments/" + what, { names });
+  if (!r.ok) { toast((r.data && r.data.error) || "Fehlgeschlagen.", "error"); return; }
+  toast(what === "register" ? "Download gestartet." : "Wird entfernt.", "success");
+  state.mapSel.clear();
+  setTimeout(refreshSegments, 800);
+}
+
 function bindEvents() {
   $("loginBtn").addEventListener("click", doLogin);
   $("passwordInput").addEventListener("keydown", e => {
@@ -1663,6 +2210,20 @@ function bindEvents() {
   $("confirmBtn").addEventListener("click", checkConfirmCode);
   $("confirmInput").addEventListener("keydown", e => { if (e.key === "Enter") checkConfirmCode(); });
   $("dlgClose").addEventListener("click", closeDialog);
+  $("dlSelected").addEventListener("click", downloadSelected);
+  $("dlAll").addEventListener("click", downloadAll);
+  $("selectShown").addEventListener("click", () => { state.shown.forEach(id => state.selected.add(id)); renderList(); });
+  $("selectNone").addEventListener("click", () => { state.selected.clear(); renderList(); });
+  $("alertBanner").addEventListener("click", () => { state.tab = "abuse"; applyTab(); });
+  $("statDays").addEventListener("change", refreshStats);
+  $("statReload").addEventListener("click", refreshStats);
+  $("abuseDays").addEventListener("change", refreshAbuse);
+  $("abuseReload").addEventListener("click", refreshAbuse);
+  $("mapView").addEventListener("change", e => { state.mapView = e.target.value; if (state.seg) renderSegments(); });
+  $("mapReload").addEventListener("click", refreshSegments);
+  $("mapClear").addEventListener("click", () => { state.mapSel.clear(); renderSegments(); });
+  $("mapAdd").addEventListener("click", () => changeSegments("register"));
+  $("mapRemove").addEventListener("click", () => changeSegments("unregister"));
   $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) closeDialog(); });
 
   // Suchfeld in der Veröffentlicht-Liste

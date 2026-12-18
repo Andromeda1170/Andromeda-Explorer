@@ -66,6 +66,8 @@ PORT_UPLOAD = 8083
 PORT_BROUTER_UPDATER = 8084
 PORT_MAP_GUARD = 8085
 PORT_ACCOUNT = 8086
+PORT_SITE_STATS = 8087       # Abfragen (intern)
+PORT_SITE_STATS_LOG = 8091   # Zugriffslog von Caddy (JSON-Zeilen, Log-Ausgabe „net“)
 BROUTER_URL = "http://127.0.0.1:17777"
 
 
@@ -78,7 +80,6 @@ class Paths:
     jobs = tours / "jobs"              # Auftragszettel (upload, admin, sanitizer)
     staging = tours / "staging"        # tours-sanitizer → tours-admin
     published = tours / "published"    # nur tours-admin schreibt; tours-api liest
-    promoted_file = published / ".promoted.json"
     changed_file = published / ".changed"   # Signal admin → api
     trash = tours / "trash"            # nur tours-admin: gelöschte Touren (30 Tage)
     versions = tours / "versions"      # nur tours-admin: ersetzte Fassungen
@@ -92,6 +93,8 @@ class Paths:
     api_pages = api / "pages"
 
     geo_cache = DATA_DIR / "geo-cache"  # nur geo-gateway
+
+    site_stats = DATA_DIR / "site-stats"   # nur site-stats (Zähler, gekürzte Netze)
 
     brouter = DATA_DIR / "brouter"
     segments = brouter / "segments4"           # brouter-updater schreibt
@@ -138,6 +141,19 @@ INTERNAL_KEY = _load_internal_key()
 # =============================================================================
 # CLIENT-SCHLÜSSEL
 # =============================================================================
+def masked_net(ip):
+    """Gekürzte Adresse für Protokolle und Auffälligkeiten:
+    IPv4 → /24, IPv6 → /48 (wie ip_mask in Caddy)."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return "?"
+    if a.version == 6 and a.ipv4_mapped:
+        a = a.ipv4_mapped
+    prefix = 24 if a.version == 4 else 48
+    return str(ipaddress.ip_network(f"{a}/{prefix}", strict=False))
+
+
 def client_key(ip):
     """IPv4 → Adresse, IPv6 → /64-Netz (IPv4-gemappt → IPv4)."""
     try:
@@ -337,7 +353,8 @@ class BaseHandler(BaseHTTPRequestHandler):
         pass
 
     def rlog(self, msg):
-        self.log(f"{self.client_ip()}  {msg}")
+        # nur das gekürzte Netz ins Protokoll, nie die volle Adresse
+        self.log(f"{masked_net(self.client_ip())}  {msg}")
 
     def send_cors(self):
         if self.cors_origin:
@@ -371,8 +388,10 @@ class BaseHandler(BaseHTTPRequestHandler):
     def send_too_many(self, wait_s, what="Anfragen"):
         wait = max(1, int(wait_s + 0.999))
         self.rlog(f"RATE-LIMIT — {wait}s")
+        # Art der Sperre für site-stats (liest sie aus dem Zugriffslog von Caddy)
+        kind = "login" if what in ("Anmeldeversuche", "Versuche") else "limit"
         self.send_text(429, f"Zu viele {what}. Bitte {wait} Sekunden warten.",
-                       {"Retry-After": str(wait)})
+                       {"Retry-After": str(wait), "X-Andromeda-Event": kind})
 
     def read_body(self, max_bytes):
         """Body lesen (in Stücken). None bei fehlendem/zu großem Body."""

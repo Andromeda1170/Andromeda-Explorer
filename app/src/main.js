@@ -26,7 +26,8 @@ import "../../www/scripts/waystats.js";
 import "../../www/scripts/tourdata.js";
 
 import { App } from "@capacitor/app";
-import { $, closeSheet, spinTo } from "./core/ui.js";
+import { Nav } from "andromeda-native";
+import { $, closeSheet, spinTo, toast } from "./core/ui.js";
 import { initKeyboard } from "./core/keyboard.js";
 import { createMap, applyMapSettings, onMapReady, migratePoiOff } from "./core/offlinemap.js";
 import { attachTo, startLocation } from "./core/location.js";
@@ -224,5 +225,14 @@ App.addListener("backButton", () => {
 /* Katalog im Hintergrund aktualisieren (offline: letzter Stand) */
 refreshManifest().catch(() => {}).finally(updateBanner);
 if (!getManifest()) updateBanner();
+/* Nach einem Absturz der Darstellung (WebView-Renderer) hat die native Seite
+ * die Ansicht neu geladen: eine vorher laufende Navigation ist dabei verloren,
+ * deren GPS-Dienst wird beendet. Eine Aufnahme meldet sich selbst. */
+Nav.renderRecovered().then(r => {
+  if (!r || !r.recovered) return;
+  if (!nav.isActive()) Nav.stop().catch(() => {});
+  toast("Die Anzeige wurde nach einem Fehler der Darstellung neu geladen.");
+}).catch(() => {});
+
 startLocation();
 firstRun(ctx);

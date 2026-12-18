@@ -7,7 +7,7 @@ tours-admin — Verwaltung der Touren
 
 Nur für den Betreiber: Passwort + TOTP. Caddy leitet /admin/* hierher.
 
-- Bestand: auflisten, herunterladen, löschen, „promoted“ markieren,
+- Bestand: auflisten, herunterladen, löschen,
   eigenes TourPack direkt veröffentlichen.
 - Uploads: Aufbereiten anstoßen (→ tours-sanitizer), Ergebnis im
   Viewer ansehen, veröffentlichen oder ablehnen.
@@ -61,12 +61,12 @@ import sys
 import threading
 import time
 import zipfile
-from pathlib import PurePosixPath
-from urllib.parse import quote, urlparse
+from pathlib import Path, PurePosixPath
+from urllib.parse import parse_qs, quote, urlparse
 
 from andromeda_lib import (
-    APP_DIR, CONFIG_DIR, IMAGE_PATH_RE, MAX_IMAGE_BYTES, MAX_METADATA_BYTES,
-    MAX_TOURPACK_BYTES, ORIGIN, PORT_ACCOUNT, PORT_ADMIN, PORT_TOURS_API, ROOT_FILES,
+    APP_DIR, CONFIG_DIR, DATA_DIR, IMAGE_PATH_RE, MAX_IMAGE_BYTES, MAX_METADATA_BYTES,
+    MAX_TOURPACK_BYTES, ORIGIN, PORT_ACCOUNT, PORT_ADMIN, PORT_BROUTER_UPDATER, PORT_SITE_STATS, PORT_TOURS_API, ROOT_FILES,
     SAFE_FILENAME_RE, SAFE_ID_RE, BaseHandler, Paths, SlidingWindowLimiter,
     atomic_write_json, build_tourpack_zip, dir_size, http_request,
     inspect_tourpack, make_logger, read_json_file, read_tour_dir_info,
@@ -77,6 +77,7 @@ log = make_logger("tours-admin")
 
 CONFIG_FILE = CONFIG_DIR / "admin.json"
 ADMIN_HTML_FILE = APP_DIR / "admin.html"
+OVERVIEW_FILE = APP_DIR / "overview.geojson"   # Ländergrenzen (Natural Earth 1:110m) für die Kachelkarte
 
 SESSION_HOURS = 8
 SESSION_COOKIE = "andromeda_admin_session"
@@ -239,20 +240,6 @@ def cleanup_auth():
 # =============================================================================
 # BESTAND
 # =============================================================================
-_promoted_lock = threading.Lock()
-
-
-def load_promoted():
-    data = read_json_file(Paths.promoted_file)
-    return [x for x in data if isinstance(x, str)] if isinstance(data, list) else []
-
-
-def save_promoted(ids):
-    with _promoted_lock:
-        atomic_write_json(Paths.promoted_file, sorted(set(ids)))
-        os.chmod(Paths.promoted_file, PUBLISHED_FILE_MODE)
-
-
 def _flat_location(route):
     loc = route.get("location") if isinstance(route, dict) else None
     if not isinstance(loc, dict):
@@ -277,7 +264,6 @@ def indexed_ids():
 
 def list_tourpacks():
     known = indexed_ids()
-    promoted = set(load_promoted())
     owners = account_owners()
     items = []
     for d in sorted(Paths.published.iterdir()) if Paths.published.is_dir() else []:
@@ -301,7 +287,6 @@ def list_tourpacks():
             "location": _flat_location(route),
             "tags": [str(t)[:60] for t in tags[:30] if isinstance(t, (str, int, float))],
             "indexed": True if known is None else d.name in known,
-            "promoted": d.name in promoted,
             "owner": owners.get(d.name),
             "versions": len(list_versions(d.name)),
         })
@@ -516,6 +501,58 @@ def account_get(path):
         return 0, {"error": "Kontodienst nicht erreichbar"}
 
 
+def stats_get(path):
+    """site-stats abfragen. (status, data); status 0 = nicht erreichbar."""
+    try:
+        status, _, body = http_request(f"http://127.0.0.1:{PORT_SITE_STATS}{path}", timeout=15)
+        return status, json.loads(body or b"{}")
+    except (OSError, ValueError) as e:
+        log(f"! site-stats nicht erreichbar: {e}")
+        return 0, {"error": "site-stats nicht erreichbar"}
+
+
+def updater_call(path, payload=None):
+    """brouter-updater (nur lokal). (status, data); status 0 = nicht erreichbar."""
+    try:
+        kw = {}
+        if payload is not None:
+            kw = {"data": json.dumps(payload).encode("utf-8"), "method": "POST",
+                  "headers": {"Content-Type": "application/json"}}
+        status, _, body = http_request(f"http://127.0.0.1:{PORT_BROUTER_UPDATER}{path}",
+                                       timeout=40, **kw)
+        return status, json.loads(body or b"{}")
+    except (OSError, ValueError) as e:
+        log(f"! brouter-updater nicht erreichbar: {e}")
+        return 0, {"error": "brouter-updater nicht erreichbar"}
+
+
+def segments_overview():
+    """Für die Karte im Admin: je Kachel registriert / Kartenpaket / bei
+    brouter.de verfügbar, dazu Größen und der Zustand des Updaters."""
+    index = read_json_file(Paths.segments / "index.json") or {}
+    _, avail = updater_call("/available")
+    st_code, status = updater_call("/status")
+    manifest = read_json_file(DATA_DIR / "maps" / "manifest.json") or {}
+    packages = {}
+    for name, t in (manifest.get("tiles") or {}).items():
+        files = t.get("files") or {}
+        packages[name] = {"size": sum(f.get("size", 0) for k, f in files.items() if k != "routing"),
+                          "version": t.get("version", "")}
+    try:
+        du = shutil.disk_usage(Paths.segments)
+        disk = {"free": du.free, "total": du.total}
+    except OSError:
+        disk = {}
+    return {
+        "disk": disk,
+        "registered": index.get("tiles") or {},
+        "available": (avail or {}).get("tiles") or {},
+        "available_fetched": (avail or {}).get("fetched", 0),
+        "packages": packages,
+        "status": status if st_code == 200 else {"error": status.get("error")},
+    }
+
+
 def account_post(path, payload):
     try:
         status, _, body = http_request(
@@ -533,10 +570,26 @@ def account_owners():
     return data.get("owners", {}) if status == 200 else {}
 
 
-def tour_event(tour_id, event, title=None):
+def tour_event(tour_id, event, title=None, **extra):
+    """Meldung an tours-account (Status der Tour und Ereignisprotokoll).
+    extra: mode, bytes, images, distance_m (nur Kennzahlen)."""
     if isinstance(tour_id, str) and tour_id:
         account_post("/internal/tour-event", {"tour_id": tour_id, "event": event,
-                                              "title": title or ""})
+                                              "title": title or "", **extra})
+
+
+def tour_figures(dir_path):
+    """Kennzahlen einer veröffentlichten Fassung für das Ereignisprotokoll."""
+    size = images = 0
+    for f in Path(dir_path).rglob("*"):
+        if f.is_file():
+            size += f.stat().st_size
+            images += f.parent.name == "images"
+    route = read_json_file(Path(dir_path) / "route.json") or {}
+    stats = route.get("stats") if isinstance(route.get("stats"), dict) else {}
+    dist = stats.get("distance_m")
+    return {"bytes": size, "images": images,
+            "distance_m": dist if isinstance(dist, (int, float)) and not isinstance(dist, bool) else 0}
 
 
 # =============================================================================
@@ -616,9 +669,6 @@ def move_to_trash(tp_id, reason, account_id=None, account_name=None):
         })
         if src.parent == Paths.published:
             signal_published_changed()
-            promoted = load_promoted()
-            if tp_id in promoted:
-                save_promoted([x for x in promoted if x != tp_id])
         return True
 
 
@@ -727,6 +777,7 @@ def cleanup_trash_versions():
 # VERÖFFENTLICHEN (von Hand und automatisch)
 # =============================================================================
 _publish_lock = threading.Lock()
+_download_lock = threading.Lock()          # Massendownload: einer gleichzeitig
 
 
 def publish_job(job_id):
@@ -754,7 +805,12 @@ def publish_job(job_id):
             shutil.rmtree(tmp, ignore_errors=True)
             return 500, {"error": f"Veröffentlichen fehlgeschlagen: {e}"}
         remove_job(job_id)
-    tour_event(tp_id, "published", (info or {}).get("title"))
+    try:
+        figures = tour_figures(Paths.published / tp_id)
+    except OSError:
+        figures = {}
+    tour_event(tp_id, "published", (info or {}).get("title"),
+               mode="update" if replace else "new", **figures)
     return 200, {"ok": True, "id": tp_id}
 
 
@@ -886,8 +942,7 @@ class Handler(BaseHandler):
         if not self.authed():
             return
         if path == "/admin/api/tourpacks":
-            return self.send_json(200, {"tourpacks": list_tourpacks(),
-                                        "promoted": load_promoted()})
+            return self.send_json(200, {"tourpacks": list_tourpacks()})
         if path == "/admin/api/quarantine":
             return self.send_json(200, {"items": list_quarantine()})
         if path == "/admin/api/pending":
@@ -927,6 +982,40 @@ class Handler(BaseHandler):
                 {"replaced_at": ts, "stamp": v.name, "size": dir_size(v),
                  "title": (read_tour_dir_info(v) or {}).get("title")}
                 for ts, v in reversed(list_versions(tp_id))]})
+        if path == "/admin/api/stats":
+            code, data = account_get("/internal/stats")
+            if code == 200:
+                for t in data.get("tours", []):
+                    t["versions"] = len(list_versions(t["id"])) if SAFE_ID_RE.match(t.get("id") or "") else 0
+                    t["online"] = (Paths.published / t["id"]).is_dir() if SAFE_ID_RE.match(t.get("id") or "") else False
+            return self.send_json(code or 502, data)
+        if path in ("/admin/api/site", "/admin/api/abuse", "/admin/api/alerts"):
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                days = max(0, min(36500, int((qs.get("days") or ["30"])[0])))
+            except ValueError:
+                days = 30
+            target = {"/admin/api/site": "summary", "/admin/api/abuse": "abuse",
+                      "/admin/api/alerts": "alerts"}[path]
+            code, data = stats_get(f"/internal/{target}?days={days}")
+            if path == "/admin/api/alerts":
+                if code != 200:
+                    code, data = 200, {"count": 0, "nets": [], "stats_error": data.get("error")}
+                # dazu: Konten mit vielen abgelehnten Uploads (tours-account)
+                c2, st = account_get("/internal/stats")
+                data["upload_alerts"] = [a for a in (st.get("upload_alerts") or [])
+                                         if a.get("day", 0) >= time.time() - 2 * 86400] if c2 == 200 else []
+            return self.send_json(code or 502, data)
+        if path == "/admin/api/segments":
+            return self.send_json(200, segments_overview())
+        if path == "/admin/api/overview.geojson":
+            try:
+                return self.send_bytes(200, OVERVIEW_FILE.read_bytes(), "application/geo+json",
+                                       {"Cache-Control": "private, max-age=86400"})
+            except OSError:
+                return self.send_text(404, "Nicht gefunden.")
+        if path == "/admin/api/download-many":
+            return self.handle_download_many(parse_qs(urlparse(self.path).query))
         if path.startswith("/admin/api/download/"):
             tp_id = path[len("/admin/api/download/"):].strip("/")
             d = published_dir(tp_id)
@@ -937,6 +1026,57 @@ class Handler(BaseHandler):
             return self.send_bytes(200, data, "application/zip", {
                 "Content-Disposition": f'attachment; filename="{tp_id}.tourpack"'})
         self.send_text(404, "Nicht gefunden.")
+
+    def handle_download_many(self, params):
+        """Mehrere veröffentlichte Touren als ein ZIP mit je einem .tourpack.
+        Auswahl: ids=a,b,… | account=<id> | all=1. Nur der aktuelle Stand.
+        Wird beim Senden erzeugt (kein Zwischenspeichern), nur einer gleichzeitig."""
+        if (params.get("all") or [""])[0] == "1":
+            ids = [d.name for d in sorted(Paths.published.iterdir())
+                   if d.is_dir() and SAFE_ID_RE.match(d.name)]
+            label = "alle"
+        elif params.get("account"):
+            try:
+                aid = int(params["account"][0])
+            except ValueError:
+                return self.send_json(400, {"error": "Ungültige Konto-ID"})
+            owners = account_owners()
+            ids = [t for t, o in owners.items() if o.get("account_id") == aid]
+            label = f"konto-{aid}"
+        else:
+            ids = [x for x in (params.get("ids") or [""])[0].split(",") if x]
+            label = "auswahl"
+        ids = [i for i in dict.fromkeys(ids) if SAFE_ID_RE.match(i) and published_dir(i)][:5000]
+        if not ids:
+            return self.send_json(404, {"error": "Keine veröffentlichten Touren in der Auswahl"})
+        if not _download_lock.acquire(blocking=False):
+            return self.send_json(429, {"error": "Es läuft schon ein Massendownload."})
+        try:
+            name = f"andromeda-touren-{label}-{time.strftime('%Y%m%d')}.zip"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            total = 0
+            # TourPacks sind schon komprimiert (Bilder STORED): ohne erneute Kompression
+            with zipfile.ZipFile(self.wfile, "w", zipfile.ZIP_STORED) as zf:
+                for tp_id in ids:
+                    d = published_dir(tp_id)
+                    if not d:
+                        continue
+                    data = build_tourpack_zip(d)
+                    total += len(data)
+                    title = (read_tour_dir_info(d) or {}).get("title") or ""
+                    slug = re.sub(r"[^\w-]+", "_", title)[:60].strip("_")
+                    zf.writestr(f"{slug + '_' if slug else ''}{tp_id}.tourpack", data)
+            self.rlog(f"download-many {label}: {len(ids)} Touren, {total} B")
+        except (BrokenPipeError, ConnectionResetError, OSError) as e:
+            self.rlog(f"download-many abgebrochen: {e}")
+        finally:
+            _download_lock.release()
 
     # --- POST ---------------------------------------------------------------
     def do_POST(self):
@@ -964,7 +1104,6 @@ class Handler(BaseHandler):
         routes = {
             "/admin/api/upload": self.handle_upload,
             "/admin/api/delete": self.handle_delete,
-            "/admin/api/promote": self.handle_promote,
             "/admin/api/quarantine/prepare": self.handle_prepare,
             "/admin/api/quarantine/delete": self.handle_quarantine_delete,
             "/admin/api/pending/publish": self.handle_publish,
@@ -980,12 +1119,26 @@ class Handler(BaseHandler):
             "/admin/api/accounts/delete": self.handle_account_delete,
             "/admin/api/accounts/rollback": self.handle_account_rollback,
             "/admin/api/accounts/confirm": self.handle_account_confirm,
+            "/admin/api/segments/register": self.handle_segments,
+            "/admin/api/segments/unregister": self.handle_segments,
         }
         fn = routes.get(path)
         if not fn:
             return self.send_text(404, "Nicht gefunden.")
         if self.authed():
             fn()
+
+    def handle_segments(self):
+        """Kacheln hinzufügen oder entfernen (brouter-updater erledigt es im
+        Hintergrund, nur ein Auftrag gleichzeitig)."""
+        body = self.read_json() or {}
+        names = body.get("names")
+        if not isinstance(names, list) or not names:
+            return self.send_json(400, {"error": "Keine Kacheln gewählt."})
+        what = urlparse(self.path).path.rsplit("/", 1)[1]
+        code, data = updater_call(f"/{what}", {"names": [str(n)[:12] for n in names[:200]]})
+        self.rlog(f"segments {what}: {len(names)} Kacheln → {code}")
+        return self.send_json(code or 502, data)
 
     # --- Anmeldung ----------------------------------------------------------
     def handle_login(self):
@@ -1077,21 +1230,6 @@ class Handler(BaseHandler):
         self.rlog(f"delete {tp_id} → Papierkorb")
         self.send_json(200, {"ok": True})
 
-    def handle_promote(self):
-        tp_id, body = self.body_id()
-        if not tp_id:
-            return
-        flag = body.get("promoted")
-        if not isinstance(flag, bool):
-            return self.send_json(400, {"error": "promoted muss bool sein"})
-        if not published_dir(tp_id):
-            return self.send_json(404, {"error": "Nicht gefunden"})
-        ids = set(load_promoted())
-        (ids.add if flag else ids.discard)(tp_id)
-        save_promoted(ids)
-        self.rlog(f"promote {tp_id} = {flag}")
-        self.send_json(200, {"ok": True, "promoted": flag})
-
     # --- Uploads ------------------------------------------------------------
     def handle_prepare(self):
         job_id, _ = self.body_id()
@@ -1116,7 +1254,8 @@ class Handler(BaseHandler):
             return
         job = load_job(job_id) or {}
         remove_job(job_id)
-        tour_event(job.get("tour_id"), "rejected")
+        tour_event(job.get("tour_id"), "rejected",
+                   reason="Prüfung: " + str(job.get("error") or "fehlgeschlagen")[:150])
         self.rlog(f"quarantine delete: {job_id}")
         self.send_json(200, {"ok": True})
 
@@ -1135,7 +1274,7 @@ class Handler(BaseHandler):
             return
         job = load_job(job_id) or {}
         remove_job(job_id)
-        tour_event(job.get("tour_id"), "rejected")
+        tour_event(job.get("tour_id"), "rejected", reason="vom Admin abgelehnt")
         self.rlog(f"reject: {job_id}")
         self.send_json(200, {"ok": True})
 

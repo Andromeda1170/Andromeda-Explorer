@@ -602,14 +602,14 @@ class Handler(BaseHandler):
         query = overpass_query_from_body(body)
         if query is None:
             self.rlog("BLOCK — Overpass-Abfrage nicht erlaubt")
-            return self.send_text(400, "Abfrage nicht erlaubt.")
+            return self.send_text(400, "Abfrage nicht erlaubt.", {"X-Andromeda-Event": "overpass"})
         body = urlencode({"data": query}).encode("ascii")
         key = "o:" + hashlib.sha256(body).hexdigest()
         hit = cache.get(key, CACHE_TTL_OVERPASS)
         if hit:
             return self.send_bytes(200, hit[0], hit[1])
 
-        ip = self.client_ip()
+        ip = self.client_key()          # /64 bei IPv6 (Fund 4)
         ok, wait = overpass_per_ip.check(ip)
         if not ok:
             return self.send_too_many(wait)

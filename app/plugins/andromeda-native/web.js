@@ -84,6 +84,7 @@ export class BRouterWeb extends WebPlugin {
 /* Navigation im Browser: Position über navigator.geolocation, Sprache über
  * speechSynthesis. In Tests speist window.__navFeed(pos) Positionen ein. */
 export class NavWeb extends WebPlugin {
+  async renderRecovered() { return { recovered: false }; }
   // Browser: Position kommt über navigator.geolocation (core/location.js)
   async watchStart() { return { enabled: true }; }
   async watchStop() {}

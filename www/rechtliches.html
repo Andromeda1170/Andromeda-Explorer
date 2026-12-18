@@ -190,12 +190,33 @@
         Für Ansehen, Planen und Navigieren ist <strong>kein Konto</strong>
         erforderlich. Beim Aufruf werden technisch notwendige
         Verbindungsdaten (IP-Adresse, Zeitpunkt, angefragte Datei) an den
-        Server übertragen. Sie werden <strong>nicht dauerhaft gespeichert und
-        nicht ausgewertet</strong>. Für die Begrenzung missbräuchlicher
-        Zugriffe werden IP-Adressen kurzzeitig im Arbeitsspeicher gehalten. Es
-        werden <strong>weder Tracking noch Analysewerkzeuge oder
+        Server übertragen. Für die Begrenzung missbräuchlicher Zugriffe werden
+        IP-Adressen kurzzeitig im Arbeitsspeicher gehalten. Es werden
+        <strong>weder Tracking noch externe Analysewerkzeuge oder
         Werbenetzwerke</strong> eingesetzt und keine Cookies zu Werbe- oder
         Analysezwecken gesetzt.
+      </p>
+      <p>
+        <strong>Zugriffsprotokoll.</strong> Zur Fehlersuche und zum Erkennen
+        von Missbrauch protokolliert der Server Zeitpunkt, angefragte Adresse,
+        Antwortcode, Browserkennung und eine <strong>gekürzte
+        IP-Adresse</strong> (IPv4 auf die ersten drei Blöcke, IPv6 auf die
+        ersten 48 Bit). Das Protokoll wird nach <strong>14 Tagen</strong>
+        gelöscht.
+      </p>
+      <p>
+        <strong>Aufrufstatistik.</strong> Aus denselben Verbindungsdaten
+        werden auf dem eigenen Server Tageszähler gebildet: Aufrufe je Seite,
+        Herkunftsseite (nur der Domainname), Gerätetyp (mobil oder Desktop),
+        Downloads sowie die Nutzung von Routenplanung und Suche. Für die Zahl
+        der Besucher pro Tag wird aus IP-Adresse, Browserkennung und einem
+        täglich neu erzeugten Zufallswert eine Prüfsumme gebildet. Der
+        Zufallswert liegt nur im Arbeitsspeicher und wird nach Tagesende
+        verworfen, eine Zuordnung über mehrere Tage ist daher nicht möglich.
+        Gespeichert werden ausschließlich die Zählerstände, <strong>keine
+        IP-Adressen und keine Prüfsummen</strong>. Gehäufte Fehlversuche und
+        Sperren durch Limits werden mit der gekürzten IP-Adresse 14 Tage lang
+        gezählt, danach bleibt nur die Tagessumme.
       </p>
 
       <h3>Konten</h3>
@@ -209,7 +230,11 @@
         Gespeichert werden der Name, eine nicht umkehrbare Prüfsumme des
         Schlüssels, die hochgeladenen Touren samt früheren Fassungen sowie je
         angemeldetem Gerät eine allgemeine Bezeichnung (etwa „Firefox,
-        Linux“) und die Zeitpunkte von Anmeldung und letzter Nutzung. Die
+        Linux“) und die Zeitpunkte von Anmeldung und letzter Nutzung. Zu jeder
+        Tour wird ein Verlauf geführt: Zeitpunkte von Upload, Veröffentlichung,
+        Ablehnung und Löschung samt Dateigröße, Zahl der Bilder und
+        Streckenlänge. Der Verlauf dient der Verwaltung und wird mit dem Konto
+        gelöscht. Die
         Anmeldung auf der Website verwendet ein <strong>technisch notwendiges
         Cookie</strong>. Der Kontoname wird bei den Touren nicht öffentlich
         angezeigt.
@@ -218,9 +243,17 @@
         Ein Konto kann unter <a href="konto.html">Konto</a> jederzeit gelöscht
         werden. Die damit hochgeladenen Touren werden dabei ebenfalls
         entfernt. Gelöschte Touren werden zur Wiederherstellung im Fall von
-        Missbrauch 30 Tage aufbewahrt und danach endgültig gelöscht. Konten
-        ohne hochgeladene Tour werden nach 90 Tagen ohne Nutzung automatisch
+        Missbrauch 30 Tage aufbewahrt und danach gelöscht. Konten ohne
+        hochgeladene Tour werden nach 90 Tagen ohne Nutzung automatisch
         gelöscht.
+      </p>
+      <p>
+        <strong>Sicherungskopien.</strong> Touren, Konten und Statistik werden
+        jede Nacht auf dem Server gesichert. Aufbewahrt werden die Sicherungen
+        der letzten 14 Tage und je eine Sicherung pro Monat für 12 Monate.
+        Gelöschte Konten und Touren sind daher bis zu 12 Monate in älteren
+        Sicherungen enthalten. Sie werden nur zur Wiederherstellung nach einem
+        Ausfall verwendet und nach Ablauf der Frist automatisch entfernt.
       </p>
 
       <h3>Im Browser gespeicherte Daten</h3>
@@ -421,11 +454,32 @@
       <p>
         Viewing, planning and navigating require <strong>no account</strong>.
         When a page is accessed, technically necessary connection data (IP
-        address, time, requested file) is transmitted to the server. It is
-        <strong>neither stored permanently nor analysed</strong>. To limit
+        address, time, requested file) is transmitted to the server. To limit
         abusive access, IP addresses are held briefly in memory.
-        <strong>No tracking, analytics tools or advertising networks</strong>
-        are used, and no cookies for advertising or analytics are set.
+        <strong>No tracking, external analytics tools or advertising
+        networks</strong> are used, and no cookies for advertising or
+        analytics are set.
+      </p>
+      <p>
+        <strong>Access log.</strong> For troubleshooting and the detection of
+        abuse, the server logs time, requested address, response code,
+        browser identifier and a <strong>truncated IP address</strong> (IPv4
+        to the first three blocks, IPv6 to the first 48 bits). The log is
+        deleted after <strong>14 days</strong>.
+      </p>
+      <p>
+        <strong>Access statistics.</strong> The same connection data is used
+        on the project's own server to form daily counters: requests per page,
+        referring site (domain name only), device type (mobile or desktop),
+        downloads and the use of route planning and search. For the number of
+        visitors per day, a checksum is formed from IP address, browser
+        identifier and a random value generated anew each day. The random
+        value is held only in memory and discarded at the end of the day, so
+        no linking across several days is possible. Only the counter values
+        are stored, <strong>no IP addresses and no checksums</strong>.
+        Repeated failed attempts and blocks caused by limits are counted with
+        the truncated IP address for 14 days, after which only the daily total
+        remains.
       </p>
 
       <h3>Accounts</h3>
@@ -438,7 +492,11 @@
         Stored are the name, an irreversible hash of the key, the uploaded
         tours including earlier versions and, for each signed-in device, a
         general description (such as “Firefox, Linux”) together with the
-        times of sign-in and last use. Signing in on the website uses a
+        times of sign-in and last use. A history is kept for each tour: times
+        of upload, publication, rejection and deletion together with file
+        size, number of images and route length. The history serves
+        administration and is deleted together with the account. Signing in
+        on the website uses a
         <strong>technically necessary cookie</strong>. The account name is not
         shown publicly with the tours.
       </p>
@@ -446,9 +504,16 @@
         An account can be deleted at any time under
         <a href="konto.html">Account</a>, which also removes the tours
         uploaded with it. Deleted tours are retained for 30 days to allow
-        restoration in cases of abuse and are then permanently deleted.
-        Accounts without an uploaded tour are deleted automatically after 90
-        days without use.
+        restoration in cases of abuse and are then deleted. Accounts without
+        an uploaded tour are deleted automatically after 90 days without use.
+      </p>
+      <p>
+        <strong>Backups.</strong> Tours, accounts and statistics are backed up
+        on the server every night. The backups of the last 14 days and one
+        backup per month for 12 months are kept. Deleted accounts and tours
+        are therefore contained in older backups for up to 12 months. They are
+        used only for restoration after a failure and are removed
+        automatically when the period ends.
       </p>
 
       <h3>Data stored in the browser</h3>

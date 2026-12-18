@@ -95,12 +95,12 @@ def session_check(token):
         return None
 
 
-def upload_begin(token, tour_id, title):
+def upload_begin(token, tour_id, title, size=0):
     """Fragt tours-account. Liefert dessen Antwort oder None (nicht erreichbar)."""
     try:
         status, _, body = http_request(
             f"http://127.0.0.1:{PORT_ACCOUNT}/internal/upload-begin",
-            data=json.dumps({"token": token, "tour_id": tour_id, "title": title}).encode(),
+            data=json.dumps({"token": token, "tour_id": tour_id, "title": title, "size": size}).encode(),
             headers={"Content-Type": "application/json"}, method="POST", timeout=10)
         data = json.loads(body or b"{}")
         return data if status == 200 else None
@@ -205,7 +205,7 @@ class Handler(BaseHandler):
         want = self.headers.get("X-Tour-Id", "").strip() or info.get("id")
         if self.headers.get("X-Tour-New") == "1" or not (want and SAFE_ID_RE.match(want)):
             want = None
-        acc = upload_begin(token, want, info.get("title") or "")
+        acc = upload_begin(token, want, info.get("title") or "", len(data))
         if acc is None:
             return self.send_json(503, {"error": "Hochladen ist gerade nicht möglich. "
                                                  "Bitte später erneut versuchen."})

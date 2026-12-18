@@ -22,11 +22,19 @@ HTTP-API (nur 127.0.0.1, nicht über Caddy erreichbar):
     GET  /status                 Zustand
     GET  /tiles                  vorhandene Tiles
     POST /update                 alle Tiles jetzt prüfen
+    GET  /available              Kacheln bei brouter.de (Größe, Datum; 1 Tag zwischengespeichert)
     POST /register {"name": …}   Tile oder Sammlung hinzufügen
+    POST /register {"names": […]} mehrere Tiles in einem Auftrag
+    POST /unregister {"names": […]} Tiles entfernen (Datei wandert nach
+                                 segments4_backup/, BRouter startet neu,
+                                 map-manifest entfernt die Kartenpakete)
     POST /restart-brouter        BRouter kontrolliert neu starten
 
+Nach jeder Änderung steht die Liste der Kacheln öffentlich unter
+/maps/segments4/index.json (für den Kartenbau-Rechner und die Admin-Karte).
+
 Kommandozeile (spricht den laufenden Dienst an):
-    brouter-updater.py status | update | register austria | serve
+    brouter-updater.py status | update | register austria | unregister E10_N45 | serve
 """
 
 import argparse
@@ -35,6 +43,7 @@ import email.utils
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -70,6 +79,72 @@ COLLECTION_RE = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
 # =============================================================================
 def list_tiles():
     return sorted(p.name for p in Paths.segments.glob("*.rd5") if p.is_file())
+
+
+INDEX_FILE = "index.json"           # liegt in segments4/, öffentlich unter /maps/segments4/
+AVAILABLE_FILE = Paths.brouter / "available.json"
+AVAILABLE_MAX_AGE_S = 86400
+MAX_TILES_PER_JOB = 200
+DISK_RESERVE = 5 * 1024 ** 3        # so viel muss nach dem Hinzufügen frei bleiben
+AVAILABLE_RETRY_S = 600             # nach einem Fehlschlag frühestens erneut fragen
+_available_tried = 0.0
+
+
+def write_index():
+    """Öffentliche Liste der registrierten Kacheln (Größe, Stand)."""
+    tiles = {}
+    for name in list_tiles():
+        try:
+            st = (Paths.segments / name).stat()
+        except OSError:
+            continue
+        tiles[name[:-4]] = {"size": st.st_size, "mtime": int(st.st_mtime)}
+    atomic_write_json(Paths.segments / INDEX_FILE, {"updated": int(time.time()), "tiles": tiles})
+    try:
+        os.chmod(Paths.segments / INDEX_FILE, 0o644)
+    except OSError:
+        pass
+
+
+_SIZE_UNITS = {"": 1, "K": 1024, "M": 1024 ** 2, "G": 1024 ** 3}
+_HREF_RE = re.compile(r'href="([EW]\d{1,3}_[NS]\d{1,2})\.rd5"')
+_ROW_RE = re.compile(r'(\d{4}-\d{2}-\d{2}|\d{1,2}-\w{3}-\d{4})\s+(\d{1,2}:\d{2})\s+(\d+(?:\.\d+)?)([KMG]?)\b')
+
+
+def parse_listing(html):
+    """Verzeichnisliste (Apache oder nginx) → {Kachel: {size, date}}."""
+    out = {}
+    hits = list(_HREF_RE.finditer(html))
+    for k, m in enumerate(hits):
+        end = hits[k + 1].start() if k + 1 < len(hits) else len(html)
+        text = re.sub(r"<[^>]*>", " ", html[m.end():end]).replace("&nbsp;", " ")
+        r = _ROW_RE.search(text)
+        size = int(float(r.group(3)) * _SIZE_UNITS.get(r.group(4), 1)) if r else 0
+        out[m.group(1)] = {"size": size, "date": f"{r.group(1)} {r.group(2)}" if r else ""}
+    return out
+
+
+def available_tiles(force=False):
+    """Verzeichnis von brouter.de, höchstens einmal am Tag abgefragt."""
+    global _available_tried
+    cached = read_json_file(AVAILABLE_FILE)
+    if (not force and isinstance(cached, dict) and cached.get("tiles")
+            and time.time() - cached.get("fetched", 0) < AVAILABLE_MAX_AGE_S):
+        return cached
+    if not force and time.time() - _available_tried < AVAILABLE_RETRY_S:
+        return cached if isinstance(cached, dict) else {"fetched": 0, "tiles": {}}
+    _available_tried = time.time()
+    try:
+        status, _, body = http_request(f"{DOWNLOAD_BASE}/segments4/", timeout=30)
+        if status == 200:
+            tiles = parse_listing(body.decode("utf-8", "replace"))
+            if tiles:
+                data = {"fetched": int(time.time()), "tiles": tiles}
+                atomic_write_json(AVAILABLE_FILE, data)
+                return data
+    except OSError as e:
+        log(f"! Verzeichnis von brouter.de nicht lesbar: {e}")
+    return cached if isinstance(cached, dict) else {"fetched": 0, "tiles": {}}
 
 
 def cleanup_tmp():
@@ -263,6 +338,7 @@ def _fetch_and_install(jobs, only_if_newer):
         for tile, tmp in downloaded:
             replace_with_backup(tmp, Paths.segments / tile)
         log(f"{len(downloaded)} Tiles ersetzt.")
+        write_index()
         if RESTART_AFTER_UPDATE:
             request_brouter_restart()
     return [t for t, _ in downloaded], unchanged, failed
@@ -298,6 +374,59 @@ def run_register(name):
         save_state(registered_collections=s["registered_collections"], last_error=None)
     return {"ok": True, "kind": kind, "name": value, "downloaded": len(done),
             "failed": failed}
+
+
+def run_register_tiles(names):
+    sizes = (available_tiles().get("tiles") or {})
+    need = sum((sizes.get(n) or {}).get("size", 0) or 300 * 1024 ** 2 for n in names)
+    free = shutil.disk_usage(Paths.segments).free
+    if free - need < DISK_RESERVE:
+        raise RuntimeError(f"Zu wenig Speicher: {free // 1024 ** 2} MB frei, "
+                           f"{need // 1024 ** 2} MB nötig plus {DISK_RESERVE // 1024 ** 3} GB Reserve.")
+    jobs = [(f"{n}.rd5", f"{DOWNLOAD_BASE}/segments4/{n}.rd5") for n in names]
+    log(f"Registriere {len(jobs)} Tiles: {' '.join(names)}")
+    done, same, failed = _fetch_and_install(jobs, only_if_newer=False)
+    if not done:
+        raise RuntimeError("Kein Tile heruntergeladen.")
+    save_state(last_error=None)
+    return {"ok": True, "downloaded": len(done), "failed": failed}
+
+
+def run_unregister(names):
+    """Tiles entfernen. Die Datei wandert nach segments4_backup/ (wie beim
+    Austausch), damit ein Versehen ohne Download rückgängig zu machen ist.
+    Der Neustart von BRouter löst auch map-manifest aus, das die
+    zugehörigen Kartenpakete entfernt."""
+    present = [n for n in names if (Paths.segments / f"{n}.rd5").is_file()]
+    if not present:
+        raise RuntimeError("Keines der Tiles ist registriert.")
+    log("Warte, bis BRouter ruhig ist …")
+    if not wait_until_idle():
+        raise RuntimeError("BRouter blieb zu lange beschäftigt. Nichts entfernt.")
+    Paths.segments_backup.mkdir(parents=True, exist_ok=True)
+    for n in present:
+        os.replace(Paths.segments / f"{n}.rd5", Paths.segments_backup / f"{n}.rd5")
+        log(f"  {n}: entfernt (Sicherung in segments4_backup/)")
+    write_index()
+    save_state(last_error=None)
+    request_brouter_restart()
+    return {"ok": True, "removed": sorted(present)}
+
+
+def parse_tile_list(body):
+    names = body.get("names")
+    if not isinstance(names, list) or not names or len(names) > MAX_TILES_PER_JOB:
+        raise ValueError(f"names: Liste mit 1 bis {MAX_TILES_PER_JOB} Kacheln erwartet.")
+    out = []
+    for n in names:
+        n = str(n).strip()
+        if n.endswith(".rd5"):
+            n = n[:-4]
+        if not TILE_RE.match(n):
+            raise ValueError(f"Ungültige Kachel {n[:20]!r}.")
+        if n not in out:
+            out.append(n)
+    return out
 
 
 def start_job(fn, *args):
@@ -342,6 +471,8 @@ class Handler(BaseHandler):
         if path == "/tiles":
             tiles = list_tiles()
             return self.send_json(200, {"count": len(tiles), "tiles": tiles})
+        if path == "/available":
+            return self.send_json(200, available_tiles())
         if path == "/status":
             s = load_state()
             last = s["last_update"]
@@ -367,8 +498,16 @@ class Handler(BaseHandler):
             if not start_job(run_update):
                 return self.send_json(409, {"ok": False, "error": "Es läuft bereits ein Job."})
             return self.send_json(202, {"ok": True, "message": "Prüfung gestartet."})
+        if path in ("/register", "/unregister") and "names" in (body := self.read_json() or {}):
+            try:
+                names = parse_tile_list(body)
+            except ValueError as e:
+                return self.send_json(400, {"error": str(e)})
+            fn = run_register_tiles if path == "/register" else run_unregister
+            if not start_job(fn, names):
+                return self.send_json(409, {"ok": False, "error": "Es läuft bereits ein Job."})
+            return self.send_json(202, {"ok": True, "names": names})
         if path == "/register":
-            body = self.read_json() or {}
             try:
                 kind, value = parse_name(body.get("name"))
             except ValueError as e:
@@ -441,6 +580,7 @@ def main():
     sub.add_parser("status")
     sub.add_parser("update")
     sub.add_parser("register", help="Kachel(n) oder Sammlung registrieren").add_argument("name", nargs="+")
+    sub.add_parser("unregister", help="Kachel(n) entfernen").add_argument("name", nargs="+")
     sub.add_parser("tiles", help="registrierte Kacheln anzeigen")
     args = parser.parse_args()
     if args.cmd == "status":
@@ -449,11 +589,17 @@ def main():
         return _cli("POST", "/update", {})
     if args.cmd == "register":
         return _cli_register(args.name)
+    if args.cmd == "unregister":
+        return _cli("POST", "/unregister", {"names": args.name})
     if args.cmd == "tiles":
         return _cli("GET", "/tiles")
 
     Paths.segments.mkdir(parents=True, exist_ok=True)
     cleanup_tmp()
+    try:
+        write_index()
+    except OSError as e:
+        log(f"! index.json: {e}")
     threading.Thread(target=scheduler, daemon=True, name="scheduler").start()
     tiles = list_tiles()
     serve(Handler, PORT_BROUTER_UPDATER, log=log, banner_lines=[

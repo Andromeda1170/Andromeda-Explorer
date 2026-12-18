@@ -4,8 +4,9 @@
 # von außen erreichbar ist. Wichtig: `handle`, nicht `handle_path` —
 # die Dienste brauchen den vollen Pfad.
 #
-# Vergleiche mit deinem bisherigen Caddyfile und übernimm eigene
-# Ergänzungen (z. B. zusätzliche Header, Logs, weitere Domains).
+# Vergleiche mit dem bisherigen Caddyfile und übernimm eigene
+# Ergänzungen (z. B. zusätzliche Header, weitere Domains). Ein bisheriger
+# eigener log-Block wird durch die beiden log-Blöcke unten ersetzt.
 
 andromeda-explorer.com {
 	encode zstd gzip
@@ -18,6 +19,41 @@ andromeda-explorer.com {
 		X-Frame-Options "SAMEORIGIN"
 		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), interest-cohort=()"
 		-Server
+	}
+
+	# --- Zugriffslog ---------------------------------------------------
+	# 1. Datei: Adressen gekürzt (IPv4 /24, IPv6 /48), 14 Tage aufbewahrt.
+	#    Dient der Fehlersuche und dem Erkennen von Missbrauch.
+	log datei {
+		output file /var/log/caddy/andromeda-access.log {
+			roll_size 50MiB
+			roll_keep_for 336h
+		}
+		format filter {
+			request>remote_ip ip_mask 24 48
+			request>client_ip ip_mask 24 48
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			request>headers>X-Andromeda-Internal delete
+			resp_headers>Set-Cookie delete
+			wrap json
+		}
+	}
+	# 2. site-stats: zählt Aufrufe im Arbeitsspeicher und speichert nur
+	#    Tageszähler und gekürzte Netze (services/site-stats.py).
+	#    soft_start: Caddy startet auch, wenn site-stats nicht läuft.
+	log statistik {
+		output net 127.0.0.1:8091 {
+			dial_timeout 2s
+			soft_start
+		}
+		format filter {
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			request>headers>X-Andromeda-Internal delete
+			resp_headers>Set-Cookie delete
+			wrap json
+		}
 	}
 
 	# Tourseiten und Tourliste sind aus hochgeladenen Daten erzeugt:

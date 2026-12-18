@@ -233,6 +233,27 @@ def fetch_common():
         raise RuntimeError("lookups.dat am Server nicht gefunden")
 
 
+_SERVER_TILES = False   # noch nicht abgefragt
+
+
+def server_tiles():
+    """Registrierte Kacheln laut /maps/segments4/index.json (eine Anfrage
+    statt einer je Kachel). None, wenn der Server die Liste nicht liefert."""
+    global _SERVER_TILES
+    if _SERVER_TILES is False:
+        _SERVER_TILES = None
+        req = urllib.request.Request(f"{CFG['origin']}/maps/segments4/index.json",
+                                     headers={"User-Agent": mp.USER_AGENT + " map-builder"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = json.loads(r.read(4 * 1024 * 1024))
+            if isinstance(data.get("tiles"), dict):
+                _SERVER_TILES = set(data["tiles"])
+        except (OSError, ValueError, AttributeError) as e:
+            log(f"index.json nicht lesbar ({e}), prüfe Kacheln einzeln")
+    return _SERVER_TILES
+
+
 def fetch_segment(name):
     """BRouter-Segment der Kachel vom eigenen Server. None = dort nicht registriert."""
     Paths.segments.mkdir(parents=True, exist_ok=True)
@@ -422,8 +443,10 @@ def cmd_run(only=None, no_update=False, force=False):
         if not force and st.get("empty_ts") == ts:
             skipped += 1
             continue
-        seg = fetch_segment(name)
+        reg = server_tiles()
+        seg = fetch_segment(name) if reg is None or name in reg else None
         if seg is None:
+            (Paths.segments / f"{name}.rd5").unlink(missing_ok=True)
             missing.append(name)
             continue
         key = (f"{ts}|{seg.stat().st_size}:{int(seg.stat().st_mtime)}|{mp.TRAILS_FORMAT}|{BUILD_FORMAT}"
@@ -506,8 +529,10 @@ def _head(url):
 
 def cmd_tiles():
     have, missing = [], []
+    reg = server_tiles()
     for name in tiles_in_region():
-        (have if _head(f"{CFG['origin']}/maps/segments4/{name}.rd5") else missing).append(name)
+        ok = (name in reg) if reg is not None else _head(f"{CFG['origin']}/maps/segments4/{name}.rd5")
+        (have if ok else missing).append(name)
     print(f"Region {CFG['region']}: {len(have)} Kacheln am Server registriert: {' '.join(have)}")
     # Kacheln, die nur Meer sind, gibt es bei brouter.de nicht
     avail = [n for n in missing if _head(f"https://brouter.de/brouter/segments4/{n}.rd5")]

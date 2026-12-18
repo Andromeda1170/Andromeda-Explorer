@@ -58,9 +58,10 @@ ensure_group andromeda-internal          # dürfen /etc/andromeda/internal.key l
 ensure_user andromeda-geo
 ensure_user andromeda-tours     andromeda-internal
 ensure_user andromeda-upload    andromeda-pipeline,andromeda-internal
-ensure_user andromeda-sanitizer andromeda-pipeline
+ensure_user andromeda-sanitizer andromeda-pipeline,andromeda-tours   # liest veröffentlichte Bilder
 ensure_user andromeda-admin     andromeda-pipeline,andromeda-internal
 ensure_user andromeda-account   andromeda-internal   # Konten (eigene SQLite-Datenbank)
+ensure_user andromeda-stats     andromeda-internal   # site-stats: Zähler ohne IP-Adressen
 ensure_user brouter
 ensure_user andromeda-maps     brouter       # liest lookups.dat
 ensure_user andromeda-guard    brouter       # map-guard: liest nur Dateigrößen
@@ -109,12 +110,14 @@ mkd "$DATA/tours-api/index"          andromeda-tours:andromeda-tours        0750
 mkd "$DATA/tours-api/thumbnails"     andromeda-tours:andromeda-tours        0750
 mkd "$DATA/tours-api/pages"          andromeda-tours:andromeda-tours        0750
 mkd "$DATA/geo-cache"                andromeda-geo:andromeda-geo            0750
+mkd "$DATA/site-stats"               andromeda-stats:andromeda-stats        0700
 mkd "$DATA/brouter"                  brouter:brouter                        0755
 mkd "$DATA/brouter/segments4"        brouter:brouter                        0755
 mkd "$DATA/brouter/segments4_backup" brouter:brouter                        0750
 mkd "$DATA/brouter/customprofiles"   brouter:brouter                        0750
 mkd "$DATA/brouter/profiles2"        andromeda-geo:brouter                  2750
 mkd "$DATA/archive"                  root:root                              0700
+mkd /var/backups/andromeda             root:root                              0700
 # Offline-Kartenpakete: öffentlich (Caddy liefert sie unter /maps/ aus)
 mkd "$DATA/maps"                     andromeda-maps:andromeda-maps          0755
 mkd "$DATA/maps/map"                 andromeda-maps:andromeda-maps          0755
@@ -271,7 +274,8 @@ Fertig. Nächste Schritte (siehe docs/SERVER-SETUP.md):
   - Dienste starten:
       sudo systemctl enable --now brouter brouter-restart.path geo-gateway \\
            brouter-updater tours-api tours-upload tours-sanitizer tours-admin tours-account \\
-           map-guard map-import.path map-import.timer map-manifest.path map-manifest.timer
+           map-guard map-import.path map-import.timer map-manifest.path map-manifest.timer \\
+           site-stats andromeda-backup.timer
   - Caddyfile mit forward_auth für /maps/* übernehmen (deploy/Caddyfile), dann:
       sudo systemctl reload caddy
   - Kartenbau-Rechner zulassen:   sudo $APP/deploy/map-upload-key.sh "ssh-ed25519 AAAA… map-builder"

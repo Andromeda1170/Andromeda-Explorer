@@ -28,6 +28,7 @@ tours/staging/<job>/:
 Schreibt nur: Paths.staging, Paths.jobs, löscht in Paths.inbox.
 """
 
+import hashlib
 import io
 import json
 import os
@@ -58,6 +59,7 @@ WEBP_QUALITY = 82
 MAX_GIF_FRAMES = 300
 MAX_GIF_PIXELS = 60_000_000      # Bilder × Breite × Höhe, vor dem Dekodieren geprüft
 MAX_IMAGES = 60                  # je Tour
+MAX_IMAGE_BYTES = 30 * 1024 * 1024   # gespeicherte Bilder, die wiederverwendet werden dürfen
 MAX_RECODED_BYTES = 50 * 1024 * 1024
 MAX_ATTEMPTS = 2                 # Abbrüche (z. B. Speicher) bis der Auftrag als Fehler gilt
 
@@ -190,14 +192,47 @@ def clean_markdown(data):
 # =============================================================================
 # TOURPACK → ORDNER
 # =============================================================================
-def sanitize_tourpack(src_path, dst_dir, new_id, fallback_title=""):
+def published_images(tp_dir):
+    """Bilder der veröffentlichten Fassung einer Tour: SHA-256 → Pfad.
+    Diese Dateien hat der Sanitizer selbst erzeugt."""
+    out = {}
+    img_dir = tp_dir / "media" / "images" if tp_dir else None
+    if not img_dir or not img_dir.is_dir():
+        return out
+    for f in img_dir.iterdir():
+        try:
+            if f.is_file() and not f.is_symlink() and f.stat().st_size <= MAX_IMAGE_BYTES \
+                    and IMAGE_PATH_RE.match(f"media/images/{f.name}"):
+                out[hashlib.sha256(f.read_bytes()).hexdigest()] = f
+        except OSError:
+            continue
+    return out
+
+
+def reuse_image(data, known):
+    """Unveränderte Kopie eines schon veröffentlichten Bildes? Dann dessen
+    gespeicherte Datei (nicht die hochgeladene) verwenden, nach erneuter
+    Prüfung der Prüfsumme. Sonst None."""
+    h = hashlib.sha256(data).hexdigest()
+    f = known.get(h)
+    if f is None:
+        return None
+    try:
+        stored = f.read_bytes()
+    except OSError:
+        return None
+    return stored if hashlib.sha256(stored).hexdigest() == h else None
+
+
+def sanitize_tourpack(src_path, dst_dir, new_id, fallback_title="", reuse_dir=None):
     if src_path.stat().st_size > MAX_TOURPACK_BYTES:
         raise Reject("Datei zu groß")
     ok, info = inspect_tourpack(src_path)       # Struktur, Whitelist, Größen
     if not ok:
         raise Reject(info)
 
-    stats = {"images": 0, "original_id": None, "notes": []}
+    stats = {"images": 0, "reused": 0, "original_id": None, "notes": []}
+    known = published_images(reuse_dir)
     with zipfile.ZipFile(src_path) as zf:
         names = [n for n in zf.namelist() if not n.endswith("/") and n != "mimetype"]
         image_names = [n for n in names if IMAGE_PATH_RE.match(n)]
@@ -222,7 +257,14 @@ def sanitize_tourpack(src_path, dst_dir, new_id, fallback_title=""):
         written, total = set(), 0
         for name in image_names:
             try:
-                data = recode_image(zf.read(name), Path(name).suffix.lower())
+                raw = zf.read(name)
+                data = reuse_image(raw, known) if known else None
+                if data is not None and Path(known[hashlib.sha256(raw).hexdigest()].name).suffix.lower() \
+                        == Path(name).suffix.lower():
+                    stats["reused"] += 1           # Bild unverändert: gespeicherte Datei
+                else:
+                    data = recode_image(raw, Path(name).suffix.lower())
+                    stats["images"] += 1
             except Reject as e:
                 raise Reject(f"{name}: {e}") from None
             except (zipfile.BadZipFile, OSError, EOFError) as e:
@@ -234,7 +276,6 @@ def sanitize_tourpack(src_path, dst_dir, new_id, fallback_title=""):
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(data)
             written.add(name)
-            stats["images"] += 1
 
     manifest, route, geometry, description, notes = tourpack_rules.normalize_tourpack(
         docs["manifest.json"], docs["route.json"], geometry, description, written,
@@ -285,7 +326,10 @@ def process_job(job_path, job):
         new_id = str(uuid.uuid4())
     t0 = time.monotonic()
     try:
-        stats = sanitize_tourpack(src, tmp_dir, new_id, (job.get("original_name") or "").rsplit(".", 1)[0])
+        # Update einer veröffentlichten Tour: unveränderte Bilder nicht erneut kodieren
+        reuse_dir = Paths.published / new_id if SAFE_ID_RE.match(new_id) else None
+        stats = sanitize_tourpack(src, tmp_dir, new_id, (job.get("original_name") or "").rsplit(".", 1)[0],
+                                  reuse_dir if reuse_dir and reuse_dir.is_dir() else None)
         tmp_dir.rename(final_dir)
     except Exception as e:  # noqa: BLE001 — jeder Fehler beendet nur diesen Auftrag
         _rmtree(tmp_dir)
@@ -297,11 +341,11 @@ def process_job(job_path, job):
         log(f"✗ {job_id}: {msg}")
         return
     src.unlink(missing_ok=True)
-    job.update(status="done", processed_at=time.time(), images_processed=stats["images"],
-               images_replaced=stats["images"], assigned_id=new_id,
+    job.update(status="done", processed_at=time.time(), images_processed=stats["images"] + stats["reused"],
+               images_replaced=stats["images"], images_reused=stats["reused"], assigned_id=new_id,
                original_id=stats["original_id"], notes=stats["notes"], attempts=0)
     atomic_write_json(job_path, job)
-    log(f"✓ {job_id}: {stats['images']} Bilder neu kodiert, ID → {new_id} "
+    log(f"✓ {job_id}: {stats['images']} Bilder neu kodiert, {stats['reused']} unverändert übernommen, ID → {new_id} "
         f"({time.monotonic() - t0:.1f}s)")
 
 

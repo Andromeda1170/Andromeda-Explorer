@@ -6,14 +6,15 @@ After=network.target
 Type=simple
 User=andromeda-sanitizer
 Group=andromeda-sanitizer
-SupplementaryGroups=andromeda-pipeline
+SupplementaryGroups=andromeda-pipeline andromeda-tours
 Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 EnvironmentFile=-/etc/andromeda/andromeda.env
 ExecStart=/usr/bin/python3 /opt/andromeda/app/services/tours-sanitizer.py
 Restart=on-failure
 RestartSec=3
 UMask=0007
-# Dekodiert fremde Bilder → kein Netz, kein Zugriff auf veröffentlichte Touren.
+# Dekodiert fremde Bilder → kein Netz. Veröffentlichte Touren nur lesend
+# (unveränderte Bilder bei Updates übernehmen), alles andere schreibgeschützt.
 ReadWritePaths=/var/lib/andromeda/tours/inbox /var/lib/andromeda/tours/jobs /var/lib/andromeda/tours/staging
 MemoryDenyWriteExecute=yes
 PrivateNetwork=yes
