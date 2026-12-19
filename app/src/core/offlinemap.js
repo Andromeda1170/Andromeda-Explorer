@@ -570,14 +570,14 @@ function overlayLayers(s) {
         "icon-image": ["concat", "poi:", ["get", "cat"],
           ["case", ["==", ["get", "fee"], 1], "~f1", ["==", ["get", "fee"], 0], "~f0", ""],
           ["case", ["all", ["has", "ms"], ["!=", ["get", "ms"], "no"]], "~t", ""],
-          // Ärzte: Symbol je Fachrichtung, Allgemeinmedizin mit rotem Kreuz
+          // Ärzte: Allgemeinmedizin mit rotem Kreuz
           specExpression()],
         "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.8, 15, 1],
         // Gipfel vor Hütten (ältere Wege-Ebenen hatten Hütten wichtiger)
         "symbol-sort-key": ["match", ["get", "cat"],
           "alpine_hut", ["max", ["get", "pr"], 22], "wilderness_hut", ["max", ["get", "pr"], 25],
           // Allgemeinmedizin vor anderen Ärzten (auf Touren am häufigsten gesucht)
-          "doctors", ["case", ["==", specExpression(), "~s:gp~gp"], ["-", ["get", "pr"], 6], ["get", "pr"]],
+          "doctors", ["case", ["==", specExpression(), "~gp"], ["-", ["get", "pr"], 6], ["get", "pr"]],
           ["get", "pr"]],
         // Namen: Hütten und Gipfel ab Zoom 12, Bahnhöfe usw. ab 15, Kleinkram
         // (Parkplatz, Haltestelle, Bank …) erst ab 17 – sonst verdrängen die
