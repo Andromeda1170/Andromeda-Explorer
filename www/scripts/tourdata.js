@@ -209,7 +209,39 @@
     return out.join("");
   }
 
+  /* Empfohlene Monate: [5, 6, 7, 8, 9, 10] → „Mai bis Oktober“, über den
+   * Jahreswechsel „November bis März“, sonst Abschnitte mit Komma.
+   * Fehlt die Angabe: "" (keine Angabe, nicht „ganzjährig“). */
+  const MONTH_NAMES = {
+    de: ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+    en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  };
+  function cleanMonths(v) {
+    return Array.isArray(v) ? [...new Set(v.filter(m => Number.isInteger(m) && m >= 1 && m <= 12))].sort((a, b) => a - b) : [];
+  }
+  function fmtMonths(months, lang) {
+    const ms = cleanMonths(months);
+    if (!ms.length) return "";
+    const en = (lang || (window.AndromedaI18n && AndromedaI18n.lang && AndromedaI18n.lang()) || "de") === "en";
+    const names = MONTH_NAMES[en ? "en" : "de"];
+    if (ms.length === 12) return en ? "all year" : "ganzjährig";
+    const has = new Set(ms);
+    let start = 1;
+    for (let m = 1; m <= 12; m++) if (has.has(m) && !has.has(m === 1 ? 12 : m - 1)) { start = m; break; }
+    const runs = []; let cur = [];
+    for (let k = 0; k < 12; k++) {
+      const m = ((start - 1 + k) % 12) + 1;
+      if (has.has(m)) cur.push(m);
+      else if (cur.length) { runs.push(cur); cur = []; }
+    }
+    if (cur.length) runs.push(cur);
+    return runs.map(r => r.length === 1 ? names[r[0] - 1] : `${names[r[0] - 1]} ${en ? "to" : "bis"} ${names[r[r.length - 1] - 1]}`).join(", ");
+  }
+
   window.AndromedaTour = {
+    cleanMonths,
+    fmtMonths,
+    MONTH_NAMES,
     extractLineCoords,
     isRoundtripGeometry,
     computeStats,

@@ -55,7 +55,7 @@ export const FOOT_OPTIONS = [
   { key: "consider_town", label: "Städte meiden", def: false },
   { key: "consider_noise", label: "Lärm meiden", def: false },
   { key: "iswet", label: "Nasses Wetter berücksichtigen", def: false },
-  { key: "shortest_way", label: "Möglichst schnell am Ziel", def: false },
+  { key: "shortest_way", label: "Möglichst kurzer Weg", def: false },
   { key: "allow_poor_visibility", label: "Schlecht sichtbare Wege zulassen", def: false },
 ];
 export const BIKE_OPTIONS = [
@@ -67,7 +67,7 @@ export const BIKE_OPTIONS = [
   { key: "consider_forest", label: "Wald / Grünflächen bevorzugen", def: false },
   { key: "consider_town", label: "Städte meiden", def: false },
   { key: "consider_noise", label: "Lärm meiden", def: false },
-  { key: "fastest_way", label: "Möglichst schnell am Ziel", def: false },
+  { key: "fastest_way", label: "Möglichst direkter Weg", def: false },
 ];
 export const SAC_LEVELS = [
   { v: "0", label: "T0: nur einfachste Wege" },

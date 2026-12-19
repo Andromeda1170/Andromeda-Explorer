@@ -53,12 +53,15 @@ log = make_logger("geo")
 # --- BRouter ---
 BROUTER_TIMEOUT_S = 30
 BROUTER_RATE = SlidingWindowLimiter(120, 60, 180)     # pro IP
-MAX_URL_LEN = 8 * 1024
+MAX_URL_LEN = 32 * 1024          # Sperrgebiete (Flächen) machen Routen-URLs lang
 MAX_BODY_BYTES = 16 * 1024
 MAX_LONLATS_POINTS = 40
 MAX_PROFILE_CHANGES = 40
 
-ALLOWED_BROUTER_PARAMS = {"lonlats", "profile", "format", "alternativeidx", "timode"}
+ALLOWED_BROUTER_PARAMS = {"lonlats", "profile", "format", "alternativeidx", "timode", "nogos", "polygons"}
+NOGO_MAX = 30                    # Sperrgebiete je Anfrage (wie in der App, app/src/core/nogo.js)
+NOGO_R_MIN, NOGO_R_MAX = 20, 20000
+POLY_MAX_PTS = 100
 ALLOWED_FORMATS = {"geojson", "gpx", "kml", "csv"}
 PROFILE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 CHANGE_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,60}$")
@@ -174,6 +177,39 @@ def parse_lonlats(value):
             return f"Punkt außerhalb des Wertebereichs: {p[:40]!r}"
         points.append((lon, lat))
     return points
+
+
+def parse_nogos(nogos, polygons):
+    """Sperrgebiete prüfen und neu zusammensetzen → (nogos, polygons) oder Fehlertext.
+    nogos: „lon,lat,radius|…“, polygons: „lon,lat,lon,lat,…|…“ (BRouter-Format)."""
+    def ll(lon_s, lat_s):
+        lon, lat = float(lon_s), float(lat_s)
+        if not (-180.0 <= lon <= 180.0 and -85.0 <= lat <= 85.0):
+            raise ValueError
+        return f"{lon:.6f}".rstrip("0").rstrip("."), f"{lat:.6f}".rstrip("0").rstrip(".")
+    out_c, out_p = [], []
+    try:
+        for part in (nogos or "").split("|"):
+            if not part:
+                continue
+            lon_s, lat_s, r_s = part.split(",")
+            lon, lat = ll(lon_s, lat_s)
+            r = float(r_s)
+            if not (NOGO_R_MIN <= r <= NOGO_R_MAX):
+                return "Radius außerhalb des Bereichs"
+            out_c.append(f"{lon},{lat},{round(r)}")
+        for part in (polygons or "").split("|"):
+            if not part:
+                continue
+            v = part.split(",")
+            if len(v) % 2 or not 3 <= len(v) // 2 <= POLY_MAX_PTS:
+                return "Fläche mit ungültiger Punktzahl"
+            out_p.append(",".join(",".join(ll(v[i], v[i + 1])) for i in range(0, len(v), 2)))
+    except ValueError:
+        return "ungültige Zahl"
+    if len(out_c) + len(out_p) > NOGO_MAX:
+        return f"zu viele Sperrgebiete (höchstens {NOGO_MAX})"
+    return "|".join(out_c), "|".join(out_p)
 
 
 def route_cost(points, alternativeidx):
@@ -495,6 +531,14 @@ class Handler(BaseHandler):
         except ValueError:
             return self.send_json(400, {"error": "Ungültige Zahl."})
         qs["alternativeidx"], qs["timode"] = [str(alt)], [str(timode)]
+        if "nogos" in qs or "polygons" in qs:
+            ng = parse_nogos(qs.pop("nogos", [""])[0], qs.pop("polygons", [""])[0])
+            if isinstance(ng, str):
+                return self.send_json(400, {"error": f"Sperrgebiete ungültig: {ng}"})
+            if ng[0]:
+                qs["nogos"] = [ng[0]]
+            if ng[1]:
+                qs["polygons"] = [ng[1]]
 
         cost, longest = route_cost(points, alt)
         is_short = longest < SHORT_ROUTE_THRESHOLD_M and cost < SHORT_ROUTE_MAX_TOTAL_M

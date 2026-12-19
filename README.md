@@ -124,7 +124,9 @@ from the track. The same procedure is used for planning along waymarked
 routes, whose course is read from the trails layer (`core/routechain.js`,
 `core/routefollow.js`). Plans can be saved, exported as GPX with turn
 instructions, shared as plan files including all parameters and no-go
-areas, or shared as links to the website.
+areas, or shared as links to the website, which carry the no-go areas as
+well. The route planner of the website edits no-go areas in the same format,
+so plan files and links can be exchanged in both directions.
 
 Every route is evaluated by an elevation profile coloured by gradient and by
 a breakdown of length by path type, surface and SAC scale. Selecting a
@@ -308,6 +310,7 @@ fields `lat` and `lon`.
 | `difficulty` | free text and ratings from 1 to 5 for `overall`, `technique` and `condition` |
 | `location` | `start`, `center` and `end`, each with country, region, district, municipality and place |
 | `roadbike` | road-bike suitability of cycling tours |
+| `months` | recommended months 1 to 12 (optional, a recommendation only; missing means no information) |
 | `waypoints` | name, position, elevation, note and images |
 | `images` | general images with captions |
 | `turn_instructions` | turn instructions referring to point indices of the geometry |

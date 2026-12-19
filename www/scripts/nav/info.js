@@ -329,7 +329,8 @@ function renderInfoPane(route) {
     const isRoadbike = routeData.roadbike === true;
     const placeSeq = fmtPlaceSequence(loc, isRoundtrip);
     const regionList = fmtRegionList(loc);
-    if (placeSeq || regionList || isRoundtrip || isRoadbike) {
+    const monthsTxt = AndromedaTour.fmtMonths(routeData.months);
+    if (placeSeq || regionList || isRoundtrip || isRoadbike || monthsTxt) {
       const s = document.createElement("div");
       s.style.marginBottom = "20px";
       let html = `<h3 class="settings-heading">Routenverlauf</h3>`;
@@ -337,6 +338,7 @@ function renderInfoPane(route) {
       if (isRoadbike)  html += `<div style="font-size:12.5px;line-height:1.5;margin-bottom:4px;color:var(--text-muted);">🚴 Rennradtauglich</div>`;
       if (placeSeq) html += `<div data-no-i18n style="font-size:13.5px;line-height:1.5;margin-bottom:4px;">${escapeHtml(placeSeq)}</div>`;
       if (regionList && regionList !== placeSeq) html += `<div data-no-i18n style="font-size:12.5px;line-height:1.5;color:var(--text-muted);">${escapeHtml(regionList)}</div>`;
+      if (monthsTxt) html += `<div style="font-size:12.5px;line-height:1.5;margin-top:4px;color:var(--text-muted);">Empfohlen: <span data-no-i18n>${escapeHtml(monthsTxt)}</span> (nur eine Empfehlung)</div>`;
       s.innerHTML = html;
       el.appendChild(s);
     }

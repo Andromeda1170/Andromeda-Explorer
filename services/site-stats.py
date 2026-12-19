@@ -64,9 +64,12 @@ BOT_RE = re.compile(r"bot|crawl|spider|slurp|curl|wget|python|httpclient|java/|g
                     r"headless|scrapy|monitor|uptime|preview|facebookexternalhit|feedfetcher",
                     re.IGNORECASE)
 MOBILE_RE = re.compile(r"mobile|android|iphone|ipad|ipod", re.IGNORECASE)
-ATTACK_RE = re.compile(r"(^|/)(wp-admin|wp-login|wp-content|xmlrpc\.php|\.env|\.git|\.aws|"
-                       r"phpmyadmin|cgi-bin|vendor/phpunit|actuator|\.well-known/security\.txt\.bak|"
-                       r"admin\.php|config\.php|server-status|boaform|HNAP1)", re.IGNORECASE)
+ATTACK_RE = re.compile(r"(^|/)(wp-admin|wp-login|wp-content|wp-includes|wordpress|xmlrpc\.php|\.env|\.git|"
+                       r"\.aws|\.ssh|\.DS_Store|\.vscode|\.idea|phpmyadmin|pma|cgi-bin|vendor/phpunit|"
+                       r"actuator|admin\.php|config\.php|config\.json|configuration\.php|server-status|"
+                       r"boaform|HNAP1|@vite|redfish|telescope|_ignition|solr|druid|owa|ecp|autodiscover|"
+                       r"geoserver|containers/json|v1\.\d+/|api/v1/pods|\.php\d?$|\.asp|\.aspx|\.jsp|"
+                       r"backup|\.sql|\.bak|\.old|\.zip$|\.tar|sftp-config|credentials|id_rsa)", re.IGNORECASE)
 PAGE_NAMES = {
     "/": "Startseite", "/index.html": "Startseite", "/routing.html": "Routenplaner",
     "/navigation.html": "Navigation", "/tourpack-viewer.html": "Tour-Betrachter",

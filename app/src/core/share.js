@@ -7,6 +7,7 @@ import { Share } from "@capacitor/share";
 import { ACTIVITIES } from "./routing.js";
 import { getSettings } from "./settings.js";
 import { tx } from "./tx.js";
+import { sanitizeNogos } from "./nogo.js";
 
 /* App-Optionen → Feld-IDs der Website */
 const FOOT_IDS = {
@@ -38,7 +39,7 @@ function siteOrigin() {
   return "https://andromeda-explorer.com";
 }
 
-export function buildShareUrl({ activity, options, fitness, points }) {
+export function buildShareUrl({ activity, options, fitness, points, nogos }) {
   const a = ACTIVITIES[activity];
   const ids = a.kind === "bike" ? BIKE_IDS : FOOT_IDS;
   const o = {};
@@ -52,6 +53,10 @@ export function buildShareUrl({ activity, options, fitness, points }) {
     o,
     c: "#2a6fbf", op: 0.9, arr: true,
   };
+  // Sperrgebiete kompakt (wie www/scripts/nogo.js): Kreis [lon, lat, r], Fläche [[lon, lat], …]
+  const r5 = v => Math.round(v * 1e5) / 1e5;
+  const ng = sanitizeNogos(nogos).map(n => n.kind === "circle" ? [r5(n.c[0]), r5(n.c[1]), n.r] : n.pts.map(p => [r5(p[0]), r5(p[1])]));
+  if (ng.length) data.ng = ng;
   return `${siteOrigin()}/routing.html?r=${base64UrlEncode(JSON.stringify(data))}`;
 }
 

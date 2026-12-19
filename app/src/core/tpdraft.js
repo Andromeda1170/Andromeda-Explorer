@@ -35,7 +35,7 @@ const emptyLoc = () => ({ start: {}, center: {}, end: {} });
 export function newDraft() {
   return {
     v: 1, id: uid(), created: new Date().toISOString(), tourId: null, source: null,
-    title: "", activity: "hiking", roadbike: false, duration_h: 0, duration_min: 0,
+    title: "", activity: "hiking", roadbike: false, months: [], duration_h: 0, duration_min: 0,
     ratings: { overall: 0, technique: 0, condition: 0 }, diff_text: "", tags: [],
     description: "", location: emptyLoc(),
     coords: [], hints: [], tagSegments: [], planned: false, origin: "",
@@ -94,6 +94,7 @@ export function draftFromTour(t) {
   d.title = route.title || manifest.title || "";
   d.activity = TP_ACT[route.type] ? route.type : "hiking";
   d.roadbike = route.roadbike === true;
+  d.months = T() && T().cleanMonths ? T().cleanMonths(route.months) : [];
   const st = route.stats || {};
   d.duration_h = parseInt(st.duration_h, 10) || 0;
   d.duration_min = parseInt(st.duration_min, 10) || 0;
@@ -309,6 +310,7 @@ export async function buildPack(d) {
     thumbnail_file: d.thumbnail && ok(d.thumbnail) ? d.thumbnail : null,
     location: Object.keys(loc).length ? loc : undefined,
     roadbike: d.activity === "cycling" ? !!d.roadbike : false,
+    months: d.months && d.months.length ? T().cleanMonths(d.months) : undefined,
     waypoints: d.waypoints.map(w => ({ id: w.id, name: w.name || "Wegpunkt", lat: +w.lat, lon: +w.lon, ele: w.ele ?? null, note: w.note || "", images: w.images.filter(ok) })),
     images: d.images.filter(g => ok(g.path)).map(g => ({ path: g.path, caption: g.caption || "" })),
     tags: d.tags || [],

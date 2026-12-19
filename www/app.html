@@ -143,20 +143,26 @@
     <section id="karten">
       <h2>Offline-Karten</h2>
       <p>
-        Kartendaten werden in Feldern von 5 × 5 Grad installiert. Jedes Feld
-        enthält die Grundkarte, ein Höhenmodell für Höhenschraffur, Höhenlinien und
-        Höhenprofile, eine Ebene mit Wegen, markierten Routen und
-        Sehenswürdigkeiten, einen Suchindex sowie die Daten für die
-        Routenberechnung. Die Dateien stammen aus OpenStreetMap und werden
-        monatlich neu erstellt. Für Gebiete ohne Serverangebot lassen sich die
-        Felder auf einem eigenen Computer erzeugen und in der App hinzufügen.
-        Ohne installierte Felder zeigt die App nur eine grobe Übersichtskarte
-        der Länder.
+        Zur Verwendung der Andromeda-Explorer-App ist es notwendig,
+        Kartendaten einer oder mehrerer gewünschter Regionen aufs
+        Smartphone herunterzuladen. Kartendaten sind in Segmenten von 5&nbsp;×&nbsp;5 Grad verfügbar. Beim ersten Starten der App ermittelt
+        diese automatisch das Kartensegment des aktuellen Standortes
+        und bietet den Download dieses Segments an.
       </p>
       <p>
-        Wege werden auf Wunsch nach SAC-Skala (T1 bis T6) eingefärbt.
+        Jedes Kartensegment enthält eine Grundkarte, ein Höhenmodell,
+        markierte Routen und Lokalitäten, einen Suchindex sowie
+        Wegdaten für Routenberechnungen. Die Dateien stammen aus
+        OpenStreetMap und werden monatlich neu generiert.
+      </p>
+      <p>
+        Auf der Offline-Karte werden Lokalitäten wie Gasthäuser,
+        Trinkwasserstellen, Geschäfte, Berggipfel, Hütten, Parkplätze,
+        Haltestellen öffentlicher Verkehrsmittel, Bänke,
+        Aussichtsplätze, Badestellen und vieles mehr angezeigt.
         Markierte Wander- und Radrouten erscheinen mit Nummer und
-        Wegzeichen. Außerdem gibt es einen Nachtmodus.
+        Wegzeichen. Wanderpfade können anhand ihrer Schwierigkeit
+        (SAC-Skala T1 bis T6) eingefärbt werden.
       </p>
       <div class="shots">
         <figure><a href="images/app/sac-scale.jpg" target="_blank" rel="noopener"><img src="images/app/sac-scale.jpg" width="540" height="1140" loading="lazy" alt="Wege nach SAC-Skala"></a><figcaption>Wege nach SAC-Skala</figcaption></figure>
@@ -168,13 +174,15 @@
     <section id="planen">
       <h2>Routenplanung</h2>
       <p>
-        Die Routen berechnet BRouter direkt auf dem Gerät, mit denselben
-        Profilen wie der Routenplaner der Website: Wandern, Laufen, Trekkingrad
-        und Rennrad. Für Wanderungen lassen sich höchste und bevorzugte
-        SAC-Schwierigkeit festlegen, für alle Profile Tempo und Kriterien der
-        Wegwahl. Weitere Funktionen sind Sperrgebiete, das Nachplanen
-        aufgezeichneter GPX-Tracks auf dem Wegenetz und die Planung entlang
-        markierter Routen.
+        Die Routen werden mittels BRouter direkt auf dem Gerät
+        berechnet, folgende Profile stehen zur Verfügung: Wandern,
+        Laufen, Trekkingrad und Rennrad. Jedes Profil bietet diverse
+        Parameter. Für Wanderungen lassen sich beispielsweise höchste
+        und bevorzugte SAC-Schwierigkeit festlegen, beim Radeln können
+        Hauptstraßen vermieden oder möglichst ruhige Routen gewählt
+        werden. Das Trekkingradprofil plant vor allem Routen über
+        Nebenstraßen, Radwege, aber auch geschotterte Feldwege, das
+        Rennradprofil priorisiert asphaltierte Straßen.
       </p>
       <div class="shots">
         <figure><a href="images/app/plan-hiking.jpg" target="_blank" rel="noopener"><img src="images/app/plan-hiking.jpg" width="540" height="1140" loading="lazy" alt="Geplante Wanderung mit Kennzahlen"></a><figcaption>Geplante Wanderung mit Kennzahlen</figcaption></figure>
@@ -186,10 +194,11 @@
     <section id="auswertung">
       <h2>Auswertung einer Route</h2>
       <p>
-        Für jede Route stehen ein nach Steigung eingefärbtes Höhenprofil sowie
-        eine Aufschlüsselung nach Wegtypen, Belägen und SAC-Skala zur
-        Verfügung. Ein Tipp auf eine Kategorie hebt die betreffenden Abschnitte
-        auf der Karte hervor.
+        Für jede Route stehen ein nach Steigung eingefärbtes
+        Höhenprofil sowie eine Aufschlüsselung nach Wegtypen,
+        Oberflächenbelägen und SAC-Skala zur Verfügung. Ein Antippen
+        auf eine Kategorie hebt die betreffenden Abschnitte auf der
+        Karte hervor.
       </p>
       <div class="shots">
         <figure><a href="images/app/elevation-profile.jpg" target="_blank" rel="noopener"><img src="images/app/elevation-profile.jpg" width="540" height="1140" loading="lazy" alt="Höhenprofil nach Steigung"></a><figcaption>Höhenprofil nach Steigung</figcaption></figure>
@@ -200,11 +209,14 @@
     <section id="suche">
       <h2>Suche</h2>
       <p>
-        Die Suche findet Orte, Gipfel, Hütten, Straßen, Adressen und
-        Sehenswürdigkeiten ohne Internetverbindung. Kategorien wie Trinkwasser
-        oder Hütten lassen sich um den eigenen Standort, im Kartenausschnitt
-        oder entlang der geplanten Route suchen. Bei der Suche entlang der
-        Route sind die Treffer nach ihrer Position auf der Strecke geordnet.
+        Die Suche findet Orte, Gipfel, Gasthäuser, Straßen, Adressen,
+        Sehenswürdigkeiten und vieles mehr auf Basis der
+        Offline-Karte. Kategorien wie Trinkwasser oder Hütten lassen
+        sich um den eigenen Standort, im aktuell angezeigten
+        Kartenausschnitt oder entlang der geplanten Route suchen. Bei
+        der Suche entlang der Route sind die Treffer nach ihrer
+        Position auf der Strecke geordnet. Freitextsuchen wie „Gipfel
+        höher als 1500 m nahe Aspang“ sind auch möglich.
       </p>
       <div class="shots">
         <figure><a href="images/app/search-along-route.jpg" target="_blank" rel="noopener"><img src="images/app/search-along-route.jpg" width="540" height="1140" loading="lazy" alt="Trinkwasser entlang der Route"></a><figcaption>Trinkwasser entlang der Route</figcaption></figure>
@@ -215,40 +227,40 @@
     <section id="navigation">
       <h2>Navigation und Aufzeichnung</h2>
       <p>
-        Die Navigation läuft als Hintergrunddienst und gibt Abbiegehinweise,
-        Wegpunkthinweise und Warnungen beim Verlassen der Route auch bei
-        ausgeschaltetem Bildschirm aus, mit Sprachansage auf Deutsch oder
-        Englisch. Navigiert werden können geplante Routen, Touren und
-        GPX-Dateien. Aufzeichnungen enthalten Strecke, Zeiten, Höhenmeter und
-        ein Höhenprofil und lassen sich als GPX exportieren oder in ein
-        TourPack übernehmen.
+        Die Navigation läuft als Hintergrunddienst und gibt
+        Abbiegehinweise, Wegpunkthinweise und Warnungen beim Verlassen
+        der Route auch bei ausgeschaltetem Bildschirm aus, mit
+        Sprachansage auf Deutsch oder Englisch. Eine Aktivität lässt
+        sich auch aufzeichnen, Aufzeichnungen enthalten die Strecke
+        selbst, Bewegungszeit, Höhenmeter und Höhenprofil und lassen
+        sich als GPX exportieren, es ist auch möglich daraus ein
+        TourPack zu erstellen und dieses hochzuladen.
       </p>
     </section>
 
     <section id="touren">
       <h2>Touren</h2>
       <p>
-        TourPacks lassen sich aus Dateien öffnen, beim Tourhoster suchen und
-        herunterladen sowie in der App erstellen und hochladen. Für das
-        Hochladen ist ein Konto erforderlich, alle anderen Funktionen sind
-        ohne Konto nutzbar.
-      </p>
-      <p>
-        Die Aktualitätsprüfung plant eine Tour auf dem Wegenetz der
-        installierten Offline-Karte nach und meldet grobe Unterschiede:
-        abweichenden Verlauf, gesperrte Wege und geänderte SAC-Einstufung.
-        Sie bezieht sich auf den OpenStreetMap-Stand der Offline-Karte und
-        sagt über spätere Änderungen nichts aus.
+        TourPacks lassen sich aus dem Dateiexplorer, Webbrowser oder
+        Messenger-Apps öffnen oder können in der App gesucht und
+        heruntergeladen werden. Aus Plänen oder Aufzeichnungen lassen
+        sich eigene TourPacks erstellen, die dann bei
+        Andromeda-Explorer hochgeladen werden können. Für das
+        Hochladen ist ein Konto erforderlich, alle anderen Funktionen
+        sind ohne Konto nutzbar.
       </p>
     </section>
 
     <section id="daten">
       <h2>Daten</h2>
       <p>
-        Touren, Routen, Aufzeichnungen, gespeicherte Orte und Einstellungen
-        werden ausschließlich auf dem Gerät gespeichert. Die App enthält
-        weder Werbung noch Analysewerkzeuge. Details stehen in den
-        <a href="rechtliches.html#daten">rechtlichen Hinweisen</a>.
+        Touren, Routen, Aufzeichnungen, gespeicherte Orte und
+        Einstellungen werden ausschließlich auf dem Gerät gespeichert.
+        Hochgeladene Touren dienen der Weitergabe und nicht als
+        Sicherung, ihr dauerhafter Verbleib auf dem Server ist nicht
+        gewährleistet. Die App enthält weder Werbung noch
+        Analysewerkzeuge. Details stehen in den <a
+        href="rechtliches.html#daten">rechtlichen Hinweisen</a>.
       </p>
     </section>
 
@@ -300,19 +312,25 @@
     <section id="en-maps">
       <h2>Offline maps</h2>
       <p>
-        Map data is installed in tiles of 5 × 5 degrees. Each tile contains the
-        base map, an elevation model for hillshading, contour lines and
-        elevation profiles, a layer with paths, waymarked routes and points of
-        interest, a search index and the data for route calculation. The files
-        are derived from OpenStreetMap and rebuilt monthly. For areas not
-        offered by a server, tiles can be produced on a personal computer and
-        added in the application. Without installed tiles, the application
-        shows only a coarse overview map of the countries.
+        The Andromeda-Explorer app requires map data of one or more
+        regions to be downloaded to the smartphone. Map data is
+        available in segments of 5&nbsp;×&nbsp;5 degrees. On first start, the
+        app automatically determines the map segment of the current
+        location and offers to download this segment.
       </p>
       <p>
-        Paths can be coloured by SAC scale (T1 to T6). Waymarked hiking and
-        cycling routes are shown with number and waymark symbol. A night mode
-        is also available.
+        Each map segment contains a base map, an elevation model,
+        marked routes and points of interest, a search index and path
+        data for route calculation. The files are derived from
+        OpenStreetMap and regenerated every month.
+      </p>
+      <p>
+        The offline map shows points of interest such as restaurants,
+        drinking water, shops, summits, huts, car parks, public
+        transport stops, benches, viewpoints, bathing spots and much
+        more. Marked hiking and cycling routes appear with their
+        number and waymark. Footpaths can be coloured by difficulty
+        (SAC scale T1 to T6).
       </p>
       <div class="shots">
         <figure><a href="images/app/sac-scale.jpg" target="_blank" rel="noopener"><img src="images/app/sac-scale.jpg" width="540" height="1140" loading="lazy" alt="Paths by SAC scale"></a><figcaption>Paths by SAC scale</figcaption></figure>
@@ -324,12 +342,15 @@
     <section id="en-planning">
       <h2>Route planning</h2>
       <p>
-        Routes are calculated by BRouter on the device, with the same profiles
-        as the route planner of the website: hiking, running, trekking bike and
-        road bike. For hiking, maximum and preferred SAC difficulty can be set,
-        for all profiles pace and route preferences. Further functions are
-        no-go areas, re-planning of recorded GPX tracks on the path network and
-        planning along waymarked routes.
+        Routes are calculated with BRouter directly on the device, the
+        following profiles are available: hiking, running, trekking
+        bike and road bike. Each profile offers various parameters.
+        For hikes, for example, the highest and the preferred SAC
+        difficulty can be set, for cycling, main roads can be avoided
+        or routes as quiet as possible chosen. The trekking bike
+        profile mainly plans routes along minor roads and cycle paths,
+        but also gravel tracks, the road bike profile prioritises
+        paved roads.
       </p>
       <div class="shots">
         <figure><a href="images/app/plan-hiking.jpg" target="_blank" rel="noopener"><img src="images/app/plan-hiking.jpg" width="540" height="1140" loading="lazy" alt="Planned hike with key figures"></a><figcaption>Planned hike with key figures</figcaption></figure>
@@ -341,9 +362,10 @@
     <section id="en-analysis">
       <h2>Route analysis</h2>
       <p>
-        Every route has an elevation profile coloured by gradient and a
-        breakdown by path type, surface and SAC scale. A tap on a category
-        highlights the corresponding sections on the map.
+        Each route comes with an elevation profile coloured by
+        gradient and a breakdown by path type, surface and SAC scale.
+        Tapping a category highlights the corresponding sections on
+        the map.
       </p>
       <div class="shots">
         <figure><a href="images/app/elevation-profile.jpg" target="_blank" rel="noopener"><img src="images/app/elevation-profile.jpg" width="540" height="1140" loading="lazy" alt="Elevation profile by gradient"></a><figcaption>Elevation profile by gradient</figcaption></figure>
@@ -354,11 +376,14 @@
     <section id="en-search">
       <h2>Search</h2>
       <p>
-        The search finds places, peaks, huts, streets, addresses and points of
-        interest without an internet connection. Categories such as drinking
-        water or huts can be searched around the current position, within the
-        map view or along the planned route. When searching along the route,
-        results are ordered by their position along it.
+        The search finds places, summits, restaurants, streets,
+        addresses, sights and much more on the basis of the offline
+        map. Categories such as drinking water or huts can be searched
+        around the current location, within the visible map area or
+        along the planned route. When searching along the route,
+        results are ordered by their position on the route. Free-text
+        queries such as "summits higher than 1500 m near Aspang" are
+        also possible.
       </p>
       <div class="shots">
         <figure><a href="images/app/search-along-route.jpg" target="_blank" rel="noopener"><img src="images/app/search-along-route.jpg" width="540" height="1140" loading="lazy" alt="Drinking water along the route"></a><figcaption>Drinking water along the route</figcaption></figure>
@@ -369,38 +394,36 @@
     <section id="en-navigation">
       <h2>Navigation and recording</h2>
       <p>
-        Navigation runs as a background service and issues turn notices,
-        waypoint notices and off-route warnings with the screen switched off,
-        with voice output in German or English. Planned routes, tours and GPX
-        files can be navigated. Recordings contain distance, times, ascent and
-        an elevation profile and can be exported as GPX or converted into a
-        TourPack.
+        Navigation runs as a background service and gives turn
+        instructions, waypoint announcements and off-route warnings
+        even with the screen off, with voice output in German or
+        English. An activity can also be recorded, recordings contain
+        the track itself, moving time, elevation gain and elevation
+        profile and can be exported as GPX, and it is also possible to
+        create a TourPack from a recording and upload it.
       </p>
     </section>
 
     <section id="en-tours">
       <h2>Tours</h2>
       <p>
-        TourPacks can be opened from files, searched and downloaded from a tour
-        host, and created and uploaded in the application. Uploading requires
-        an account, all other functions can be used without one.
-      </p>
-      <p>
-        The up-to-date check re-plans a tour on the path network of the
-        installed offline map and reports major differences: a different
-        course, closed paths and changed SAC grading. It refers to the
-        OpenStreetMap data of the offline map and says nothing about later
-        changes.
+        TourPacks can be opened from the file manager, the web browser
+        or messenger apps, or searched for and downloaded in the app.
+        Own TourPacks can be created from plans or recordings and then
+        uploaded to Andromeda-Explorer. Uploading requires an account,
+        all other functions can be used without one.
       </p>
     </section>
 
     <section id="en-data">
       <h2>Data</h2>
       <p>
-        Tours, routes, recordings, saved places and settings are stored
-        exclusively on the device. The application contains neither
-        advertising nor analytics tools. Details are given in the
-        <a href="rechtliches.html#en-data">legal information</a>.
+        Tours, routes, recordings, saved places and settings are
+        stored exclusively on the device. Uploaded tours serve sharing
+        and not as a backup, their permanent availability on the
+        server is not guaranteed. The app contains neither advertising
+        nor analytics tools. Details are available in the <a
+        href="rechtliches.html#daten">legal information</a>.
       </p>
     </section>
 

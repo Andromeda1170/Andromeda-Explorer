@@ -40,6 +40,7 @@ let away = null;              // Editor kurz ausgeblendet (Karte, Planer): Funkt
 const REC_ICON = { hiking: { icon: "🥾", label: "Wandern" }, cycling: { icon: "🚲", label: "Radfahren" }, running: { icon: "🏃", label: "Laufen" }, other: { icon: "🧭", label: "Andere Aktivität" } };
 const REC_TO_TP = { hiking: "hiking", cycling: "cycling", running: "running", other: "hiking" };
 const TP_TO_PLAN = d => d.activity === "cycling" ? (d.roadbike ? "roadbike" : "trekking") : d.activity === "running" ? "running" : "hiking";
+const MONTHS = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
 /* ============================================================
  * Öffnen
@@ -449,6 +450,9 @@ function routeHtml() {
     <h2 class="set-h">Art</h2>
     <div class="seg-scroll tp-acts">${acts}</div>
     ${D.activity === "cycling" ? `<div class="set-group"><label class="set-row"><span class="set-text">Rennradtauglich<small>Durchgehend asphaltiert, ohne Schotter- oder grobe Waldwege</small></span><input type="checkbox" class="switch" data-f="roadbike"${D.roadbike ? " checked" : ""}></label></div>` : ""}
+    <h2 class="set-h">Empfohlene Monate</h2>
+    <div class="tp-months">${MONTHS.map((m, i) => `<button type="button" data-month="${i + 1}" class="${(D.months || []).includes(i + 1) ? "active" : ""}">${m}</button>`).join("")}</div>
+    <p class="muted tp-hint">Optional und nur eine Empfehlung, die Verhältnisse unterscheiden sich von Jahr zu Jahr. Ohne Auswahl gibt es keine Angabe. Ganzjährig bedeutet alle zwölf Monate.</p>
     <h2 class="set-h">Geschätzte Dauer</h2>
     <div class="tp-dur">
       <label class="field"><span>Stunden</span><input type="number" inputmode="numeric" min="0" max="99" data-f="duration_h" value="${+D.duration_h || 0}"></label>
@@ -537,6 +541,14 @@ function onClick(e) {
   if (!t) return;
   if (t.dataset.act) { D.activity = t.dataset.act; if (D.activity !== "cycling") D.roadbike = false; changed(); render(); return; }
   if (t.dataset.star) { D.ratings[t.dataset.star] = +t.dataset.v; changed(); render(); return; }
+  if (t.dataset.month) {
+    const m = +t.dataset.month, set = new Set(D.months || []);
+    if (set.has(m)) set.delete(m); else set.add(m);
+    D.months = [...set].sort((a, b) => a - b);
+    t.classList.toggle("active", set.has(m));
+    changed();
+    return;
+  }
   if (t.dataset.loc) { editLocation(t.dataset.loc); return; }
   if (t.dataset.wp) { editWaypoint(t.dataset.wp); return; }
   if (t.dataset.ph != null) { editPhoto(+t.dataset.ph); return; }

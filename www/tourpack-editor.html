@@ -430,6 +430,10 @@
     .img-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
     .row-3 { grid-template-columns: 1fr 1fr; }
   }
+  .month-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .month-chips button { padding: 6px 0; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    border-radius: var(--radius-sm); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .month-chips button.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -499,6 +503,17 @@
               <span>Rennradtauglich</span>
             </label>
             <div class="hint">Für Routen, die durchgehend asphaltiert sind und weder Schotterabschnitte noch grobe Waldwege enthalten.</div>
+          </div>
+
+          <div class="field" id="monthsField">
+            <label>Empfohlene Monate</label>
+            <div class="month-chips" id="monthChips">
+              <button type="button" data-m="1">Jän</button><button type="button" data-m="2">Feb</button><button type="button" data-m="3">Mär</button>
+              <button type="button" data-m="4">Apr</button><button type="button" data-m="5">Mai</button><button type="button" data-m="6">Jun</button>
+              <button type="button" data-m="7">Jul</button><button type="button" data-m="8">Aug</button><button type="button" data-m="9">Sep</button>
+              <button type="button" data-m="10">Okt</button><button type="button" data-m="11">Nov</button><button type="button" data-m="12">Dez</button>
+            </div>
+            <div class="hint">Optional und nur eine Empfehlung, die Verhältnisse unterscheiden sich von Jahr zu Jahr. Ohne Auswahl gibt es keine Angabe. Ganzjährig bedeutet alle zwölf Monate.</div>
           </div>
 
           <div class="stats-card">
@@ -990,6 +1005,7 @@ const state = {
   diff_text: "",
   ratings: { overall: 0, technique: 0, condition: 0 },
   roadbike: false,
+  months: [],            // empfohlene Monate 1 bis 12, leer = keine Angabe
   description: "",
   tags: [],
   coords: [],
@@ -1646,6 +1662,25 @@ function bindForm() {
       state.roadbike = !!e.target.checked;
     });
   }
+
+  $("monthChips").addEventListener("click", e => {
+    const b = e.target.closest("button[data-m]");
+    if (!b) return;
+    const m = +b.dataset.m;
+    const set = new Set(state.months || []);
+    if (set.has(m)) set.delete(m); else set.add(m);
+    state.months = [...set].sort((a, b2) => a - b2);
+    renderMonthChips();
+  });
+}
+
+function renderMonthChips() {
+  const set = new Set(state.months || []);
+  document.querySelectorAll("#monthChips button[data-m]").forEach(b => {
+    const on = set.has(+b.dataset.m);
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
 }
 
 function bindStars() {
@@ -2499,7 +2534,7 @@ function contentFingerprint() {
   const s = state;
   return JSON.stringify([
     s.title, s.activity, s.duration_h, s.duration_min, s.diff_text, s.ratings,
-    s.roadbike, s.description, s.tags, s.coords, s.location, s.thumbnailPath,
+    s.roadbike, s.months, s.description, s.tags, s.coords, s.location, s.thumbnailPath,
     (s.waypoints || []).map(w => [w.name, w.lat, w.lon, w.ele, w.note, w.images]),
     (s.generalImages || []).map(g => [g.path, g.caption]),
   ]);
@@ -2530,6 +2565,7 @@ function resetState() {
   state.diff_text = "";
   state.ratings = { overall: 0, technique: 0, condition: 0 };
   state.roadbike = false;
+  state.months = [];
   state.description = "";
   state.tags = [];
   state.coords = [];
@@ -2596,6 +2632,7 @@ async function loadTourpackFile(file) {
     }
     state.tags = route.tags || [];
     state.roadbike = route.roadbike === true;
+    state.months = AndromedaTour.cleanMonths(route.months);
 
     if (typeof route.description === "string") state.description = route.description;
     else if (route.description && route.description.file) {
@@ -2846,6 +2883,7 @@ async function buildTourpackBlob() {
       // Aktivitäten immer false, damit das Feld im Format konsistent
       // boolesch bleibt.
       roadbike: state.activity === "cycling" ? !!state.roadbike : false,
+      ...(state.months && state.months.length ? { months: AndromedaTour.cleanMonths(state.months) } : {}),
       waypoints: state.waypoints.map(wp => ({
         id: wp.id,
         name: wp.name || "Wegpunkt",
@@ -3066,6 +3104,7 @@ function refreshAll() {
   $("tagsInput").value = (state.tags || []).join(", ");
   const rbInput = $("roadbikeInput");
   if (rbInput) rbInput.checked = !!state.roadbike;
+  renderMonthChips();
   renderLocationDisplay();
   setActivity(state.activity);
   renderStars();

@@ -230,8 +230,15 @@ final class PoiCategories {
     }
 
     /** Kennzeichen für die Trefferliste (Suchdatei Spalte 9): „f:“ + Gebühr 1/0/- + „t“ bei Höchstparkdauer,
-     *  null ohne Angaben */
+     *  bei Ärzten „s:“ + Fachrichtung, null ohne Angaben */
     static String searchFlag(Cat c, Map<String, String> t) {
+        // Ärzte: „s:“ + Fachrichtung (Symbol und Hervorhebung der Allgemeinmedizin in der Trefferliste)
+        if (c.id.equals("doctors")) {
+            String sp = clean(first(t.get("healthcare:speciality"), t.get("doctors")), 80);
+            if (sp == null) return null;
+            sp = sp.toLowerCase(java.util.Locale.ROOT).replaceAll("[\\t\\n\\r|]", " ").trim();
+            return sp.isEmpty() ? null : "s:" + sp;
+        }
         if (!FEE.contains(c.id)) return null;
         List<Object> x = extras(c, t);
         int i = x.indexOf("fee"), j = x.indexOf("ms");

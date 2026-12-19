@@ -69,7 +69,7 @@ ROUNDTRIP_MAX_ELE_DIFF_M = 40.0     # … und auf ähnlicher Höhe
 ALLOWED_SEARCH_PARAMS = {
     "q", "activity", "limit", "offset", "near", "radius_km",
     "min_km", "max_km", "diff_min", "diff_max", "region",
-    "roundtrip", "roadbike",
+    "roundtrip", "roadbike", "months",
 }
 
 THUMBNAIL_MAX_EDGE = 600
@@ -595,6 +595,7 @@ def _build_index_entry(tp_id, dir_path, manifest, route, thumb_ext, version,
         "image_count":    len(img_list) if isinstance(img_list, list) else 0,
         "is_roundtrip":   bool(is_roundtrip),
         "roadbike":       bool(route.get("roadbike")),
+        "months":         _months(route.get("months")),
     }
 
 
@@ -670,6 +671,38 @@ def _md_to_html(text):
     if in_list: out.append("</ul>")
     return "\n".join(out)
 
+MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August",
+             "September", "October", "November", "December"]
+
+
+def months_text(months, names=MONTHS_EN, to="to", all_year="all year"):
+    """[5, 6, 7, 8, 9, 10] → „May to October“, über den Jahreswechsel
+    [11, 12, 1, 2] → „November to February“, sonst Abschnitte mit Komma."""
+    ms = sorted({m for m in months if isinstance(m, int) and 1 <= m <= 12})
+    if not ms:
+        return ""
+    if len(ms) == 12:
+        return all_year
+    start = next(m for m in range(1, 13) if m in ms and ((m - 2) % 12) + 1 not in ms)
+    runs, cur = [], []
+    for k in range(12):
+        m = ((start - 1 + k) % 12) + 1
+        if m in ms:
+            cur.append(m)
+        elif cur:
+            runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    out = []
+    for r in runs:
+        if len(r) == 1:
+            out.append(names[r[0] - 1])
+        else:
+            out.append(f"{names[r[0] - 1]} {to} {names[r[-1] - 1]}")
+    return ", ".join(out)
+
+
 def _generate_tour_html(tp_id, dir_path, manifest, route):
     """Erzeugt eine kompakte, statische HTML-Seite für eine Tour.
     Jeder Wert aus dem Paket wird vor dem Einsetzen geprüft und maskiert,
@@ -731,6 +764,13 @@ def _generate_tour_html(tp_id, dir_path, manifest, route):
             {star_row("Condition", ratings.get("condition", 0))}
         </div>
         """
+
+    months_html = ""
+    mt = months_text(_months(route.get("months")))
+    if mt:
+        months_html = (f'<p style="margin:14px 0 0;font-size:13.5px;color:var(--text-muted);">'
+                       f'Recommended months: {html.escape(mt)}. A recommendation only, snow and '
+                       f'conditions vary from year to year.</p>')
 
     loc = as_dict(as_dict(route.get("location")).get("start"))
     loc_str = ", ".join(v for v in (loc.get("place"), loc.get("region"), loc.get("country"))
@@ -819,6 +859,7 @@ def _generate_tour_html(tp_id, dir_path, manifest, route):
     </div>
 
     {diff_html}
+    {months_html}
   </div>
 
   <div style="font-size: 15px; line-height: 1.6; margin-top: 25px;">
@@ -1036,6 +1077,29 @@ def _matches_region(entry, region_norm):
     return False
 
 
+def _months(v):
+    """Empfohlene Monate 1 bis 12 (sortiert), [] = keine Angabe"""
+    if not isinstance(v, list):
+        return []
+    return sorted({int(x) for x in v if isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= 12})
+
+
+def _parse_months(params):
+    """months=5,6,7 → {5, 6, 7}; ungültig oder leer → None (kein Filter)"""
+    raw = (params.get("months", [""])[0] or "").strip()[:60]
+    if not raw:
+        return None
+    out = set()
+    for part in raw.split(","):
+        try:
+            v = int(part)
+        except ValueError:
+            continue
+        if 1 <= v <= 12:
+            out.add(v)
+    return out or None
+
+
 def _entry_to_response(e):
     version = e.get("version", 0)
     thumb = f"/thumbnail/{e['id']}?v={version}" if e.get("thumbnail_ext") else None
@@ -1055,6 +1119,7 @@ def _entry_to_response(e):
         "image_count":    e.get("image_count", 0),
         "is_roundtrip":   bool(e.get("is_roundtrip")),
         "roadbike":       bool(e.get("roadbike", False)),
+        "months":         e.get("months") or [],
     }
 
 
@@ -1103,6 +1168,8 @@ def _has_meaningful_filter(params):
         return True
     raw = (params.get("roadbike", [""])[0] or "").strip().lower()
     if raw in ("1", "true", "yes"):
+        return True
+    if _parse_months(params):
         return True
     return False
 
@@ -1165,6 +1232,10 @@ def do_search(params):
     roadbike_raw = (params.get("roadbike", [""])[0] or "").strip().lower()
     roadbike_only = roadbike_raw in ("1", "true", "yes")
 
+    # Monate: passende Touren zuerst, Touren ohne Angabe danach (eigener
+    # Abschnitt in den Listen), Touren mit anderen Monaten fallen weg
+    months = _parse_months(params)
+
     try:
         limit = int(params.get("limit", [str(SEARCH_DEFAULT_LIMIT)])[0])
     except (ValueError, IndexError):
@@ -1209,6 +1280,8 @@ def do_search(params):
             continue
         if not passes_meta(e):
             continue
+        if months and e.get("months") and not months.intersection(e["months"]):
+            continue
 
         sort_distance = None
         if near is not None:
@@ -1243,6 +1316,9 @@ def do_search(params):
         matched.sort(key=sort_key)
 
     entries_sorted = [e for e, _ in matched]
+    if months:
+        # stabil: Reihenfolge innerhalb beider Gruppen bleibt
+        entries_sorted.sort(key=lambda e: 0 if e.get("months") else 1)
 
     truncated = len(entries_sorted) > SEARCH_HARD_LIMIT
     if truncated:
@@ -1368,6 +1444,7 @@ class Handler(BaseHandler):
         roundtrip = (qs.get("roundtrip", [""])[0] or "") in ("1", "true", "yes")
         min_km = _parse_float(qs, "min_km", None, 0.0, MAX_TOUR_LENGTH_KM)
         max_km = _parse_float(qs, "max_km", None, 0.0, MAX_TOUR_LENGTH_KM)
+        months = _parse_months(qs)
         with _index_lock:
             entries = list(_index.values())
         hits = []
@@ -1385,6 +1462,8 @@ class Handler(BaseHandler):
             km = ((ent.get("stats") or {}).get("distance_m") or 0) / 1000
             if (min_km is not None and km < min_km) or (max_km is not None and km > max_km):
                 continue
+            if months and ent.get("months") and not months.intersection(ent["months"]):
+                continue
             hits.append(ent)
         hits.sort(key=lambda x: -x.get("indexed_at", 0))
         total = len(hits)
@@ -1395,6 +1474,7 @@ class Handler(BaseHandler):
             "rt": bool(ent.get("is_roundtrip")), "l": ent["preview"][level],
             "th": (f"/thumbnail/{ent['id']}?v={ent.get('version', 0)}" if ent.get("thumbnail_ext") else None),
             "loc": _start_place(ent),
+            "mo": ent.get("months") or [],
         } for ent in hits[:LINES_MAX_TOURS]]
         self.send_json(200, {"tours": tours, "total": total,
                              "truncated": total > LINES_MAX_TOURS},

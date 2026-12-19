@@ -1509,6 +1509,29 @@ export async function startNav(src) {
   clockTimer = setInterval(() => { if (N && ctx.activeTab() === "nav") renderFields(); }, 15000);
 }
 
+/* Route einer laufenden Navigation durch eine neu geplante ersetzen.
+ * Aufnahme, zurückgelegte Strecke und Einstellungen bleiben erhalten. */
+export function replaceRoute(src) {
+  if (!N) { startNav(src); return; }
+  const coords = (src.coords || []).filter(c => c && isFinite(c[0]) && isFinite(c[1]));
+  if (coords.length < 2) { toast("Keine Route zum Navigieren.", "error"); return; }
+  N.src = { ...N.src, ...src,
+    group: NAV_GROUPS[src.group] ? src.group : N.src.group,
+    planAct: ACTIVITIES[src.planAct] ? src.planAct : N.src.planAct };
+  // laufender Abstecher oder Zustieg gehört zur alten Route
+  N.approach = null;
+  N.ares = null;
+  N.hold = null;
+  N.waypoints = [];
+  const vias = (src.vias || []).filter(v => isFinite(v[0]) && isFinite(v[1])).map(v => ({ lon: v[0], lat: v[1] }));
+  setMainTrack(E.buildNavTrack(coords, src.hints || []), vias);
+  if (N.reached) joinRoute(null);
+  drawLines();
+  ctx.showTab("nav");
+  render();
+  say(voiceEn() ? "New route applied." : "Neue Route übernommen.", true);
+}
+
 export function stopNav(silent = false) {
   // ohne laufende Navigation (etwa nach einem Fehler beim Start): nur die Ansicht verlassen
   if (!N) { if (!silent && ctx.activeTab() === "nav") ctx.showTab("map"); return; }

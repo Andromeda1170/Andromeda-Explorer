@@ -1317,7 +1317,6 @@ function moreSheet() {
     `<button type="button" class="menu-item" data-act="${act}"${enabled ? "" : " disabled"}><span>${icon}</span><span class="grow">${escapeHtml(label)}</span></button>`;
   const group = (head, rows) => (rows.filter(Boolean).length ? `<h3 class="sheet-h">${head}</h3><div class="menu-list">${rows.join("")}</div>` : "");
   const share = ACTIVITIES[state.activity].custom ? item("share", "🔗", "Link teilen (nicht mit eigenem Profil)", false)
-    : state.nogos.length ? item("share", "🔗", "Link teilen (nicht mit Sperrgebieten)", false)
     : n > LINK_MAX_POINTS ? item("share", "🔗", `Link teilen (höchstens ${LINK_MAX_POINTS} Punkte)`, false)
     : item("share", "🔗", "Link teilen (öffnet auf der Website)", n >= 2);
   openSheet({
@@ -1797,24 +1796,61 @@ async function doPlanFile() {
 export function onShow() { render(); }
 
 /* Navigation entlang der geplanten Route */
-function startNavigation(confirmed = false) {
-  if (ctx.nav.isActive() && ctx.nav.navigatedPlan && ctx.nav.navigatedPlan()) { ctx.showTab("nav"); return; }
+/* Kennung der aktuellen Planung: ändert sich mit Route, Aktivität,
+ * Parametern und Sperrgebieten (für „Zur Navigation“ nach dem Umplanen) */
+function planSignature() {
   const r = state.route;
-  if (!r) return;
-  // Alpine Route: vor dem Start noch einmal darauf hinweisen
-  const alp = !confirmed && alpineInfo(r.tagSegments);
-  if (alp) { alpineSheet(alp, { onNavigate: () => startNavigation(true) }); return; }
+  if (!r || !r.coords || !r.coords.length) return "";
+  const c = r.coords, rd = p => p ? p.slice(0, 2).map(v => (+v).toFixed(5)).join(",") : "";
+  return JSON.stringify([state.activity, opts(), state.nogos, c.length,
+    rd(c[0]), rd(c[c.length >> 2]), rd(c[c.length >> 1]), rd(c[(3 * c.length) >> 2]), rd(c[c.length - 1])]);
+}
+let navSignature = null;
+
+function planChangedSinceNav() {
+  return !!(state.route && navSignature != null && planSignature() !== navSignature);
+}
+
+function navSource(r) {
   const a = ACTIVITIES[state.activity];
-  ctx.nav.startNav({
+  return {
     kind: "plan", title: state.savedName || "Geplante Route", group: a.group, planAct: state.activity, planOptions: { ...opts() },
     coords: r.coords, hints: r.hints || [], totalTime: r.time || null,
     waypoints: [],
     nogos: state.nogos.slice(),          // auch für „Neu berechnen“ und den Weg zur Route
     // Zwischenpunkte (ohne Start/Ziel) für „Neu berechnen bei Abweichung“
     vias: state.points.slice(1, -1).map(p => p.lngLat),
-  });
+  };
 }
 
+function startNavigation(confirmed = false) {
+  if (ctx.nav.isActive() && ctx.nav.navigatedPlan && ctx.nav.navigatedPlan()) {
+    if (!planChangedSinceNav()) { ctx.showTab("nav"); return; }
+    // Planung seit dem Start geändert: neue Route übernehmen?
+    openSheet({
+      title: "Planung geändert",
+      html: `<p>Die Route wurde seit dem Start der Navigation geändert. Soll die laufende Navigation die neue Route übernehmen? Aufnahme und zurückgelegte Strecke bleiben erhalten.</p>`,
+      actions: [
+        { label: "Alte Route fortsetzen", onClick: () => { closeSheet(); ctx.showTab("nav"); } },
+        { label: "Neue Route übernehmen", primary: true, onClick: () => {
+          closeSheet();
+          const r = state.route;
+          const alp = alpineInfo(r.tagSegments);
+          const go = () => { navSignature = planSignature(); ctx.nav.replaceRoute(navSource(r)); };
+          if (alp) alpineSheet(alp, { onNavigate: go }); else go();
+        } },
+      ],
+    });
+    return;
+  }
+  const r = state.route;
+  if (!r) return;
+  // Alpine Route: vor dem Start noch einmal darauf hinweisen
+  const alp = !confirmed && alpineInfo(r.tagSegments);
+  if (alp) { alpineSheet(alp, { onNavigate: () => startNavigation(true) }); return; }
+  navSignature = planSignature();
+  ctx.nav.startNav(navSource(r));
+}
 /* Knopf „Ganze Route zeigen“ (nie automatisch: nach jedem Punkt
  * herauszuzoomen wäre lästig) */
 export function fitRoute() {

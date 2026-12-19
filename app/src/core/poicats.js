@@ -118,7 +118,75 @@ function canvas(w, h) {
 export function drawPoiIcon(cat, S = 44) {
   const [base, ...marks] = cat.split("~");
   const { emoji, color } = poiInfo(base);
-  return addBadges(drawEmojiIcon(emoji, color, S), marks, S);
+  return addBadges(drawEmojiIcon(specEmoji(marks) || emoji, color, S), marks, S);
+}
+
+/* Ärzte: Symbol je Fachrichtung (healthcare:speciality). Reihenfolge zählt:
+ * der erste Treffer gewinnt, Allgemeinmedizin zuerst (wird hervorgehoben).
+ * „=x“: ganzer Wert, sonst Teilwort. */
+export const DOCTOR_SPECS = [
+  ["gp", "🧑‍⚕️", ["=general", "=family_medicine", "=general_practice", "=general_practitioner"]],
+  ["kid", "🧸", ["paediatric", "pediatric", "neonatology", "child_"]],
+  ["dent", "🦷", ["dent", "orthodont", "maxillofacial", "oral_"]],
+  ["eye", "👁️", ["ophthalm", "optometr"]],
+  ["ent", "👂", ["otolaryngology", "ear_nose_throat", "=ent"]],
+  ["bone", "🦴", ["orthopaed", "orthoped", "trauma"]],
+  ["gyn", "🤰", ["gynaecolog", "gynecolog", "obstetric"]],
+  ["skin", "🧴", ["dermatolog"]],
+  ["heart", "❤️", ["cardiolog", "vascular"]],
+  ["brain", "🧠", ["neurolog", "neurosurg"]],
+  ["psy", "💬", ["psychiatr", "psychother", "psycholog"]],
+  ["lung", "🫁", ["pulmonolog", "pneumolog"]],
+  ["xray", "🩻", ["radiolog", "nuclear"]],
+  ["lab", "🧪", ["biology", "patholog", "haematolog", "hematolog", "dialysis", "laborator"]],
+  ["physio", "🤸", ["physiother", "sports", "rehabilita"]],
+  ["foot", "🦶", ["podiatr"]],
+  ["alt", "🌿", ["acupunct", "homeopath", "osteopath", "naturopath"]],
+  ["er", "🚑", ["emergency"]],
+];
+const SPEC_EMOJI = Object.fromEntries(DOCTOR_SPECS.map(([c, e]) => [c, e]));
+
+/* Kennung der Fachrichtung aus dem OSM-Wert („general;internal“ → „gp“) */
+export function doctorSpec(sp) {
+  if (!sp) return "";
+  const parts = String(sp).toLowerCase().split(";").map(x => x.trim()).filter(Boolean);
+  for (const [code, , keys] of DOCTOR_SPECS)
+    if (parts.some(p => keys.some(k => k[0] === "=" ? p === k.slice(1) : p.includes(k)))) return code;
+  return "";
+}
+export function specEmoji(marks) {
+  const m = (marks || []).find(x => x.startsWith("s:"));
+  return m ? SPEC_EMOJI[m.slice(2)] || "" : "";
+}
+export function emojiForPlace(kind, it, fallback) {
+  if (kind === "doctors" && it && it.sp) { const c = doctorSpec(it.sp); if (c) return SPEC_EMOJI[c]; }
+  return fallback;
+}
+/* Zusatz für Kartensymbole von Suchtreffern: Gebühr, Parkdauer, Fachrichtung */
+export function markSuffix(kind, it = {}) {
+  const c = kind === "doctors" ? doctorSpec(it.sp) : "";
+  return badgeSuffix(it.fee, it.ms) + (c ? `~s:${c}` + (c === "gp" ? "~gp" : "") : "");
+}
+/* Ausdruck für die Kartenebene: Fachrichtung aus der Eigenschaft „sp“ */
+export function specExpression() {
+  const sp = ["downcase", ["coalesce", ["get", "sp"], ""]];
+  // „;wert;“ in „;a;b;“: ganzer Wert innerhalb einer Liste (Leerzeichen nach „;“ entfernt der Wege-Bau nicht, selten)
+  const list = ["concat", ";", sp, ";"];
+  const cases = [];
+  for (const [code, , keys] of DOCTOR_SPECS) {
+    const conds = keys.map(k => k[0] === "=" ? ["in", `;${k.slice(1)};`, list] : ["in", k, sp]);
+    cases.push(conds.length === 1 ? conds[0] : ["any", ...conds], `~s:${code}` + (code === "gp" ? "~gp" : ""));
+  }
+  return ["case", ["!=", ["get", "cat"], "doctors"], "", ...cases, ""];
+}
+/* Kleine Zeichen in Listen (wie auf der Karte): Münze, Uhr, Allgemeinmedizin */
+export function badgesHtml(it = {}, kind = "") {
+  let b = "";
+  if (it.fee === 1) b += `<i class="pb f1">€</i>`;
+  if (it.fee === 0) b += `<i class="pb f0">€</i>`;
+  if (it.ms && it.ms !== "no") b += `<i class="pb t"></i>`;
+  if (kind === "doctors" && doctorSpec(it.sp) === "gp") b += `<i class="pb gp">+</i>`;
+  return b;
 }
 
 /** Zusätze für Gebühr und Parkdauer (für Kartensymbole und Suchtreffer) */
@@ -127,7 +195,8 @@ export function badgeSuffix(fee, ms) {
 }
 
 export function addBadges(cv, marks, S = 44) {
-  if (!marks || !marks.length) return cv;
+  marks = (marks || []).filter(m => !m.startsWith("s:"));
+  if (!marks.length) return cv;
   const b = canvas(S, S);
   const g = b.getContext("2d");
   const r = S * 0.2;
@@ -148,6 +217,13 @@ export function addBadges(cv, marks, S = 44) {
     disc(fx, y, "#2f9e44"); euro(fx, y, "#ffffff");
     g.beginPath(); g.moveTo(fx - r * 0.62, y + r * 0.62); g.lineTo(fx + r * 0.62, y - r * 0.62);
     g.lineWidth = S * 0.05; g.strokeStyle = "#ffffff"; g.lineCap = "round"; g.stroke();
+  }
+  if (marks.includes("gp")) {
+    // Allgemeinmedizin: rotes Kreuz oben rechts
+    const gx = S - r - 1, gy = r + 1;
+    disc(gx, gy, "#e03131");
+    g.strokeStyle = "#ffffff"; g.lineWidth = S * 0.06; g.lineCap = "butt";
+    g.beginPath(); g.moveTo(gx - r * 0.55, gy); g.lineTo(gx + r * 0.55, gy); g.moveTo(gx, gy - r * 0.55); g.lineTo(gx, gy + r * 0.55); g.stroke();
   }
   if (marks.includes("t")) {
     disc(tx, y, "#1c7ed6");

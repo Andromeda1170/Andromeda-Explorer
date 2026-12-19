@@ -186,8 +186,11 @@
         <strong>Region</strong>, <strong>Ort</strong> und
         <strong>Tags</strong>. Das Zahnrad öffnet die
         <strong>erweiterte Suche</strong> mit Filtern für Länge,
-        Schwierigkeit, Region, <strong>Rundtouren</strong> und
-        <strong>Rennradtauglichkeit</strong>.
+        Schwierigkeit, Region, <strong>Rundtouren</strong>,
+        <strong>Rennradtauglichkeit</strong> und <strong>Jahreszeit</strong>.
+        Der Filter nach Jahreszeit oder Monat richtet sich nach den
+        empfohlenen Monaten der Touren, Touren ohne Angabe erscheinen
+        getrennt darunter.
       </p>
       <p>
         Die Karte ist zunächst gesperrt, damit sie beim Scrollen der Seite
@@ -250,6 +253,11 @@
           BRouter nachgeplant werden. Beim Nachplanen werden Zwischenpunkte
           entlang des Tracks gesetzt und überall dort ergänzt, wo die
           berechnete Route noch vom Track abweicht.
+          <strong>Sperrgebiete</strong> (Kreise und Flächen) legen Bereiche
+          fest, durch die die Route nicht führen soll, etwa wegen einer
+          Wegsperre. Sie werden in Plandateien und Links mitgespeichert und
+          gelten in App und Website gleichermaßen. Liegt ein Punkt der Route
+          in einem Sperrgebiet, bleibt dieses unberücksichtigt.
         </li>
         <li>
           <strong>Parameter:</strong> persönliches Tempo (wirkt sich nur auf
@@ -436,8 +444,10 @@
       </p>
       <ol>
         <li><strong>Route</strong> über „GPX importieren“ laden.</li>
-        <li><strong>Grunddaten:</strong> Titel, Aktivität, geschätzte Dauer
-            und Rennradtauglichkeit.</li>
+        <li><strong>Grunddaten:</strong> Titel, Aktivität, geschätzte Dauer,
+            Rennradtauglichkeit und empfohlene Monate. Die Monate sind
+            freiwillig und nur eine Empfehlung, ohne Auswahl gibt es keine
+            Angabe, ganzjährig bedeutet alle zwölf Monate.</li>
         <li><strong>Region:</strong> Region, Bezirk, Gemeinde und Ort werden
             aus Start-, Mittel- und Endpunkt ermittelt.</li>
         <li><strong>Schwierigkeit und Tags:</strong> Bewertung von
@@ -603,8 +613,10 @@
         <strong>region</strong>, <strong>place</strong> and
         <strong>tags</strong>. The gear icon opens the
         <strong>advanced search</strong> with filters for length, difficulty,
-        region, <strong>round trips</strong> and <strong>road-bike
-        suitability</strong>.
+        region, <strong>round trips</strong>, <strong>road-bike
+        suitability</strong> and <strong>season</strong>. The filter by
+        season or month follows the recommended months of the tours, tours
+        without this information appear separately below.
       </p>
       <p>
         The map is initially locked so that it does not capture gestures
@@ -663,6 +675,11 @@
           can be shown as an overlay or re-planned with BRouter. When
           re-planning, via points are placed along the track and added
           wherever the calculated route still deviates from it.
+          <strong>No-go areas</strong> (circles and areas) define zones the
+          route should not pass through, for example because of a path
+          closure. They are saved in plan files and links and apply equally
+          in the app and on the website. If a point of the route lies within
+          a no-go area, that area is ignored.
         </li>
         <li>
           <strong>Parameters:</strong> personal pace (affects only the time
@@ -846,8 +863,10 @@
       </p>
       <ol>
         <li>Load the <strong>route</strong> with “Import GPX”.</li>
-        <li><strong>Basic data:</strong> title, activity, estimated duration
-            and road-bike suitability.</li>
+        <li><strong>Basic data:</strong> title, activity, estimated duration,
+            road-bike suitability and recommended months. The months are
+            optional and only a recommendation, without a selection there is
+            no information, all year means all twelve months.</li>
         <li><strong>Region:</strong> region, district, municipality and place
             are determined from start, middle and end point.</li>
         <li><strong>Difficulty and tags:</strong> ratings of overall

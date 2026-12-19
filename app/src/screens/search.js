@@ -8,9 +8,10 @@ import { setSetting } from "../core/settings.js";
 import { tx } from "../core/tx.js";
 import { parseQuery } from "../core/query.js";
 import { lastPosition } from "../core/location.js";
-import { POI_GROUPS, POI_CATS, poiInfo, drawEmojiIcon, registerIconMaker, addBadges, badgeSuffix } from "../core/poicats.js";
+import { POI_GROUPS, POI_CATS, poiInfo, drawEmojiIcon, registerIconMaker, addBadges, badgeSuffix, markSuffix, specEmoji, emojiForPlace, badgesHtml, doctorSpec } from "../core/poicats.js";
 import { imageData } from "../core/osmc.js";
-import { placeInfo, showPlace, showWholeRoute, showRouteSheet, showRoutesSheet } from "./mapinfo.js";
+import { placeInfo, showPlace, showWholeRoute, showRouteSheet, showRoutesSheet, specText } from "./mapinfo.js";
+import { uiLang } from "../core/i18n-start.js";
 import { installedNames } from "../core/packages.js";
 import { onMapReady } from "../core/offlinemap.js";
 import { setRouteFocus, COLORS } from "../core/offlinemap.js";
@@ -90,21 +91,33 @@ function feeWords(it) {
   return [it.fee === 1 ? "gebührenpflichtig" : it.fee === 0 ? "kostenlos" : "", it.ms ? "Parkdauer begrenzt" : ""];
 }
 
+/* Art des Treffers: bei Ärzten die Fachrichtung, Allgemeinmedizin hervorgehoben */
+function kindPart(it, info) {
+  if (it.kind === "doctors" && it.sp) {
+    const t = escapeHtml(specText(it.sp, uiLang() === "en"));
+    return doctorSpec(it.sp) === "gp" ? `<strong class="gp">${t}</strong>` : t;
+  }
+  return it.name ? escapeHtml(info.label) : "";
+}
+
+/* Symbol wie auf der Karte: Emoji (Ärzte je Fachrichtung), Münze, Uhr */
+function icoHtml(it, info) {
+  return `<span class="poi-ico sm" style="border-color:${info.color}">${emojiForPlace(it.kind, it, info.emoji)}${badgesHtml(it, it.kind)}</span>`;
+}
+
 function row(it, idx) {
   const info = placeInfo(it.kind);
   const title = it.name || info.label;
   const near = it.dist == null ? "" : it.route && it.dist < 0.05 ? "direkt hier" : `↔ ${fmtDist(it.dist)}`;
   const len = it.route && it.route.l ? `${String(it.route.l).replace(".", ",")} km lang` : "";   // Länge (neuere Suchdateien)
-  const sub = [it.name ? info.label : "", ...feeWords(it), len, it.ele != null ? `▲ ${it.ele} m` : "", it.ctx, near]
-    .filter(Boolean).join(" · ");
-  if (it.alongKm != null) {
-    const off = it.dist < 0.03 ? "an der Route" : `${fmtDist(it.dist)} neben der Route`;
-    const sub2 = [it.name ? info.label : "", ...feeWords(it), it.ele != null ? `▲ ${it.ele} m` : "", `nach ${fmtDist(Math.max(0, it.alongKm))}`, off].filter(Boolean).join(" · ");
-    return `<li data-idx="${idx}"><span class="poi-ico sm" style="border-color:${info.color}">${info.emoji}</span>
-    <span><b>${escapeHtml(title)}</b><small>${escapeHtml(sub2)}</small></span></li>`;
-  }
-  return `<li data-idx="${idx}"><span class="poi-ico sm" style="border-color:${info.color}">${info.emoji}</span>
-    <span><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></span></li>`;
+  const join = (head, rest) => [head, ...rest.filter(Boolean).map(escapeHtml)].filter(Boolean).join(" · ");
+  const head = kindPart(it, info);
+  const sub = it.alongKm != null
+    ? join(head, [...feeWords(it), it.ele != null ? `▲ ${it.ele} m` : "", `nach ${fmtDist(Math.max(0, it.alongKm))}`,
+        it.dist < 0.03 ? "an der Route" : `${fmtDist(it.dist)} neben der Route`])
+    : join(head, [...feeWords(it), len, it.ele != null ? `▲ ${it.ele} m` : "", it.ctx, near]);
+  return `<li data-idx="${idx}">${icoHtml(it, info)}
+    <span><b>${escapeHtml(title)}</b><small>${sub}</small></span></li>`;
 }
 
 let current = [];     // angezeigte Treffer (für Antippen)
@@ -452,10 +465,10 @@ function ensureLayer() {
 function srIcon(sid) {
   const [kind, ...marks] = sid.slice(3).split("~");
   const i = placeInfo(kind);
-  return addBadges(drawEmojiIcon(i.emoji, i.color, 44), marks, 44);
+  return addBadges(drawEmojiIcon(specEmoji(marks) || i.emoji, i.color, 44), marks, 44);
 }
 function iconFor(kind, it = {}) {
-  const id = `sr:${kind}${badgeSuffix(it.fee, it.ms)}`;
+  const id = `sr:${kind}${markSuffix(kind, it)}`;
   if (!ctx.map.hasImage(id)) {
     ctx.map.addImage(id, imageData(srIcon(id)), { pixelRatio: 2 });
     registerIconMaker("sr:", srIcon);

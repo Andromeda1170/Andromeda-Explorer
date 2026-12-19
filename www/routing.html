@@ -166,6 +166,18 @@
   .btn.active:hover { background: #8e44ad; }
 
   /* Wegearten- und Oberflächen-Statistik (ausgelagert nach components.css) */
+  /* Sperrgebiete */
+  .nogo-handle { background: #fff !important; border: 3px solid #c92a2a !important; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,.35); cursor: grab; box-sizing: border-box; }
+  .nogo-handle.center { background: #c92a2a !important; border-color: #fff !important; }
+  .nogo-handle.insert { border-width: 2px !important; opacity: .8; }
+  .nogo-list { display: grid; gap: 6px; margin-top: 8px; }
+  .nogo-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+  .nogo-row .grow { flex: 1; min-width: 0; }
+  .nogo-row input[type=range] { width: 100%; }
+  .nogo-row .link-btn { flex: none; }
+  .nogo-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nogo-btns .btn { flex: 1; margin: 0; }
+  #btnNogoEdit.active { background: #c92a2a; color: #fff; border-color: #c92a2a; }
 </style>
 </head>
 <body>
@@ -238,6 +250,21 @@
             <div class="hint" id="straightLineHint" style="display:none;margin-top:6px;">
               Einen Wegpunkt anklicken, um ihn als Off-Grid zu markieren. Alle Verbindungen zu diesem Punkt (zum vorherigen und zum nächsten) werden als direkte Luftlinie angenommen. Erneuter Klick entfernt die Markierung. Die Route wird sofort neu berechnet.
             </div>
+          </div>
+
+          <div class="field" id="nogoField">
+            <label>Sperrgebiete</label>
+            <button class="btn" id="btnNogoEdit">⛔ Sperrgebiete bearbeiten</button>
+            <div id="nogoEditBox" style="display:none;margin-top:8px;">
+              <div class="nogo-btns">
+                <button class="btn" id="btnNogoCircle">+ Kreis</button>
+                <button class="btn" id="btnNogoPoly">+ Fläche</button>
+              </div>
+              <div class="hint" style="margin-top:6px;">
+                Ein neues Gebiet erscheint in der Kartenmitte. Die rote Mitte verschiebt das Gebiet, beim Kreis stellt der Randpunkt den Radius ein. Bei Flächen lassen sich die Eckpunkte ziehen, das Ziehen eines kleinen Punktes auf einer Kante fügt einen Eckpunkt ein, ein Klick auf einen Eckpunkt entfernt ihn. Liegt ein Punkt der Route in einem Sperrgebiet, bleibt dieses unberücksichtigt.
+              </div>
+            </div>
+            <div class="nogo-list" id="nogoList"></div>
           </div>
 
           <div class="hint" style="margin-top:8px;">
@@ -317,7 +344,7 @@
               <label class="check-row"><input type="checkbox" id="optHikingConsiderTown"><span>Städte meiden</span></label>
               <label class="check-row"><input type="checkbox" id="optHikingConsiderNoise"><span>Lärm meiden</span></label>
               <label class="check-row"><input type="checkbox" id="optHikingIsWet"><span>Nasses Wetter berücksichtigen</span></label>
-              <label class="check-row"><input type="checkbox" id="optHikingFastest"><span>Möglichst schnell am Ziel</span></label>
+              <label class="check-row"><input type="checkbox" id="optHikingFastest"><span>Möglichst kurzer Weg</span></label>
               <label class="check-row"><input type="checkbox" id="optHikingPoorVisibility"><span>Schlecht sichtbare Wege zulassen</span></label>
             </div>
           </div>
@@ -336,7 +363,7 @@
               <label class="check-row"><input type="checkbox" id="optCyclingConsiderForest"><span>Wald / Grünflächen bevorzugen</span></label>
               <label class="check-row"><input type="checkbox" id="optCyclingConsiderTown"><span>Städte meiden</span></label>
               <label class="check-row"><input type="checkbox" id="optCyclingConsiderNoise"><span>Lärm meiden</span></label>
-              <label class="check-row"><input type="checkbox" id="optCyclingFastest"><span>Möglichst schnell am Ziel</span></label>
+              <label class="check-row"><input type="checkbox" id="optCyclingFastest"><span>Möglichst direkter Weg</span></label>
             </div>
           </div>
         </section>
@@ -576,6 +603,7 @@
 <script src="scripts/darkmode.js"></script>
 <script src="scripts/modal.js"></script>
 <script src="scripts/mapkit.js"></script>
+<script src="scripts/nogo.js"></script>
 <script src="scripts/elevation.js"></script>
 <script src="scripts/waystats.js"></script>
 <script src="scripts/turninstr.js"></script>
@@ -616,6 +644,9 @@ const app = {
   gpxOverlayLayer: null,
 
   waypoints: [],
+  nogos: [],             // Sperrgebiete (Format wie in der App, scripts/nogo.js)
+  nogoEdit: false,
+  nogoEditor: null,
   straightLineMode: false,
   currentActivity: "hiking",
   currentProfile: "wandern",
@@ -713,6 +744,7 @@ function serializeRoute() {
     c: app.lineColor,
     op: app.lineOpacity,
     arr: app.showArrows,
+    ...(app.nogos.length ? { ng: AndromedaNogo.toLink(app.nogos) } : {}),
   };
 }
 
@@ -762,6 +794,9 @@ function deserializeRoute(obj) {
   if (obj.c) setLineColor(obj.c);
   if (obj.op != null) setLineOpacity(parseFloat(obj.op));
   if (obj.arr != null) setShowArrows(!!obj.arr);
+
+  app.nogos = AndromedaNogo.fromLink(obj.ng);
+  renderNogos();
 
   return true;
 }
@@ -821,6 +856,7 @@ function exitReadOnlyMode() {
   if (info) info.style.display = "none";
 
   renderWaypoints();
+  renderNogos();
   app.map.on("click", onMapClick);
   switchTab("route");
 }
@@ -881,7 +917,7 @@ function renderReadOnlyInfo() {
     if ($("optCyclingConsiderNoise").checked)
       params.push(["Lärm", "gemieden"]);
     if ($("optCyclingFastest").checked)
-      params.push(["Möglichst schnell am Ziel", "ja"]);
+      params.push(["Möglichst direkter Weg", "ja"]);
   } else {
     const sacLimit = $("optSacLimit").value;
     if (sacLimit !== "2")
@@ -902,7 +938,7 @@ function renderReadOnlyInfo() {
     if ($("optHikingConsiderNoise").checked)
       params.push(["Lärm", "gemieden"]);
     if ($("optHikingFastest").checked)
-      params.push(["Möglichst schnell am Ziel", "ja"]);
+      params.push(["Möglichst kurzer Weg", "ja"]);
     if ($("optHikingPoorVisibility").checked)
       params.push(["Schlecht sichtbare Wege", "zugelassen"]);
   }
@@ -934,6 +970,10 @@ function handleShareLink() {
     return;
   }
   const url = buildShareUrl();
+  if (url.length > 16000) {
+    toast("Die Sperrgebiete sind für einen Link zu umfangreich. Bitte die Plandatei verwenden.", "error");
+    return;
+  }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).then(() => {
       toast("Link in die Zwischenablage kopiert.", "success");
@@ -1034,6 +1074,14 @@ function initMap() {
 
   app.map.on("click", onMapClick);
 
+  app.nogoEditor = AndromedaNogo.createEditor(app.map, {
+    getList: () => app.nogos,
+    setList: list => { app.nogos = list; },
+    onChange: () => { renderNogoList(); if (app.waypoints.length >= 2) planRoute(); },
+    isEditing: () => app.nogoEdit,
+    canEdit: () => !app.readOnly,
+  });
+
   requestAnimationFrame(() => { if (app.map) app.map.invalidateSize(); });
   setTimeout(() => { if (app.map) app.map.invalidateSize(); }, 200);
 }
@@ -1044,6 +1092,7 @@ function initMap() {
 function onMapClick(e) {
   if (app.readOnly) return;
   if (app.straightLineMode) return;
+  if (app.nogoEdit || app.map._nogoDragging) return;   // beim Bearbeiten der Sperrgebiete keine Punkte setzen
   if (e.originalEvent && e.originalEvent.target) {
     const t = e.originalEvent.target;
     if (t.closest && (
@@ -1133,6 +1182,7 @@ function renderWaypoints() {
     app.markerIndex.set(marker, i);
   });
   updateBottomBar();
+  renderNogoList();
 }
 function updatePlanButton() {
   const btn = $("planBtn");
@@ -1276,6 +1326,10 @@ async function fetchBrouterSegment(waypoints, profileName) {
   params.set("format", "geojson");
   params.set("profile", profileName || "trekking");
   params.set("timode", "3");   // Abbiegeanweisungen im OsmAnd-Stil
+  // Sperrgebiete: solche mit einem Punkt der Route bleiben unberücksichtigt (wie in der App)
+  const ng = AndromedaNogo.brouterParams(app.nogos, app.waypoints.map(w => [w.lng, w.lat]));
+  if (ng.nogos) params.set("nogos", ng.nogos);
+  if (ng.polygons) params.set("polygons", ng.polygons);
 
   const url = `${PROXY_URL}/brouter?${params.toString()}`;
   const res = await fetch(url, { signal: app.planRouteAbortController?.signal });
@@ -2395,6 +2449,63 @@ function closeGpxImportModal() {
 }
 
 /* ============================================================
+ * Sperrgebiete: Liste in der Seitenleiste, Bearbeiten auf der Karte
+ * ============================================================ */
+function fmtRadius(r) { return r >= 1000 ? `${(r / 1000).toFixed(r >= 10000 ? 0 : 1).replace(".", ",")} km` : `${r} m`; }
+
+function renderNogos() {
+  if (app.nogoEditor) app.nogoEditor.render();
+  renderNogoList();
+}
+
+function renderNogoList() {
+  const box = $("nogoList");
+  if (!box) return;
+  const inside = new Set();
+  const lonlats = app.waypoints.map(w => [w.lng, w.lat]);
+  app.nogos.forEach((n, i) => { if (AndromedaNogo.pointsInside([n], lonlats).length) inside.add(i); });
+  box.innerHTML = app.nogos.map((n, i) => {
+    const label = n.kind === "circle" ? `Kreis · ${fmtRadius(n.r)}` : `Fläche · ${n.pts.length} Eckpunkte`;
+    const slider = n.kind === "circle" && app.nogoEdit && !app.readOnly
+      ? `<input type="range" min="20" max="5000" step="10" value="${Math.min(5000, n.r)}" data-r="${i}" aria-label="Radius">` : "";
+    return `<div class="nogo-row"><span class="grow">⛔ ${label}${inside.has(i) ? ` <small class="muted">(enthält einen Punkt der Route, unberücksichtigt)</small>` : ""}${slider}</span>
+      ${app.readOnly ? "" : `<button type="button" class="link-btn" data-show="${i}">Zeigen</button><button type="button" class="link-btn" data-del="${i}">Entfernen</button>`}</div>`;
+  }).join("") + (app.nogos.length > 1 && !app.readOnly ? `<div class="nogo-row"><span class="grow"></span><button type="button" class="link-btn" id="btnNogoClear">Alle entfernen</button></div>` : "");
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => app.nogoEditor.remove(+b.dataset.del));
+  box.querySelectorAll("[data-show]").forEach(b => b.onclick = () => {
+    const n = app.nogos[+b.dataset.show];
+    if (!n) return;
+    const pts = n.kind === "circle" ? [[n.c[1], n.c[0]]] : n.pts.map(p => [p[1], p[0]]);
+    if (n.kind === "circle") app.map.fitBounds(L.circle(pts[0], { radius: n.r }).getBounds(), { padding: [40, 40] });
+    else app.map.fitBounds(L.latLngBounds(pts), { padding: [40, 40] });
+  });
+  box.querySelectorAll("[data-r]").forEach(r => {
+    r.oninput = () => { const lbl = r.closest(".nogo-row").querySelector(".grow"); if (lbl.firstChild) lbl.firstChild.textContent = `⛔ Kreis · ${fmtRadius(+r.value)}`; };
+    r.onchange = () => app.nogoEditor.setRadius(+r.dataset.r, +r.value);
+  });
+  const clr = $("btnNogoClear");
+  if (clr) clr.onclick = () => { if (confirm("Alle Sperrgebiete entfernen?")) { app.nogos = []; renderNogos(); if (app.waypoints.length >= 2) planRoute(); } };
+}
+
+function bindNogos() {
+  const editBtn = $("btnNogoEdit");
+  editBtn.addEventListener("click", () => {
+    if (app.readOnly) return;
+    app.nogoEdit = !app.nogoEdit;
+    editBtn.classList.toggle("active", app.nogoEdit);
+    editBtn.textContent = app.nogoEdit ? "Bearbeiten beenden" : "⛔ Sperrgebiete bearbeiten";
+    $("nogoEditBox").style.display = app.nogoEdit ? "" : "none";
+    if (app.nogoEdit && app.straightLineMode) $("btnStraightLineMode").click();
+    renderNogos();
+  });
+  const add = kind => {
+    if (!app.nogoEditor.add(kind)) toast(`Höchstens ${AndromedaNogo.NOGO_MAX} Sperrgebiete.`, "warn");
+  };
+  $("btnNogoCircle").addEventListener("click", () => add("circle"));
+  $("btnNogoPoly").addEventListener("click", () => add("poly"));
+}
+
+/* ============================================================
  * Plandatei (.tourplan): dasselbe Format wie in der App
  * (app/src/core/planfile.js): Art, Optionen, Kondition und Punkte
  * ============================================================ */
@@ -2441,6 +2552,7 @@ function exportPlanFile() {
     points: app.waypoints.slice(0, PLAN_MAX_POINTS).map(w => ({
       lon: +w.lng.toFixed(6), lat: +w.lat.toFixed(6), sl: !!w.straightLine,
     })),
+    ...(app.nogos.length ? { nogos: AndromedaNogo.sanitize(app.nogos) } : {}),
   };
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -2487,17 +2599,17 @@ function importPlanFile(text) {
 
   clearRoute();
   app.waypoints = points.map(p => ({ lat: +p.lat, lng: +p.lon, straightLine: !!p.sl }));
+  app.nogos = AndromedaNogo.sanitize(d.nogos);
+  renderNogos();
   renderWaypoints();
   updatePlanButton();
   try {
     app.map.fitBounds(L.latLngBounds(app.waypoints.map(w => [w.lat, w.lng])), { padding: [30, 30], maxZoom: 15 });
   } catch (e) {}
   if (app.waypoints.length >= 2) planRoute();
-  const nogoNote = Array.isArray(d.nogos) && d.nogos.length > 0;
   toast(customNote
     ? "Plandatei geöffnet. Das eigene Profil aus der App fehlt hier, gerechnet wird mit dem Standardprofil."
-    : nogoNote ? "Plandatei geöffnet. Die Sperrgebiete aus der App werden hier nicht berücksichtigt."
-    : "Plandatei geöffnet.", customNote || nogoNote ? "" : "success");
+    : "Plandatei geöffnet.", customNote ? "" : "success");
 }
 
 function bindPlanFiles() {
@@ -2739,9 +2851,11 @@ function bindUI() {
   };
   const clearAll = () => {
     if (app.readOnly) return;
-    if (!app.waypoints.length && !app.routeLayer) return;
+    if (!app.waypoints.length && !app.routeLayer && !app.nogos.length) return;
     if (confirm("Route und alle Punkte löschen?")) {
       app.waypoints = [];
+      app.nogos = [];
+      renderNogos();
       app.hasCalculated = false;
       renderWaypoints();
       clearRoute();
@@ -2758,6 +2872,7 @@ function bindUI() {
   $("btnStraightLineMode").addEventListener("click", () => {
     if (app.readOnly) return;
     app.straightLineMode = !app.straightLineMode;
+    if (app.straightLineMode && app.nogoEdit) $("btnNogoEdit").click();
     const btn = $("btnStraightLineMode");
     const hint = $("straightLineHint");
     btn.classList.toggle("active", app.straightLineMode);
@@ -2775,6 +2890,7 @@ function bindUI() {
 
   bindGpxImport();
   bindPlanFiles();
+  bindNogos();
 
   $("btnDownloadGPX").onclick = downloadGpx;
   $("btnDownloadGPXM").onclick = downloadGpx;

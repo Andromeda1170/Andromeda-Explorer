@@ -17,7 +17,7 @@ assign   consider_river         = false   # %consider_river% | Activate to prefe
 assign   consider_forest        = false   # %consider_forest% | Activate to prefer a route in forest or green areas| boolean
 assign   consider_town          = false   # %consider_town% | Activate to bypass cities / big towns as far as possible | boolean
 
-assign   shortest_way             0    # %shortest_way% | Andromeda: möglichst schnell am Ziel – fast kürzester Weg, große Straßen leicht gemieden | boolean
+assign   shortest_way             0    # %shortest_way% | Andromeda: möglichst kurzer Weg – fast kürzester Weg, große Straßen leicht gemieden | boolean
 
 assign   iswet                    0    # %iswet% | tries to prevent muddy boots and wet buttocks | boolean
 assign   allow_poor_visibility    false # %allow_poor_visibility% | Andromeda: schlecht sichtbare Wege zulassen (Sichtbarkeit hebt die SAC-Einstufung nicht an, nur Aufschlag) | boolean
@@ -341,7 +341,7 @@ else if not ( and isunpaved
                                         then              ( multiply path_preference 0.125 )
 else 0.0
 
-# Andromeda: „Möglichst schnell am Ziel“ – fast der kürzeste begehbare Weg; Sperren
+# Andromeda: „Möglichst kurzer Weg“ – fast der kürzeste begehbare Weg; Sperren
 # (SAC-Grenze, Zugang, Autobahn, Stufen/Fähren wenn ausgeschaltet) gelten weiter
 assign shortcost
   if ( and highway= not route=ferry ) then 100000

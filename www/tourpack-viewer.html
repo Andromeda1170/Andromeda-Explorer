@@ -1315,7 +1315,8 @@ function renderOverview(route, description, isRoundtrip) {
   const regionList = fmtRegionList(loc);
   const locCountry = fmtCountryList(loc);
   const isRoadbike = route.roadbike === true;
-  if (seqPlace || regionList || locCountry || isRoundtrip || isRoadbike) {
+  const monthsTxt = AndromedaTour.fmtMonths(route.months);
+  if (seqPlace || regionList || locCountry || isRoundtrip || isRoadbike || monthsTxt) {
     const s = document.createElement("div");
     s.className = "section";
     s.style.marginBottom = "20px";
@@ -1325,6 +1326,8 @@ function renderOverview(route, description, isRoundtrip) {
     if (seqPlace)   rows += `<div class="loc-row"><span class="loc-lbl">Ort</span><span class="loc-val">${escapeHtml(seqPlace)}</span></div>`;
     if (regionList) rows += `<div class="loc-row"><span class="loc-lbl">Region</span><span class="loc-val">${escapeHtml(regionList)}</span></div>`;
     if (locCountry) rows += `<div class="loc-row"><span class="loc-lbl">Land</span><span class="loc-val">${escapeHtml(locCountry)}</span></div>`;
+    // Empfohlene Monate: zurückhaltend, ausdrücklich nur als Empfehlung
+    if (monthsTxt) rows += `<div class="loc-row"><span class="loc-lbl">Empfohlen</span><span class="loc-val"><span data-no-i18n>${escapeHtml(monthsTxt)}</span><br><small class="muted">Nur eine Empfehlung, Schnee und Verhältnisse unterscheiden sich von Jahr zu Jahr.</small></span></div>`;
     s.innerHTML = `<h3 class="settings-heading">Routenverlauf</h3>${rows}`;
     container.appendChild(s);
   }

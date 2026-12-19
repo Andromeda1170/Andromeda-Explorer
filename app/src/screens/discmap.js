@@ -15,7 +15,7 @@ const EMPTY = { type: "FeatureCollection", features: [] };
 
 let ctx = null;
 let active = false;
-let filters = {};            // { activity, roundtrip, min_km, max_km, label }
+let filters = {};            // { activity, roundtrip, min_km, max_km, months, label }
 let tours = new Map();       // id → Tour aus /lines
 let loaded = null;           // { bbox, level, key } des letzten Abrufs
 let state = "";              // "", "loading", "zoom", "error", "many"
@@ -133,7 +133,7 @@ function schedule() {
 }
 
 function filterKey() {
-  return JSON.stringify([filters.activity || "", !!filters.roundtrip, filters.min_km ?? "", filters.max_km ?? ""]);
+  return JSON.stringify([filters.activity || "", !!filters.roundtrip, filters.min_km ?? "", filters.max_km ?? "", filters.months || ""]);
 }
 
 async function refresh() {
@@ -161,7 +161,7 @@ async function refresh() {
   renderChip();
   try {
     const r = await fetchLines(bbox, z, { activity: filters.activity, roundtrip: filters.roundtrip,
-      min_km: filters.min_km, max_km: filters.max_km });
+      min_km: filters.min_km, max_km: filters.max_km, months: filters.months });
     if (my !== seq || !active) return;
     tours = new Map(r.tours.map(t => [t.id, t]));
     loaded = r.tooLarge ? null : { bbox, level, key: filterKey() };

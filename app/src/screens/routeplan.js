@@ -16,6 +16,7 @@ import { onMapReady } from "../core/offlinemap.js";
 import { nearestPlace, searchAlong } from "../core/search.js";
 import { lastPosition } from "../core/location.js";
 import { showWholeRoute, clearWholeRoute } from "./mapinfo.js";
+import { poiInfo, badgesHtml, badgeSuffix } from "../core/poicats.js";
 
 const TYPE = { hike: "Wanderroute", bike: "Radroute", mtb: "Mountainbike-Route" };
 const PARKING = ["parking"];
@@ -34,9 +35,12 @@ const activity = () => (isBike() ? "trekking" : "hiking");
 const wayGen = () => (isBike() ? "des Radweges" : "des Wanderweges");      // „entlang des Wanderweges“
 
 /* Menüeintrag mit Titel und Unterzeile */
-const opt = (id, title, sub = "", disabled = false) =>
+const opt = (id, title, sub = "", disabled = false, ico = "") =>
   `<button type="button" class="menu-item${disabled ? " no-chev" : ""}" data-o="${escapeHtml(id)}"${disabled ? " disabled" : ""}>
-    <span class="grow">${escapeHtml(title)}${sub ? `<small>${escapeHtml(sub)}</small>` : ""}</span></button>`;
+    ${ico}<span class="grow">${escapeHtml(title)}${sub ? `<small>${escapeHtml(sub)}</small>` : ""}</span></button>`;
+/* Symbol mit Münze und Uhr wie auf der Karte (Parkplätze) */
+const candIco = p => { const i = poiInfo(p.kind); return `<span class="poi-ico sm" style="border-color:${i.color}">${i.emoji}${badgesHtml(p, p.kind)}</span>`; };
+const feeText = p => [p.fee === 1 ? "gebührenpflichtig" : p.fee === 0 ? "kostenlos" : "", p.ms ? "Parkdauer begrenzt" : ""].filter(Boolean);
 
 function step(n, of, title, body, onPick, back) {
   openSheet({
@@ -281,7 +285,8 @@ async function pickPoi(cats, which, done, back) {
     openSheet({
       title,
       html: `<div class="menu-list">${list.map((p, i) => opt(String(i), p.name || LABEL[p.kind] || "Punkt",
-        `${LABEL[p.kind] || ""} · ${fromStart(p)} · ${p.dist < 0.05 ? "direkt an der Route" : `${km(p.dist * 1000)} abseits`}`)).join("")}</div>`,
+        [LABEL[p.kind] || "", ...feeText(p), fromStart(p), p.dist < 0.05 ? "direkt an der Route" : `${km(p.dist * 1000)} abseits`].filter(Boolean).join(" · "),
+        false, candIco(p))).join("")}</div>`,
       actions: [
         { label: "Zurück", onClick: () => { clearCands(); back(); } },
         { label: "Auf der Karte anzeigen", primary: true, onClick: showMap },
@@ -316,13 +321,13 @@ function drawCands(list) {
       map.addLayer({ id: "rp-cands-halo", type: "circle", source: CAND_SRC,
         paint: { "circle-radius": 17, "circle-color": "#ffffff", "circle-stroke-color": "#2a6fbf", "circle-stroke-width": 3 } });
       map.addLayer({ id: "rp-cands", type: "symbol", source: CAND_SRC,
-        layout: { "icon-image": ["concat", "poi:", ["get", "kind"]], "icon-size": 1, "icon-allow-overlap": true,
+        layout: { "icon-image": ["concat", "poi:", ["get", "kind"], ["get", "marks"]], "icon-size": 1, "icon-allow-overlap": true,
           "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1.7],
           "text-anchor": "top", "text-optional": true, "text-max-width": 9 },
         paint: { "text-color": "#1d2a3a", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } });
     }
     map.getSource(CAND_SRC).setData({ type: "FeatureCollection", features: list.map(p => ({
-      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { kind: p.kind, name: p.name || "" } })) });
+      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { kind: p.kind, name: p.name || "", marks: badgeSuffix(p.fee, p.ms) } })) });
     // Route und Kandidaten zeigen, unten Platz für den Hinweis
     let w = 180, s = 90, e = -180, n = -90;
     for (const c of W.chain.coords.concat(list.map(p => [p.lon, p.lat]))) { w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]); }

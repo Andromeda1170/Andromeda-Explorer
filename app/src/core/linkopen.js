@@ -72,7 +72,10 @@ function planFromShare(obj) {
     }
   }
   const fitness = isFinite(parseFloat(obj.f)) ? parseFloat(obj.f) : null;
-  return { format: "andromeda-tourplan", version: 1, name: "", activity, options, fitness, points };
+  // Sperrgebiete (kompakt, siehe core/share.js); geprüft wird beim Einlesen der Plandatei
+  const nogos = Array.isArray(obj.ng) ? obj.ng.slice(0, 30).map(x => Array.isArray(x) && typeof x[0] === "number"
+    ? { kind: "circle", c: [x[0], x[1]], r: x[2] } : { kind: "poly", pts: x }) : [];
+  return { format: "andromeda-tourplan", version: 1, name: "", activity, options, fitness, points, ...(nogos.length ? { nogos } : {}) };
 }
 
 function knownHost(host) {

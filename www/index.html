@@ -386,6 +386,8 @@
   .truncate-msg .tm-line strong { font-weight: 700; margin-right: 4px; }
   .truncate-msg .tm-hint { font-size: 12px; opacity: .85; }
 
+  .results-subhead { grid-column: 1 / -1; margin: 14px 0 2px; padding-top: 12px; border-top: 1px solid var(--border);
+    font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
   .tour-grid {
     display: grid;
     grid-template-columns: 1fr;
@@ -1101,6 +1103,28 @@
     </div>
 
     <div class="detail-group">
+      <strong>Jahreszeit</strong>
+      <select id="ds_months" class="detail-region-input">
+        <option value="">Alle</option>
+        <optgroup label="Jahreszeit">
+          <option value="3,4,5">Frühling (März bis Mai)</option>
+          <option value="6,7,8">Sommer (Juni bis August)</option>
+          <option value="9,10,11">Herbst (September bis November)</option>
+          <option value="12,1,2">Winter (Dezember bis Februar)</option>
+        </optgroup>
+        <optgroup label="Monat">
+          <option value="1">Jänner</option><option value="2">Februar</option><option value="3">März</option>
+          <option value="4">April</option><option value="5">Mai</option><option value="6">Juni</option>
+          <option value="7">Juli</option><option value="8">August</option><option value="9">September</option>
+          <option value="10">Oktober</option><option value="11">November</option><option value="12">Dezember</option>
+        </optgroup>
+      </select>
+      <div class="detail-hint">
+        Nach den empfohlenen Monaten der Touren. Touren ohne Angabe erscheinen getrennt darunter.
+      </div>
+    </div>
+
+    <div class="detail-group">
       <strong>Region / Bezirk / Gemeinde</strong>
       <input type="text" class="detail-region-input" id="ds_region"
              placeholder="z. B. Tirol oder Bezirk Kitzbühel">
@@ -1227,6 +1251,7 @@ const app = {
     region: "",
     roundtripOnly: false,
     roadbikeOnly: false,
+    months: "",          // „6,7,8“: empfohlene Monate
   },
 
   // Ergebnisse (max. SERVER_LIMIT)
@@ -1245,6 +1270,7 @@ function countActiveFilters() {
   if (d.region) n++;
   if (d.roundtripOnly) n++;
   if (d.roadbikeOnly) n++;
+  if (d.months) n++;
   return n;
 }
 
@@ -1479,6 +1505,7 @@ async function runSearch() {
   if (d.region) params.set("region", d.region);
   if (d.roundtripOnly) params.set("roundtrip", "1");
   if (d.roadbikeOnly) params.set("roadbike", "1");
+  if (d.months) params.set("months", d.months);
 
   if (app.activity && app.activity !== "all") {
     params.set("activity", app.activity);
@@ -1601,7 +1628,17 @@ function renderResultsGrid(results, startIdx, endIdx, totalCount) {
 
   count.textContent = `${startIdx + 1}–${endIdx} von ${totalCount}`;
 
+  // Monatsfilter: Touren ohne Angabe stehen am Ende, mit eigener Überschrift
+  const monthsActive = !!app.detail.months;
+  let unknownShown = false;
   for (const tour of results) {
+    if (monthsActive && !unknownShown && !(tour.months && tour.months.length)) {
+      unknownShown = true;
+      const h = document.createElement("div");
+      h.className = "results-subhead";
+      h.textContent = "Ohne Angabe zur Jahreszeit";
+      grid.appendChild(h);
+    }
     const meta = ACTIVITY_META[tour.activity] || ACTIVITY_META.hiking;
     const card = document.createElement("div");
     card.className = "tour-card " + tour.activity;
@@ -2232,6 +2269,8 @@ function syncDetailUI() {
   if (rtEl) rtEl.checked = !!d.roundtripOnly;
   const rbEl = $("ds_roadbike");
   if (rbEl) rbEl.checked = !!d.roadbikeOnly;
+  const moEl = $("ds_months");
+  if (moEl) moEl.value = d.months || "";
 }
 
 function bindDetailModal() {
@@ -2262,7 +2301,7 @@ function bindDetailModal() {
   $("ds_reset").addEventListener("click", () => {
     app.detail = {
       minKm: null, maxKm: null, diffMin: 0, diffMax: 5,
-      region: "", roundtripOnly: false, roadbikeOnly: false,
+      region: "", roundtripOnly: false, roadbikeOnly: false, months: "",
     };
     syncDetailUI();
     updateFilterBtnCount();
@@ -2284,6 +2323,7 @@ function bindDetailModal() {
     app.detail.region = $("ds_region").value.trim();
     app.detail.roundtripOnly = !!$("ds_roundtrip").checked;
     app.detail.roadbikeOnly = !!$("ds_roadbike").checked;
+    app.detail.months = $("ds_months").value;
 
     // Mindestens ein Filter muss gesetzt sein, damit die Detail-Suche
     // nicht den kompletten Bestand durchkämmt. Region allein reicht,
@@ -2294,7 +2334,8 @@ function bindDetailModal() {
       (app.detail.diffMin > 0) ||
       (app.detail.diffMax < 5) ||
       app.detail.roundtripOnly ||
-      app.detail.roadbikeOnly;
+      app.detail.roadbikeOnly ||
+      !!app.detail.months;
     if (!app.detail.region && !hasOtherFilter) {
       toast("Bitte Region oder einen anderen Filter angeben.", "error");
       return;

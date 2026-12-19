@@ -98,12 +98,18 @@ async function openUri(url) {
 /* ---------- Entdecken ---------- */
 const disc = {
   q: "", activity: "", roundtrip: false, len: 0,
+  months: "",              // empfohlene Monate („6,7,8“), "" = alle
   mode: "me",              // "me" = um den Standort, "place" = um einen gewählten Ort, "" = kein Umkreis
   center: null,            // gewählter Ort { lat, lon, name }
   radius: 50,              // um den Standort (fix)
   placeRadius: 25,         // um den gewählten Ort
   results: [], total: 0, offset: 0, loading: false, point: null, searched: false,
 };
+/* Jahreszeiten und Monate für den Filter (Empfehlung der Tourersteller) */
+const SEASONS = [
+  ["", "Alle"], ["3,4,5", "Frühling"], ["6,7,8", "Sommer"], ["9,10,11", "Herbst"], ["12,1,2", "Winter"],
+];
+const MONTH_SHORT = ["Jän", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 const LENGTHS = [
   { label: "Jede Länge" },
   { label: "bis 10 km", max: 10 },
@@ -118,7 +124,7 @@ const DISC_ACTS = ["hiking", "cycling", "running"];
 function renderChips() {
   const acts = [["", "Alle"], ...DISC_ACTS.map(id => [id, `${TOUR_ACT[id].icon} ${TOUR_ACT[id].label}`])];
   $("discAct").innerHTML = acts.map(([id, l]) => `<button type="button" data-act="${id}" class="${disc.activity === id ? "active" : ""}">${escapeHtml(l)}</button>`).join("");
-  const extra = (disc.roundtrip ? 1 : 0) + (disc.len ? 1 : 0);
+  const extra = (disc.roundtrip ? 1 : 0) + (disc.len ? 1 : 0) + (disc.months ? 1 : 0);
   $("discFilters").innerHTML = `
     <button type="button" data-f="map" class="${disc.mapList ? "active" : ""}">🗺 Auf der Karte</button>
     <button type="button" data-f="me" class="${disc.mode === "me" ? "active" : ""}">📍 Im Umkreis vom Standort</button>
@@ -151,7 +157,7 @@ async function runSearch(more = false) {
   }
   if (!more) { disc.offset = 0; disc.results = []; }
   const L = LENGTHS[disc.len];
-  if (!disc.q && !disc.mode && !disc.roundtrip && !disc.len) {
+  if (!disc.q && !disc.mode && !disc.roundtrip && !disc.len && !disc.months) {
     disc.searched = false;
     renderResults("Suchbegriff eingeben oder einen Umkreis wählen.");
     return;
@@ -163,7 +169,7 @@ async function runSearch(more = false) {
     const r = await searchTours({
       q: disc.q, activity: disc.activity,
       near: disc.point ? [disc.point.lat, disc.point.lon] : null, radius_km: disc.point ? disc.point.radius : null,
-      min_km: L.min, max_km: L.max, roundtrip: disc.roundtrip, limit: PAGE, offset: disc.offset,
+      min_km: L.min, max_km: L.max, roundtrip: disc.roundtrip, months: disc.months, limit: PAGE, offset: disc.offset,
     });
     disc.results = disc.results.concat(r.results);
     disc.total = r.total;
@@ -190,6 +196,8 @@ function renderResults(msg = "") {
       `${disc.total} Tour${disc.total === 1 ? "" : "en"}${disc.point ? " " + disc.point.label : ""}`;
   } else st.textContent = "";
   const host = hostName();
+  // Monatsfilter: Touren ohne Angabe stehen am Ende, mit eigener Überschrift
+  const firstUnknown = disc.months ? disc.results.findIndex(t => !(Array.isArray(t.months) && t.months.length)) : -1;
   $("discList").innerHTML = disc.results.map((t, i) => {
     const a = TOUR_ACT[t.activity] || TOUR_ACT.hiking;
     const s = t.stats || {};
@@ -200,7 +208,8 @@ function renderResults(msg = "") {
     const d = disc.point && sc ? distKm(disc.point, sc[1], sc[0]) : null;
     const sub = [a.label, s.distance_m != null ? fmtKm(s.distance_m) : "", s.ascent_m ? `↑ ${Math.round(s.ascent_m)} m` : "", t.is_roundtrip ? "↻" : "", place].filter(Boolean).join(" · ");
     const saved = findBySource(host, t.id);
-    return `<li data-i="${i}"><span class="ti-thumb">${t.thumbnail ? `<img src="${escapeHtml(t.thumbnail)}" alt="" loading="lazy">` : a.icon}</span>
+    const head = i === firstUnknown ? `<li class="list-subhead">Ohne Angabe zur Jahreszeit</li>` : "";
+    return `${head}<li data-i="${i}"><span class="ti-thumb">${t.thumbnail ? `<img src="${escapeHtml(t.thumbnail)}" alt="" loading="lazy">` : a.icon}</span>
       <span class="grow"><b>${escapeHtml(t.title || "Tour")}</b><small>${escapeHtml(sub)}</small>
       ${d != null ? `<small>${d < 10 ? d.toFixed(1).replace(".", ",") : Math.round(d)} km entfernt</small>` : ""}</span>
       ${saved ? `<span class="saved" title="Heruntergeladen">✓</span>` : ""}</li>`;
@@ -216,6 +225,9 @@ function moreSheet() {
     html: `<div class="set-group"><label class="set-row"><span class="set-text">↻ Nur Rundtouren</span><input type="checkbox" class="switch" id="discRound"${disc.roundtrip ? " checked" : ""}></label></div>
       <h3 class="sheet-h">Länge</h3>
       <div class="seg-scroll disc-chips" id="discLen">${chips("len", LENGTHS.map((l, i) => [String(i), l.label]), String(disc.len))}</div>
+      <h3 class="sheet-h">Jahreszeit</h3>
+      <div class="disc-chips wrap" id="discMonths">${chips("mo", [...SEASONS, ...MONTH_SHORT.map((m, i) => [String(i + 1), m])], disc.months)}</div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 0">Nach den empfohlenen Monaten der Touren. Touren ohne Angabe erscheinen getrennt darunter.</p>
 `,
     actions: [{ label: "Fertig", primary: true, onClick: closeSheet }],
   });
@@ -229,6 +241,7 @@ function moreSheet() {
     apply();
   });
   pickChip("discLen", "len", v => { disc.len = +v; });
+  pickChip("discMonths", "mo", v => { disc.months = v; });
 }
 
 /* Aus der Karte: die Touren im Kartenausschnitt als Liste */
@@ -259,8 +272,9 @@ function openMap() {
   if (target) map.jumpTo({ center: target, zoom: Math.max(map.getZoom(), 11) });
   else if (map.getZoom() < 9) map.jumpTo({ zoom: 10 });
   startDiscMap({
-    activity: disc.activity || "", roundtrip: disc.roundtrip, min_km: L.min, max_km: L.max,
-    label: [disc.activity ? TOUR_ACT[disc.activity].label : "", disc.roundtrip ? "Rundtouren" : "", disc.len ? L.label : ""].filter(Boolean).join(", "),
+    activity: disc.activity || "", roundtrip: disc.roundtrip, min_km: L.min, max_km: L.max, months: disc.months,
+    label: [disc.activity ? TOUR_ACT[disc.activity].label : "", disc.roundtrip ? "Rundtouren" : "", disc.len ? L.label : "",
+      disc.months ? (SEASONS.find(x => x[0] === disc.months) || [0, MONTH_SHORT[+disc.months - 1]])[1] : ""].filter(Boolean).join(", "),
   });
 }
 

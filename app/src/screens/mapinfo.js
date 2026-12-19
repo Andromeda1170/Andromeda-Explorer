@@ -5,7 +5,7 @@ import { openSheet, closeSheet, escapeHtml, toast } from "../core/ui.js";
 import { hitsDiscLine } from "./discmap.js";
 import { ROUTE_LAYERS, TRAIL_LAYERS, POI_LAYERS, COLORS, setRouteFocus, setRouteFocusLines, isBikeOnly } from "../core/offlinemap.js";
 import { routeLines } from "../core/routechain.js";
-import { poiInfo, POI_CATS } from "../core/poicats.js";
+import { poiInfo, POI_CATS, emojiForPlace, badgesHtml } from "../core/poicats.js";
 import { formatHours } from "../core/openinghours.js";
 import { KIND_INFO, houseNumbers, addressItem } from "../core/search.js";
 import { osmcDataUrl } from "../core/osmc.js";
@@ -318,7 +318,8 @@ function poiExtras(p) {
 // Parkplätze und Toiletten zeigen Gebühr (und Parkdauer) immer, notfalls als unbekannt
 const FEE_KINDS = { parking: true, toilets: true };
 const hasExtras = pl => !!(pl.oh || pl.ph || pl.web || pl.fee != null || (pl.ms && pl.ms !== "?") || pl.sp || FEE_KINDS[pl.kind]);
-const needsLookup = pl => !pl.tile && POI_CATS[pl.kind] && !(pl.oh || pl.ph || pl.web || pl.sp || (pl.ms && pl.ms !== "?") || (pl.fee != null && !pl.ms));
+// sp allein (aus der Suchdatei) reicht nicht: Öffnungszeiten usw. stehen nur in der Kachel
+const needsLookup = pl => !pl.tile && POI_CATS[pl.kind] && !(pl.oh || pl.ph || pl.web || (pl.ms && pl.ms !== "?") || (pl.fee != null && !pl.ms));
 
 /* Suchtreffer, gespeicherte Orte: Angaben aus der Kachel an dieser Stelle holen
  * (gleiche Art, gleicher Name, höchstens 40 m entfernt) */
@@ -365,7 +366,7 @@ const SPEC = {
   ear_nose_throat: ["Hals-Nasen-Ohren", "Ear, nose and throat"], obstetrics: ["Geburtshilfe", "Obstetrics"],
   child_psychiatry: ["Kinderpsychiatrie", "Child psychiatry"], neonatology: ["Neonatologie", "Neonatology"],
 };
-function specText(sp, en) {
+export function specText(sp, en) {
   const seen = new Set();
   return sp.split(";").map(x => x.trim().toLowerCase()).filter(Boolean).map(x => {
     const v = SPEC[x];
@@ -422,11 +423,7 @@ function extrasHtml(pl) {
 
 /* Kopfsymbol: Münze und Uhr wie auf der Karte */
 function headBadges(pl) {
-  let b = "";
-  if (pl.fee === 1) b += `<i class="pb f1">€</i>`;
-  if (pl.fee === 0) b += `<i class="pb f0">€</i>`;
-  if (pl.ms && pl.ms !== "no") b += `<i class="pb t"></i>`;
-  return b;
+  return badgesHtml(pl, pl.kind);
 }
 
 function bindExtras(box, pl) {
@@ -444,7 +441,7 @@ export function showPlace(ctx, pl) {
   const sub = [pl.ele != null ? `▲ ${pl.ele} m` : "", pl.ctx || ""].filter(Boolean).join(" · ");
   openSheet({
     title: info.label,
-    html: `<div class="poi-head"><span class="poi-ico" id="placeIco" style="border-color:${info.color}">${info.emoji}${headBadges(pl)}</span>
+    html: `<div class="poi-head"><span class="poi-ico" id="placeIco" style="border-color:${info.color}">${emojiForPlace(pl.kind, pl, info.emoji)}${headBadges(pl)}</span>
       <span><b>${escapeHtml(pl.name || info.label)}</b>${sub ? `<small>${escapeHtml(sub)}</small>` : ""}</span></div>
       <p class="muted">${pl.lat.toFixed(5)}, ${pl.lon.toFixed(5)}</p>
       ${pl.note ? `<p class="place-note">${escapeHtml(pl.note)}</p>` : ""}
@@ -466,7 +463,7 @@ export function showPlace(ctx, pl) {
       box.innerHTML = extrasHtml(pl);
       bindExtras(box, pl);
       const ico = document.getElementById("placeIco");
-      if (ico) ico.innerHTML = `${placeInfo(pl.kind).emoji}${headBadges(pl)}`;
+      if (ico) ico.innerHTML = `${emojiForPlace(pl.kind, pl, placeInfo(pl.kind).emoji)}${headBadges(pl)}`;
     };
     ctx.map.once("idle", late);
     setTimeout(late, 1500);

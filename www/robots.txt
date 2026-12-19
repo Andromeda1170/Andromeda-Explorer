@@ -1,0 +1,13 @@
+User-agent: *
+Disallow: /admin
+Disallow: /account/
+Disallow: /konto.html
+Disallow: /upload
+Disallow: /maps/
+Disallow: /downloads/
+Disallow: /brouter
+Disallow: /nominatim/
+Disallow: /overpass
+Disallow: /profile/
+
+Sitemap: https://andromeda-explorer.com/sitemap.xml

@@ -473,6 +473,16 @@ def normalize_route(route, tp_id, parts, flat, images, notes):
         "roadbike": route.get("roadbike") is True and act == "cycling",
         "waypoints": wps, "images": imgs, "tags": tags,
     }
+    # Empfohlene Monate (1 bis 12), nur eine Empfehlung; fehlt die Angabe,
+    # heißt das „keine Angabe“, nicht „ganzjährig“
+    months = route.get("months")
+    if isinstance(months, list):
+        ms = sorted({int(x) for x in months if isinstance(x, (int, float)) and not isinstance(x, bool)
+                     and float(x).is_integer() and 1 <= x <= 12})
+        if ms:
+            out["months"] = ms
+        elif months:
+            notes.add("Monatsangabe verworfen")
     loc = _clean_location(route.get("location"))
     if loc:
         out["location"] = loc
