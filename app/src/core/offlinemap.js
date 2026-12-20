@@ -926,8 +926,9 @@ export function buildStyle({ overlays = true } = {}) {
   const s = getSettings();
   const base = assetBase();
   const basemap = adjustNature(layers("protomaps", namedFlavor("light"), { lang: "de" })
-    // eigener Hintergrund; POIs kommen aus der Wege-Ebene (Kategorien wie die Umgebungssuche)
-    .filter(l => l.type !== "background" && !(overlays && l.id === "pois"))
+    // eigener Hintergrund; POIs kommen aus der Wege-Ebene (Kategorien wie die Umgebungssuche),
+    // die POI-Ebene der Grundkarte wird nie gezeigt (auch nicht in der Paketauswahl)
+    .filter(l => l.type !== "background" && l.id !== "pois")
     .map(l => {
       const tf = l.layout && l.layout["text-field"];
       if (tf && JSON.stringify(tf).includes('"name')) return { ...l, layout: { ...l.layout, "text-field": LATIN_NAME } };
