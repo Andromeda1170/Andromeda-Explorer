@@ -16,7 +16,7 @@ import { onMapReady } from "../core/offlinemap.js";
 import { nearestPlace, searchAlong } from "../core/search.js";
 import { lastPosition } from "../core/location.js";
 import { showWholeRoute, clearWholeRoute } from "./mapinfo.js";
-import { poiInfo, badgesHtml, badgeSuffix } from "../core/poicats.js";
+import { poiInfo, badgesHtml, badgeSuffix, emojiForPlace } from "../core/poicats.js";
 
 const TYPE = { hike: "Wanderroute", bike: "Radroute", mtb: "Mountainbike-Route" };
 const PARKING = ["parking"];
@@ -39,7 +39,7 @@ const opt = (id, title, sub = "", disabled = false, ico = "") =>
   `<button type="button" class="menu-item${disabled ? " no-chev" : ""}" data-o="${escapeHtml(id)}"${disabled ? " disabled" : ""}>
     ${ico}<span class="grow">${escapeHtml(title)}${sub ? `<small>${escapeHtml(sub)}</small>` : ""}</span></button>`;
 /* Symbol mit Münze und Uhr wie auf der Karte (Parkplätze) */
-const candIco = p => { const i = poiInfo(p.kind); return `<span class="poi-ico sm" style="border-color:${i.color}">${i.emoji}${badgesHtml(p, p.kind)}</span>`; };
+const candIco = p => { const i = poiInfo(p.kind); return `<span class="poi-ico sm" style="border-color:${i.color}">${emojiForPlace(p.kind, p, i.emoji)}${badgesHtml(p, p.kind)}</span>`; };
 const feeText = p => [p.fee === 1 ? "gebührenpflichtig" : p.fee === 0 ? "kostenlos" : "", p.ms ? "Parkdauer begrenzt" : ""].filter(Boolean);
 
 function step(n, of, title, body, onPick, back) {

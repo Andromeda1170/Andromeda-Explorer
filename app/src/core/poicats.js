@@ -29,37 +29,39 @@ export const POI_GROUPS = {
   public: { label: "Öffentliches", color: "#5c6bc0", tiles: false },
 };
 
+/* Symbole: Zeichen der Symbolschrift „AE Emoji“ (symbols/, deploy/build-symbols.py).
+ * \uE001 … sind eigene Zeichnungen (symbols/own, Zuordnung in symbols/symbols.json). */
 export const POI_CATS = {
   drinking_water: { group: "water", emoji: "🚰", label: "Trinkwasser" },
   spring: { group: "water", emoji: "💧", label: "Quelle" },
   supermarket: { group: "food", emoji: "🛒", label: "Supermarkt" },
   bakery: { group: "food", emoji: "🥖", label: "Bäckerei" },
-  farm_shop: { group: "food", emoji: "🥕", label: "Hofladen" },
+  farm_shop: { group: "food", emoji: "🥦", label: "Hofladen" },
   restaurant: { group: "food", emoji: "🍽️", label: "Gasthaus" },
   heuriger: { group: "food", emoji: "🍷", label: "Heuriger" },
   cafe: { group: "food", emoji: "☕", label: "Café" },
   ice_cream: { group: "food", emoji: "🍦", label: "Eis" },
   fast_food: { group: "food", emoji: "🍔", label: "Imbiss" },
-  alpine_hut: { group: "sleep", emoji: "🛖", label: "Berghütte" },
-  wilderness_hut: { group: "sleep", emoji: "🏚️", label: "Schutzhütte" },
+  alpine_hut: { group: "sleep", emoji: "\uE001", label: "Berghütte" },
+  wilderness_hut: { group: "sleep", emoji: "🛖", label: "Schutzhütte" },
   camp_site: { group: "sleep", emoji: "🏕️", label: "Campingplatz" },
   hotel: { group: "sleep", emoji: "🏨", label: "Hotel" },
   guest_house: { group: "sleep", emoji: "🛏️", label: "Pension" },
-  apartment: { group: "sleep", emoji: "🏢", label: "Ferienwohnung" },
+  apartment: { group: "sleep", emoji: "\uE002", label: "Ferienwohnung" },
   shelter: { group: "outdoor", emoji: "⛺", label: "Unterstand" },
   tower: { group: "outdoor", emoji: "🗼", label: "Aussichtsturm" },
   viewpoint: { group: "outdoor", emoji: "🔭", label: "Aussichtspunkt" },
   peak: { group: "outdoor", emoji: "⛰️", label: "Gipfel" },
   picnic: { group: "outdoor", emoji: "🧺", label: "Rastplatz" },
   bbq: { group: "outdoor", emoji: "🔥", label: "Grillplatz" },
-  bench: { group: "outdoor", emoji: "🪑", label: "Bank" },
+  bench: { group: "outdoor", emoji: "\uE003", label: "Bank" },
   playground: { group: "outdoor", emoji: "🎠", label: "Spielplatz" },
-  waterfall: { group: "outdoor", emoji: "💦", label: "Wasserfall" },
+  waterfall: { group: "outdoor", emoji: "\uE008", label: "Wasserfall" },
   cave: { group: "outdoor", emoji: "🕳️", label: "Höhle" },
   swimming: { group: "outdoor", emoji: "🏊", label: "Badeplatz" },
   toilets: { group: "outdoor", emoji: "🚻", label: "Toiletten" },
   castle: { group: "sights", emoji: "🏰", label: "Burg & Ruine" },
-  church: { group: "sights", emoji: "⛪", label: "Kirche" },
+  church: { group: "sights", emoji: "⛪", label: "Gotteshaus" },
   wayside: { group: "sights", emoji: "✝️", label: "Wegkreuz" },
   museum: { group: "sights", emoji: "🏛️", label: "Museum" },
   attraction: { group: "sights", emoji: "📸", label: "Sehenswürdigkeit" },
@@ -72,16 +74,16 @@ export const POI_CATS = {
   emergency_phone: { group: "health", emoji: "🆘", label: "Notruftelefon" },
   railway_station: { group: "transport", emoji: "🚉", label: "Bahnhof" },
   subway: { group: "transport", emoji: "🚇", label: "U-Bahn" },
-  tram_stop: { group: "transport", emoji: "🚊", label: "Straßenbahn" },
+  tram_stop: { group: "transport", emoji: "\uE007", label: "Straßenbahn" },
   bus_stop: { group: "transport", emoji: "🚏", label: "Bushaltestelle" },
   aerialway: { group: "transport", emoji: "🚡", label: "Seilbahn" },
   parking: { group: "transport", emoji: "🅿️", label: "Parkplatz" },
-  bicycle_parking: { group: "transport", emoji: "🚲", label: "Fahrradparkplatz" },
-  bicycle: { group: "transport", emoji: "🔧", label: "Radservice" },
+  bicycle_parking: { group: "transport", emoji: "\uE005", label: "Fahrradparkplatz" },
+  bicycle: { group: "transport", emoji: "\uE004", label: "Radservice" },
   charging: { group: "transport", emoji: "🔌", label: "E-Bike laden" },
   atm: { group: "transport", emoji: "🏧", label: "Bankomat" },
   fuel: { group: "transport", emoji: "⛽", label: "Tankstelle" },
-  pool: { group: "sport", emoji: "🏊", label: "Schwimmbad" },
+  pool: { group: "sport", emoji: "\uE006", label: "Schwimmbad" },
   golf: { group: "sport", emoji: "⛳", label: "Golfplatz" },
   ski_lift: { group: "sport", emoji: "🎿", label: "Skilift" },
   football: { group: "sport", emoji: "⚽", label: "Fußballplatz" },
@@ -132,18 +134,52 @@ export function doctorSpec(sp) {
   const parts = String(sp).toLowerCase().split(";").map(x => x.trim());
   return parts.some(p => GP_KEYS.includes(p)) ? "gp" : "";
 }
-/* Emoji bleibt für alle Ärzte gleich (früher je Fachrichtung) */
-export function specEmoji() { return ""; }
-export function emojiForPlace(kind, it, fallback) { return fallback; }
-/* Zusatz für Kartensymbole von Suchtreffern: Gebühr, Parkdauer, Allgemeinmedizin */
-export function markSuffix(kind, it = {}) {
-  return badgeSuffix(it.fee, it.ms) + (kind === "doctors" && doctorSpec(it.sp) === "gp" ? "~gp" : "");
+/* Gotteshäuser nach Religion (OSM religion, in Kacheln „rel“, in der Suchdatei „r:“).
+ * Ohne Angabe in neuen Kacheln „none“ → Gotteshaus; alte Kacheln ohne „rel“ → Kirche. */
+const RELIGIONS = {
+  christian: { emoji: "⛪", label: "Kirche", mark: "" },
+  muslim: { emoji: "🕌", label: "Moschee", mark: "rm" },
+  jewish: { emoji: "🕍", label: "Synagoge", mark: "rj" },
+  hindu: { emoji: "🛕", label: "Tempel", mark: "rt" },
+  buddhist: { emoji: "🛕", label: "Tempel", mark: "rt" },
+};
+const REL_OTHER = { emoji: "🛐", label: "Gotteshaus", mark: "ro" };
+const MARK_EMOJI = { rm: "🕌", rj: "🕍", rt: "🛕", ro: "🛐" };
+export function religionInfo(rel) {
+  if (!rel) return null;
+  return RELIGIONS[String(rel).toLowerCase().split(";")[0].trim()] || REL_OTHER;
 }
-/* Ausdruck für die Kartenebene: „~gp“ bei Allgemeinmedizin */
+/* Zeichen aus den Zusätzen eines Kartensymbols („church~rm“) */
+export function specEmoji(marks = []) {
+  for (const m of marks) if (MARK_EMOJI[m]) return MARK_EMOJI[m];
+  return "";
+}
+/* Symbol eines Orts: Gotteshäuser nach Religion, sonst das der Kategorie */
+export function emojiForPlace(kind, it, fallback) {
+  const r = kind === "church" && it ? religionInfo(it.rel) : null;
+  return r ? r.emoji : fallback;
+}
+/* Bezeichnung eines Orts: Gotteshäuser nach Religion, sonst die der Kategorie */
+export function labelForPlace(kind, it, fallback) {
+  const r = kind === "church" && it ? religionInfo(it.rel) : null;
+  return r ? r.label : fallback;
+}
+/* Zusatz für Kartensymbole von Suchtreffern: Gebühr, Parkdauer, Allgemeinmedizin, Religion */
+export function markSuffix(kind, it = {}) {
+  const r = kind === "church" ? religionInfo(it.rel) : null;
+  return badgeSuffix(it.fee, it.ms) + (kind === "doctors" && doctorSpec(it.sp) === "gp" ? "~gp" : "") +
+    (r && r.mark ? "~" + r.mark : "");
+}
+/* Ausdruck für die Kartenebene: „~gp“ bei Allgemeinmedizin, „~rm“ usw. bei Gotteshäusern */
 export function specExpression() {
   const list = ["concat", ";", ["downcase", ["coalesce", ["get", "sp"], ""]], ";"];
-  return ["case", ["!=", ["get", "cat"], "doctors"], "",
-    ["any", ...GP_KEYS.map(k => ["any", ["in", `;${k};`, list], ["in", `; ${k};`, list]])], "~gp", ""];
+  const rel = ["downcase", ["coalesce", ["get", "rel"], ""]];
+  return ["case",
+    ["==", ["get", "cat"], "doctors"],
+    ["case", ["any", ...GP_KEYS.map(k => ["any", ["in", `;${k};`, list], ["in", `; ${k};`, list]])], "~gp", ""],
+    ["==", ["get", "cat"], "church"],
+    ["match", rel, ["", "christian"], "", "muslim", "~rm", "jewish", "~rj", ["hindu", "buddhist"], "~rt", "~ro"],
+    ""];
 }
 /* Kleine Zeichen in Listen (wie auf der Karte): Münze, Uhr, Allgemeinmedizin */
 export function badgesHtml(it = {}, kind = "") {
@@ -324,7 +360,7 @@ export function drawEmojiIcon(emoji, color, S = 44) {
   // Emoji auf eigener Fläche, nachts vorab umgerechnet (siehe oben)
   const ev = canvas(S, S);
   const eg = ev.getContext("2d");
-  eg.font = `${Math.round(S * 0.5)}px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  eg.font = `${Math.round(S * 0.5)}px "AE Emoji", "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
   eg.textAlign = "center";
   eg.textBaseline = "middle";
   eg.fillText(emoji, S / 2, S / 2 + S * 0.03);

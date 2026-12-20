@@ -41,7 +41,7 @@ function screen() {
 const fmtDist = km => (km == null ? "" : km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1).replace(".", ",") : Math.round(km)} km`);
 
 function row(it, i) {
-  const info = placeInfo(it.kind);
+  const info = placeInfo(it.kind, it);
   const sub = [info.label, it.ele != null ? `▲ ${it.ele} m` : "", it.ctx, it.dist != null ? `↔ ${fmtDist(it.dist)}` : ""].filter(Boolean).join(" · ");
   return `<li data-idx="${i}"><span class="poi-ico sm" style="border-color:${info.color}">${info.emoji}</span>
     <span><b>${escapeHtml(it.name || info.label)}</b><small>${escapeHtml(sub)}</small></span></li>`;

@@ -226,14 +226,14 @@ function renderOverview() {
   if (land) rows.push(["Land", land]);
   // Empfohlene Monate: nur eine Empfehlung, zurückhaltend dargestellt
   const months = T().fmtMonths ? T().fmtMonths(r.months, uiLang()) : "";
-  if (months) rows.push(["Empfohlen", months]);
+  if (months) rows.push(["Jahreszeit", months]);
   if (data.manifest.created) {
     const dt = new Date(data.manifest.created);
     if (!isNaN(dt)) rows.push(["Erstellt", dt.toLocaleDateString(uiLocale(), { year: "numeric", month: "long", day: "numeric" })]);
   }
   if (rows.length) out.push(`<section class="tv-sec"><h3>Routenverlauf</h3>${rows.map(([l, v]) =>
-    `<div class="loc-row"><span>${l}</span><span${l === "Empfohlen" ? " data-no-i18n" : ""}>${escapeHtml(v)}</span></div>`).join("")}${
-    months ? `<p class="tv-note">Nur eine Empfehlung, Schnee und Verhältnisse unterscheiden sich von Jahr zu Jahr.</p>` : ""}</section>`);
+    `<div class="loc-row"><span>${l}</span><span${l === "Jahreszeit" ? " data-no-i18n" : ""}>${escapeHtml(v)}</span></div>`).join("")}${
+    months ? `<p class="tv-note">Nur eine Empfehlung, Verhältnisse können von Jahr zu Jahr verschieden sein.</p>` : ""}</section>`);
   if ((data.description || "").trim()) {
     out.push(`<section class="tv-sec"><h3>Beschreibung</h3><div class="description">${T().renderMarkdown(data.description)}</div></section>`);
   }

@@ -106,7 +106,7 @@ function icoHtml(it, info) {
 }
 
 function row(it, idx) {
-  const info = placeInfo(it.kind);
+  const info = placeInfo(it.kind, it);
   const title = it.name || info.label;
   const near = it.dist == null ? "" : it.route && it.dist < 0.05 ? "direkt hier" : `↔ ${fmtDist(it.dist)}`;
   const len = it.route && it.route.l ? `${String(it.route.l).replace(".", ",")} km lang` : "";   // Länge (neuere Suchdateien)
@@ -553,7 +553,7 @@ function pick(idx) {
   ctx.map.getSource(RESULTS_SRC).setData({ type: "FeatureCollection", features: [{
     type: "Feature", geometry: { type: "Point", coordinates: [it.lon, it.lat] },
     properties: { idx: 0, name: it.name || "", kind: it.kind || "point", icon: iconFor(it.kind, it) } }] });
-  $("searchChip").innerHTML = `${placeInfo(it.kind).emoji} ${escapeHtml(it.name || placeInfo(it.kind).label)} <span class="x">✕</span>`;
+  $("searchChip").innerHTML = `${placeInfo(it.kind, it).emoji} ${escapeHtml(it.name || placeInfo(it.kind, it).label)} <span class="x">✕</span>`;
   chipFocus = () => ctx.map.flyTo({ center: [it.lon, it.lat], zoom: zoomFor(it.kind), duration: 700 });
   chipFocus();
   // aus dem Planer gesucht: als Start, Ziel oder Zwischenpunkt anbieten

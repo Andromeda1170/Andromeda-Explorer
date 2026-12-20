@@ -78,7 +78,7 @@ const POI_CATEGORIES = [
     match: [{ shop: ["supermarket", "convenience", "general"] }] },
   { id: "bakery", group: "food", emoji: "🥖", label: "Bäckerei",
     match: [{ shop: ["bakery", "pastry"] }] },
-  { id: "farm_shop", group: "food", emoji: "🥕", label: "Hofladen",
+  { id: "farm_shop", group: "food", emoji: "🥦", label: "Hofladen",
     match: [{ shop: "farm" }] },
   { id: "restaurant", group: "food", emoji: "🍽️", label: "Gasthaus",
     match: [{ amenity: ["restaurant", "pub", "biergarten"] }] },
@@ -88,9 +88,9 @@ const POI_CATEGORIES = [
     match: [{ amenity: "fast_food" }] },
 
   // --- Übernachten ---
-  { id: "alpine_hut", group: "sleep", emoji: "🏔️", label: "Berghütte",
+  { id: "alpine_hut", group: "sleep", emoji: "\uE001", label: "Berghütte",
     match: [{ tourism: "alpine_hut" }] },
-  { id: "wilderness_hut", group: "sleep", emoji: "🏚️", label: "Schutzhütte",
+  { id: "wilderness_hut", group: "sleep", emoji: "🛖", label: "Schutzhütte",
     match: [{ tourism: "wilderness_hut" }, { amenity: "shelter", shelter_type: "basic_hut" }],
     exclude: NOT_PUBLIC },
   { id: "camp_site", group: "sleep", emoji: "🏕️", label: "Campingplatz",
@@ -99,7 +99,7 @@ const POI_CATEGORIES = [
     match: [{ tourism: ["hotel", "motel"] }] },
   { id: "guest_house", group: "sleep", emoji: "🛏️", label: "Pension",
     match: [{ tourism: ["guest_house", "hostel", "chalet"] }] },
-  { id: "apartment", group: "sleep", emoji: "🏢", label: "Ferienwohnung",
+  { id: "apartment", group: "sleep", emoji: "\uE002", label: "Ferienwohnung",
     match: [{ tourism: "apartment" }] },
 
   // --- Unterwegs ---
@@ -148,7 +148,7 @@ const POI_CATEGORIES = [
     match: [{ amenity: "parking" }],
     exclude: { access: ["private", "no", "customers", "permit", "delivery"] },
     maxRadius: 8000 },
-  { id: "bicycle", group: "transport", emoji: "🔧", label: "Radservice",
+  { id: "bicycle", group: "transport", emoji: "\uE004", label: "Radservice",
     match: [{ shop: "bicycle" }, { amenity: "bicycle_repair_station" }] },
   { id: "charging", group: "transport", emoji: "🔌", label: "E-Bike laden",
     match: [{ amenity: "charging_station", bicycle: "yes" }],

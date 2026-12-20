@@ -9,7 +9,7 @@
  * veralteten Routen- oder Suchantworten ausliefern.
  */
 
-const CACHE_NAME = "tourpack-nav-shell-v108";
+const CACHE_NAME = "tourpack-nav-shell-v111";
 
 // Diese Dateien werden beim Install des Service Workers vorab geladen.
 // Sie sind danach offline verfügbar, ohne dass der Nutzer die Seite
@@ -30,6 +30,9 @@ const PRECACHE_URLS = [
   "./stylesheets/elevation.css",
   "./stylesheets/tourdetail.css",
   "./stylesheets/navigation.css",
+
+  // Symbolschrift (symbols/, deploy/build-symbols.py)
+  "./fonts/ae-emoji.ttf",
 
   // Shared JS
   "./scripts/config.js",

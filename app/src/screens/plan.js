@@ -874,7 +874,7 @@ export function planPress(lngLat, point, pl = null) {
   }
   let head = `<p class="muted">${ll[1].toFixed(5)}, ${ll[0].toFixed(5)}</p>`;
   if (pl) {
-    const info = placeInfo(pl.kind);
+    const info = placeInfo(pl.kind, pl);
     const sub = [info.label, pl.ele != null ? `▲ ${pl.ele} m` : "", pl.ctx || ""].filter(Boolean).join(" · ");
     head = `<div class="poi-head"><span class="poi-ico" style="border-color:${info.color}">${info.emoji}</span>
       <span><b>${escapeHtml(pl.name || info.label)}</b><small>${escapeHtml(sub)}</small></span></div>${head}`;

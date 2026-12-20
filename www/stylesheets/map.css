@@ -167,6 +167,11 @@ body.dark #layerPicker button.active { color: var(--primary); }
   position: relative;
 }
 .map-bubble:hover { transform: scale(1.1); }
+/* POI im Navigator: weißer Grund, Rand in der Kategoriefarbe (wie in der App) */
+.map-bubble.poi {
+  background: #fff;
+  font-size: 18px;
+}
 .map-bubble.stack {
   box-shadow: 0 3px 10px rgba(0,0,0,.35), 4px -4px 0 -1px white, 4px -4px 0 1px rgba(0,0,0,.18);
 }

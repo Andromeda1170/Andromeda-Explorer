@@ -27,7 +27,7 @@ function makeMarkerIcon(color, associated, emoji) {
     inner =
       `<circle cx="16" cy="16" r="9" fill="white"/>` +
       `<text x="16" y="16" text-anchor="middle" dominant-baseline="central" ` +
-      `font-size="15" font-family="sans-serif">${emoji}</text>`;
+      `font-size="15" font-family="'AE Emoji', sans-serif">${emoji}</text>`;
   } else if (associated) {
     inner = `<circle cx="16" cy="16" r="6" fill="white"/><circle cx="16" cy="16" r="3" fill="${color}"/>`;
   } else {

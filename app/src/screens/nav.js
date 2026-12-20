@@ -466,7 +466,7 @@ function pushGuidance() {
     lat, lon, cum, total: track.total,
     waiting, reachText: waiting ? trv("Route erreicht. Navigation ab hier.") : "",
     announce: N.announce ? trv(N.announce) : "",
-    waitText: waiting ? trv("Selbstständige Anreise") : "",
+    waitText: waiting ? trv(src.group === "cycling" ? "Ohne Navigation zum Routenstart fahren" : "Ohne Navigation zum Routenstart gehen") : "",
     tCum: turns.map(t => Math.round(t.cumDist)), tText: turns.map(turnSpoken), tSign: turns.map(turnSign),
     voice: !!cfg.voice, offSound: !!cfg.offSound, preMax, preMin, now: VOICE_NOW[src.group] || 15,
     title: A ? (A.mode === "point" ? `${trv("Abstecher")} · ${A.target.name || trv("Ziel")}` : trv(A.mode === "start" ? "Zum Start der Route" : "Zurück zur Route"))
@@ -549,7 +549,7 @@ function onLocation(loc) {
   }
   const move = N.trail.bearing(pos);
 
-  // Vor dem ersten Erreichen der Route: Start-Dialog bzw. selbstständige Anreise
+  // Vor dem ersten Erreichen der Route: Start-Dialog bzw. Anreise ohne Navigation
   if (!N.reached && !N.approach) preStart(pos, acc, move, !!loc.cached);
 
   // Navigation entlang der Route. Während einer Anfahrt oder eines Abstechers
@@ -763,7 +763,7 @@ function renderOverlay() {
 }
 
 /* Vor Erreichen der Route: Werte des Zustiegs (bzw. der Anfahrt) statt der Tour,
- * bei selbstständiger Anreise die Werte der ganzen Tour, ausgegraut */
+ * bei Anreise ohne Navigation die Werte der ganzen Tour, ausgegraut */
 function preField(id) {
   const A = N.approach && !N.approach.arrived ? N.approach : null;
   const w = arrWords();
@@ -960,8 +960,8 @@ async function calcApproach(targets, mode, again = false, auto = false) {
 /* ---------- Anreise zur Route ----------
  * Beim Start: liegt die erste Position bis 50 m neben der Route, geht es dort
  * los. Sonst fragt ein Dialog: zum Start navigieren, zum nähesten Punkt
- * navigieren oder selbstständig anreisen (Navigation ab Erreichen der Route).
- * Selbstständig: keine Warnungen, die Navigation beginnt, wenn man zweimal
+ * navigieren oder ohne Navigation zum Routenstart gehen bzw. fahren (Navigation
+ * ab Erreichen der Route). Ohne Navigation: keine Warnungen, die Navigation beginnt, wenn man zweimal
  * hintereinander nah an der Route ist und nicht mit dem Auto unterwegs. */
 const START_NEAR_M = 50;
 const REACH_M = 30, REACH_KMH = 25;
@@ -1076,7 +1076,7 @@ async function startSheet(reopen = false) {
     html: `<div class="arr-list">
         ${far && current !== "start" ? "" : row("start", "Zum Start navigieren", opt.start ? opt.start.info : "")}
         ${far && current !== "near" ? "" : row("near", "Zum nähesten Punkt navigieren", current === "near" ? curInfo() : "", current !== "near")}
-        ${row("self", "Selbstständig anreisen", "Navigation ab Erreichen der Route")}
+        ${row("self", bike ? "Ohne Navigation zum Routenstart fahren" : "Ohne Navigation zum Routenstart gehen", "Navigation ab Erreichen der Route")}
       </div>
       <button type="button" class="link-btn" id="arrNavi">Anreise mit Navi-App</button>`,
     actions: [
@@ -1161,7 +1161,7 @@ async function startSheet(reopen = false) {
   }
 }
 
-/* Selbstständig anreisen: kein Weg, Navigation ab Erreichen der Route */
+/* Ohne Navigation zum Routenstart: kein Weg, Navigation ab Erreichen der Route */
 function selfTravel() {
   if (N.approach && !N.reached) { N.approach = null; N.ares = null; }
   N.waiting = true;
@@ -1410,7 +1410,7 @@ function endApproach(why) {
   N.approach = null;
   N.ares = null;
   N.off = { since: null, warnedAt: null, warnedDist: null };
-  // Abgebrochen, bevor die Route je erreicht war: wieder selbstständige Anreise
+  // Abgebrochen, bevor die Route je erreicht war: wieder Anreise ohne Navigation
   if (why === "manual" && !N.reached) {
     N.waiting = true;
     drawLines(); pushGuidance(); render();
@@ -1471,7 +1471,7 @@ export async function startNav(src) {
     offered: false, offerOpen: false, finished: false, busy: null, returnTab: ctx.activeTab(),
     vias: [], lastOnRouteCum: null, lastReroute: 0,
     alerts: [], sid: String(Date.now()),
-    // Anreise: reached = Route schon einmal erreicht; waiting = selbstständige Anreise
+    // Anreise: reached = Route schon einmal erreicht; waiting = Anreise ohne Navigation
     // (oder Start-Dialog offen); asked = Lage beim Start schon beurteilt
     reached: false, waiting: false, asked: false, nearCount: 0, preDist: null,
   };

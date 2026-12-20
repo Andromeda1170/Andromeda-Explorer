@@ -1,0 +1,13 @@
+{
+  "_comment": "Own symbols (symbols/own/<key>.svg) get a fixed code point in the Private Use Area. The same code points are used in app/src/core/poicats.js and www/scripts/nav/constants.js. New own symbols: add a line here with the next free code point.",
+  "own": {
+    "alpine_hut": "E001",
+    "apartment": "E002",
+    "bench": "E003",
+    "bicycle": "E004",
+    "bicycle_parking": "E005",
+    "pool": "E006",
+    "tram_stop": "E007",
+    "waterfall": "E008"
+  }
+}

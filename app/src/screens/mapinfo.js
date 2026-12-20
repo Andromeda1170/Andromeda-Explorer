@@ -5,7 +5,7 @@ import { openSheet, closeSheet, escapeHtml, toast } from "../core/ui.js";
 import { hitsDiscLine } from "./discmap.js";
 import { ROUTE_LAYERS, TRAIL_LAYERS, POI_LAYERS, COLORS, setRouteFocus, setRouteFocusLines, isBikeOnly } from "../core/offlinemap.js";
 import { routeLines } from "../core/routechain.js";
-import { poiInfo, POI_CATS, emojiForPlace, badgesHtml } from "../core/poicats.js";
+import { poiInfo, POI_CATS, emojiForPlace, labelForPlace, badgesHtml } from "../core/poicats.js";
 import { formatHours } from "../core/openinghours.js";
 import { KIND_INFO, houseNumbers, addressItem } from "../core/search.js";
 import { osmcDataUrl } from "../core/osmc.js";
@@ -270,8 +270,12 @@ export function clearWholeRoute(ctx) {
 }
 
 /* Infoblatt für einen Ort (POI, Suchtreffer): Symbol, Name, Art, Höhe, Ort */
-export function placeInfo(kind) {
-  if (POI_CATS[kind]) return poiInfo(kind);
+export function placeInfo(kind, pl) {
+  if (POI_CATS[kind]) {
+    // mit Ort: Gotteshäuser nach Religion (Symbol und Bezeichnung)
+    const i = poiInfo(kind);
+    return pl ? { ...i, emoji: emojiForPlace(kind, pl, i.emoji), label: labelForPlace(kind, pl, i.label) } : i;
+  }
   if (kind === "saved") return { emoji: "⭐", label: "Gespeicherter Ort", color: "#e8590c" };
   if (kind === "point") return { emoji: "📍", label: "Ort auf der Karte", color: "#455a64" };
   const k = KIND_INFO[kind];
@@ -313,6 +317,7 @@ function poiExtras(p) {
   if (p.fee === 0 || p.fee === 1) x.fee = p.fee;
   if (p.ms) x.ms = String(p.ms);
   if (p.sp) x.sp = String(p.sp);
+  if (p.rel) x.rel = String(p.rel);
   return x;
 }
 // Parkplätze und Toiletten zeigen Gebühr (und Parkdauer) immer, notfalls als unbekannt
@@ -436,7 +441,7 @@ export function showPlace(ctx, pl) {
     const x = lookupExtras(ctx, pl);
     if (x) pl = { ...pl, ...x, tile: true };
   }
-  const info = placeInfo(pl.kind);
+  const info = placeInfo(pl.kind, pl);
   // Art steht schon als Titel oben: im Untertitel nur Höhe und Lage
   const sub = [pl.ele != null ? `▲ ${pl.ele} m` : "", pl.ctx || ""].filter(Boolean).join(" · ");
   openSheet({
@@ -463,7 +468,7 @@ export function showPlace(ctx, pl) {
       box.innerHTML = extrasHtml(pl);
       bindExtras(box, pl);
       const ico = document.getElementById("placeIco");
-      if (ico) ico.innerHTML = `${emojiForPlace(pl.kind, pl, placeInfo(pl.kind).emoji)}${headBadges(pl)}`;
+      if (ico) ico.innerHTML = `${placeInfo(pl.kind, pl).emoji}${headBadges(pl)}`;
     };
     ctx.map.once("idle", late);
     setTimeout(late, 1500);

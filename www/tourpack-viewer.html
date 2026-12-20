@@ -1327,7 +1327,7 @@ function renderOverview(route, description, isRoundtrip) {
     if (regionList) rows += `<div class="loc-row"><span class="loc-lbl">Region</span><span class="loc-val">${escapeHtml(regionList)}</span></div>`;
     if (locCountry) rows += `<div class="loc-row"><span class="loc-lbl">Land</span><span class="loc-val">${escapeHtml(locCountry)}</span></div>`;
     // Empfohlene Monate: zurückhaltend, ausdrücklich nur als Empfehlung
-    if (monthsTxt) rows += `<div class="loc-row"><span class="loc-lbl">Empfohlen</span><span class="loc-val"><span data-no-i18n>${escapeHtml(monthsTxt)}</span><br><small class="muted">Nur eine Empfehlung, Schnee und Verhältnisse unterscheiden sich von Jahr zu Jahr.</small></span></div>`;
+    if (monthsTxt) rows += `<div class="loc-row"><span class="loc-lbl">Jahreszeit</span><span class="loc-val"><span data-no-i18n>${escapeHtml(monthsTxt)}</span><br><small class="muted">Nur eine Empfehlung, Verhältnisse können von Jahr zu Jahr verschieden sein.</small></span></div>`;
     s.innerHTML = `<h3 class="settings-heading">Routenverlauf</h3>${rows}`;
     container.appendChild(s);
   }

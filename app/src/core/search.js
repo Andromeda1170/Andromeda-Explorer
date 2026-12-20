@@ -210,11 +210,13 @@ function distKm(lon1, lat1, lon2, lat2) {
 }
 
 /* Suchdatei Spalte 9 bei Parkplätzen und Toiletten: „f:“ + Gebühr 1/0/- + „t“ bei Höchstparkdauer,
- * bei Ärzten „s:“ + Fachrichtung.
+ * bei Ärzten „s:“ + Fachrichtung, bei Gotteshäusern „r:“ + Religion.
  * ms ist hier nur ein Kennzeichen; den Wert liefert die Kachel beim Antippen. */
 function feeFlag(v) {
   // Ärzte: „s:“ + Fachrichtung wie in OSM (healthcare:speciality)
   if (v && v.startsWith("s:")) return { sp: v.slice(2, 82) };
+  // Gotteshäuser: „r:“ + Religion wie in OSM (religion), „none“ ohne Angabe
+  if (v && v.startsWith("r:")) return { rel: v.slice(2, 32) };
   const m = /^f:([01-])(t?)$/.exec(v || "");
   if (!m) return {};
   const x = {};

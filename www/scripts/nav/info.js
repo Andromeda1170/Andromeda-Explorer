@@ -338,7 +338,7 @@ function renderInfoPane(route) {
       if (isRoadbike)  html += `<div style="font-size:12.5px;line-height:1.5;margin-bottom:4px;color:var(--text-muted);">🚴 Rennradtauglich</div>`;
       if (placeSeq) html += `<div data-no-i18n style="font-size:13.5px;line-height:1.5;margin-bottom:4px;">${escapeHtml(placeSeq)}</div>`;
       if (regionList && regionList !== placeSeq) html += `<div data-no-i18n style="font-size:12.5px;line-height:1.5;color:var(--text-muted);">${escapeHtml(regionList)}</div>`;
-      if (monthsTxt) html += `<div style="font-size:12.5px;line-height:1.5;margin-top:4px;color:var(--text-muted);">Empfohlen: <span data-no-i18n>${escapeHtml(monthsTxt)}</span> (nur eine Empfehlung)</div>`;
+      if (monthsTxt) html += `<div style="font-size:12.5px;line-height:1.5;margin-top:4px;color:var(--text-muted);">Jahreszeit: <span data-no-i18n>${escapeHtml(monthsTxt)}</span></div><div style="font-size:12px;line-height:1.5;color:var(--text-muted);">Nur eine Empfehlung, Verhältnisse können von Jahr zu Jahr verschieden sein.</div>`;
       s.innerHTML = html;
       el.appendChild(s);
     }

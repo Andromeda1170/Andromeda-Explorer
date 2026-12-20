@@ -570,7 +570,7 @@ function overlayLayers(s) {
         "icon-image": ["concat", "poi:", ["get", "cat"],
           ["case", ["==", ["get", "fee"], 1], "~f1", ["==", ["get", "fee"], 0], "~f0", ""],
           ["case", ["all", ["has", "ms"], ["!=", ["get", "ms"], "no"]], "~t", ""],
-          // Ärzte: Allgemeinmedizin mit rotem Kreuz
+          // Ärzte: Allgemeinmedizin mit rotem Kreuz; Gotteshäuser nach Religion
           specExpression()],
         "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.8, 15, 1],
         // Gipfel vor Hütten (ältere Wege-Ebenen hatten Hütten wichtiger)
@@ -1055,14 +1055,22 @@ export function createMap(container, opts = {}) {
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
   // Tag/Nacht gewechselt: Emoji-Symbole neu zeichnen (nachts vorab umgerechnet), Wegfarben anpassen
-  window.addEventListener("darkmodechange", () => {
-    applyMapSettings(map);
+  const redrawIcons = () => {
     for (const id of map.listImages ? map.listImages() : []) {
       const make = [...ICON_MAKERS].find(([p]) => id.startsWith(p));
       if (!make) continue;
       try { map.updateImage(id, imageData(make[1](id))); } catch (err) { console.warn("Zeichen", id, err); }
     }
+  };
+  window.addEventListener("darkmodechange", () => {
+    applyMapSettings(map);
+    redrawIcons();
   });
+  // Symbolschrift (AE Emoji): Symbole, die vor dem Laden der Schrift gezeichnet
+  // wurden, danach neu zeichnen
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('22px "AE Emoji"', "\uE001\u26EA").then(redrawIcons).catch(() => {});
+  }
   // Fehlende Kacheln sind normal (keine Offline-Karte, kein Netz) — nicht ins Log
   map.on("error", e => {
     const msg = String(e?.error?.message || e?.error || "");

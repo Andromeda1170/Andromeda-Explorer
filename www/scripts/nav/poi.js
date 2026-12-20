@@ -39,7 +39,7 @@ function buildPoiGrid() {
       btn.className = "poi-cat-btn";
       btn.dataset.poiId = cat.id;
       btn.innerHTML = `
-        <span class="poi-cat-emoji" style="background:${group.color}">${cat.emoji}</span>
+        <span class="poi-cat-emoji" style="border-color:${group.color}">${cat.emoji}</span>
         <span class="poi-cat-label">${escapeHtml(cat.label)}</span>
       `;
       btn.addEventListener("click", () => runPoiSearch(cat));
@@ -306,7 +306,7 @@ function makePoiIcon(cat, count) {
   const badge = count ? `<span class="mstack-count">${count}</span>` : "";
   const title = count ? `${count} × ${cat.label}` : "";
   return L.divIcon({
-    html: `<div class="map-bubble${count ? " stack" : ""}" style="background:${g.color}"${title ? ` title="${escapeHtml(title)}"` : ""}>${cat.emoji}${badge}</div>`,
+    html: `<div class="map-bubble poi${count ? " stack" : ""}" style="border-color:${g.color}"${title ? ` title="${escapeHtml(title)}"` : ""}>${cat.emoji}${badge}</div>`,
     className: "map-bubble-icon",
     iconSize: [34, 34],
     iconAnchor: [17, 17],

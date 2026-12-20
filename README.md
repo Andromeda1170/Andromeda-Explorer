@@ -70,9 +70,16 @@ from the BRouter segment and from OpenStreetMap route relations. It contains
 paths classified by SAC scale (T1 to T6), via ferratas, hiking, cycling and
 mountain bike routes with number and waymark symbol (`osmc:symbol`), as well
 as points of interest in about seventy categories. The visibility of
-individual categories and layers can be configured. A night mode inverts the
+individual categories and layers can be configured. Places of worship carry the symbol of
+their religion. A night mode inverts the
 map by means of a colour filter, while symbols, waymarks and trail colours are
 precompensated so that they retain their daytime appearance.
+
+Symbols in the application and on the website come from the font
+`ae-emoji.ttf` instead of the system emoji font, so they look the same on every
+device and do not change with system updates. The font is built from Noto Emoji
+in the flat 2D style and from own symbols with `deploy/build-symbols.py`, see
+[symbols/README.md](symbols/README.md).
 
 | <img src="www/images/app/sac-scale.jpg" width="220" alt="Paths coloured by SAC scale"> | <img src="www/images/app/waymarked-routes.jpg" width="220" alt="Waymarked routes with symbols"> | <img src="www/images/app/night-mode.jpg" width="220" alt="Night mode"> |
 | :---: | :---: | :---: |
@@ -153,12 +160,12 @@ the route can be planned, or a detour to a selected point can be inserted.
 If the first accurate position is more than 50 m from the route, a dialog
 offers navigation to the start, navigation to the nearest point of the route
 (shown only if it saves at least 30 % or 500 m of approach, with the skipped
-distance), or independent travel. Both approaches are calculated in advance,
+distance), or walking or riding to the route start without navigation. Both approaches are calculated in advance,
 the selected one is previewed on the map, and the length of an approach that
 runs along the route is stated. Navigation to the start is preselected up to
-3 km (on foot) or 10 km (cycling) straight-line distance, independent travel
-beyond that. Above 30 km, no approach is calculated. A further button hands the
-start point to another navigation app. With independent travel, guidance
+3 km (on foot) or 10 km (cycling) straight-line distance, the approach without
+navigation beyond that. Above 30 km, no approach is calculated. A further button hands the
+start point to another navigation app. Without navigation to the start, guidance
 (including the native service) waits without warnings and starts after two
 consecutive fixes within 30 m of the route at less than 25 km/h, so that
 crossing the route by car does not start it. During an approach or a detour,
@@ -330,7 +337,9 @@ app/          Android application (Capacitor, MapLibre, BRouter), see app/README
 www/          website (static files)
 services/     server services in Python, map build tools, BRouter profiles,
               Java tool for the trails layer (services/trails/)
-deploy/       installation scripts, systemd units, Caddy configuration
+deploy/       installation scripts, systemd units, Caddy configuration,
+              build script for the symbol font
+symbols/      symbols (Noto Emoji and own symbols) for the font ae-emoji.ttf
 docs/         documentation for operating a server and building map data
 third_party/  BRouter source code (MIT)
 ```
@@ -360,5 +369,6 @@ v3.0, see [LICENSE](LICENSE).
 - Overview map in the application: [Natural Earth](https://www.naturalearthdata.com) (public domain)
 - Map display: [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), [PMTiles](https://github.com/protomaps/PMTiles)
 - Application framework: [Capacitor](https://capacitorjs.com) (MIT)
+- Symbols: [Noto Emoji](https://github.com/googlefonts/noto-emoji) by Google (Apache License 2.0) and own symbols (Apache License 2.0), combined into the font `ae-emoji.ttf`, see [symbols/README.md](symbols/README.md)
 - Geocoding: [Nominatim](https://nominatim.org), points of interest on the website: [Overpass API](https://overpass-api.de)
 - Raster maps on the website: OpenStreetMap, [OpenTopoMap](https://opentopomap.org), [CyclOSM](https://www.cyclosm.org), route overlays: [Waymarked Trails](https://waymarkedtrails.org), each under their own terms

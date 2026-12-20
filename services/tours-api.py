@@ -769,8 +769,8 @@ def _generate_tour_html(tp_id, dir_path, manifest, route):
     mt = months_text(_months(route.get("months")))
     if mt:
         months_html = (f'<p style="margin:14px 0 0;font-size:13.5px;color:var(--text-muted);">'
-                       f'Recommended months: {html.escape(mt)}. A recommendation only, snow and '
-                       f'conditions vary from year to year.</p>')
+                       f'Season: {html.escape(mt)}. Only a recommendation, conditions can differ '
+                       f'from year to year.</p>')
 
     loc = as_dict(as_dict(route.get("location")).get("start"))
     loc_str = ", ".join(v for v in (loc.get("place"), loc.get("region"), loc.get("country"))

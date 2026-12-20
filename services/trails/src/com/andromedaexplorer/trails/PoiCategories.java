@@ -226,12 +226,24 @@ final class PoiCategories {
             String sp = clean(first(t.get("healthcare:speciality"), t.get("doctors")), 80);
             if (sp != null) { out.add("sp"); out.add(sp); }
         }
+        // rel = Religion bei Gotteshäusern (Symbol und Bezeichnung), „none“ ohne Angabe
+        if (c.id.equals("church")) { out.add("rel"); out.add(religion(t)); }
         return out;
     }
 
     /** Kennzeichen für die Trefferliste (Suchdatei Spalte 9): „f:“ + Gebühr 1/0/- + „t“ bei Höchstparkdauer,
-     *  bei Ärzten „s:“ + Fachrichtung, null ohne Angaben */
+     *  bei Ärzten „s:“ + Fachrichtung, bei Gotteshäusern „r:“ + Religion, null ohne Angaben */
+    /** Religion klein geschrieben (erster Wert), „none“ ohne Angabe */
+    static String religion(Map<String, String> t) {
+        String r = clean(t.get("religion"), 30);
+        if (r == null) return "none";
+        r = r.split(";")[0].trim().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z_]", "");
+        return r.isEmpty() ? "none" : r;
+    }
+
     static String searchFlag(Cat c, Map<String, String> t) {
+        // Gotteshäuser: „r:“ + Religion (Symbol und Bezeichnung in der Trefferliste)
+        if (c.id.equals("church")) return "r:" + religion(t);
         // Ärzte: „s:“ + Fachrichtung (Symbol und Hervorhebung der Allgemeinmedizin in der Trefferliste)
         if (c.id.equals("doctors")) {
             String sp = clean(first(t.get("healthcare:speciality"), t.get("doctors")), 80);

@@ -11,7 +11,7 @@
   touch-action: none;
   -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: transparent;
-  font: 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font: 12px/1.5 "AE Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   cursor: grab;
 }
 .leaflet-container.leaflet-dragging { cursor: grabbing; }
