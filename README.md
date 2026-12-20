@@ -31,8 +31,8 @@ access is used only for the download of map data, for the exchange of tours
 with a tour host and for functions that are explicitly requested, such as the
 online place search.
 
-Build instructions and a description of the source modules are given in
-[app/README.md](app/README.md).
+A detailed description of the functions and of the source code, as well as
+build and test instructions, is given in [app/README.md](app/README.md).
 
 ### Map data
 
