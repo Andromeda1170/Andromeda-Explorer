@@ -203,23 +203,24 @@ place names are stored once.
 the name, other names or place. Umlauts and accents are folded. Results are
 ordered by match quality, rank and distance. House numbers are stored per
 street in `<tile>.addr.bin` as separate gzip blocks. Only the block of the
-street found is read (`Tiles.readRange`), so an address such as *Hauptstraße 12
-Liezen* is found without loading all house numbers.
+street found is read (`Tiles.readRange`), so an address such as *Hauptplatz 1
+Hartberg* is found without loading all house numbers.
 
 **Structured queries.** The search interprets queries in German and English,
 consisting of a category, an optional reference and optional constraints
 (`core/query.js`):
 
-| Query | Meaning |
-|---|---|
-| *Campingplatz in der Nähe von Bad Aussee* | category near a place, radius grows until results are found |
-| *Arzt in Bad Aussee*, *Apotheke Liezen* | category in the place, otherwise the nearest |
-| *nächste Apotheke*, *nearest pharmacy*, *Trinkwasser in meiner Nähe* | category near the own position |
-| *Hütten entlang der Route*, *water along the route* | category along the active route |
-| *Friedhof im Kartenausschnitt*, *cemetery in the map view* | category in the visible map area |
-| *Gipfel über 2000 m bei Schladming*, *Seen im Umkreis von 10 km* | elevation and radius constraints |
-| *Billa in Liezen* | name without category near a place |
-| *Essen in Liezen*, *Übernachten bei Mariazell* | whole category groups |
+| German | English | Meaning |
+|---|---|---|
+| *Campingplatz in der Nähe von Hartberg* | *campsite near Hartberg* | category near a place, radius grows until results are found |
+| *Arzt in Hartberg*, *Apotheke Oberwart* | *doctor in Hartberg*, *pharmacy Oberwart* | category in the place, otherwise the nearest |
+| *nächste Apotheke*, *Trinkwasser in meiner Nähe* | *nearest pharmacy*, *drinking water near me* | category near the own position |
+| *Hütten entlang der Route* | *huts along the route* | category along the active route |
+| *Friedhof im Kartenausschnitt* | *cemetery in the map view* | category in the visible map area |
+| *Gipfel über 1000 m bei Aspang* | *peaks above 1000 m near Aspang* | category with an elevation constraint |
+| *Wasserfälle im Umkreis von 5 km* | *waterfalls within 5 km* | category within a fixed radius |
+| *Spar in Gleisdorf* | *Spar in Gleisdorf* | name without category in or near a place |
+| *Essen in Feldbach*, *Übernachten bei Mönichkirchen* | *food in Feldbach*, *accommodation near Mönichkirchen* | whole category groups |
 
 Searches along the route refer to the part of the route still ahead and to a
 corridor whose width is set in the settings (up to 1 km, default 400 m). The
