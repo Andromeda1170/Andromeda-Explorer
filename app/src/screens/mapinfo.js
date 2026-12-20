@@ -4,7 +4,7 @@
 import { openSheet, closeSheet, escapeHtml, toast } from "../core/ui.js";
 import { hitsDiscLine } from "./discmap.js";
 import { ROUTE_LAYERS, TRAIL_LAYERS, POI_LAYERS, COLORS, setRouteFocus, setRouteFocusLines, isBikeOnly } from "../core/offlinemap.js";
-import { routeLines } from "../core/routechain.js";
+import { routeLines, readPoiAt } from "../core/routechain.js";
 import { poiInfo, POI_CATS, emojiForPlace, labelForPlace, badgesHtml } from "../core/poicats.js";
 import { formatHours } from "../core/openinghours.js";
 import { KIND_INFO, houseNumbers, addressItem } from "../core/search.js";
@@ -472,6 +472,16 @@ export function showPlace(ctx, pl) {
     };
     ctx.map.once("idle", late);
     setTimeout(late, 1500);
+    // herausgezoomt enthalten die geladenen Kacheln keine Punkte: direkt aus Zoom 14 lesen
+    readPoiAt(pl.lon, pl.lat, pl.kind, pl.name).then(props => {
+      if (!props || !box.isConnected || pl.tile) return;
+      const x = poiExtras(props);
+      Object.assign(pl, x, { tile: true });
+      box.innerHTML = extrasHtml(pl);
+      bindExtras(box, pl);
+      const ico = document.getElementById("placeIco");
+      if (ico) ico.innerHTML = `${placeInfo(pl.kind, pl).emoji}${headBadges(pl)}`;
+    }).catch(() => {});
   }
 }
 

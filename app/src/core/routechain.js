@@ -17,6 +17,7 @@ function reader(buf) {
     return v;
   };
   return {
+    raw: b,
     get end() { return pos >= b.length; }, get pos() { return pos; }, set pos(p) { pos = p; },
     varint,
     tag() { const t = varint(); return [Math.floor(t / 8), t & 7]; },
@@ -79,6 +80,57 @@ function decodeRoutes(buf) {
         }
       }
       out.push({ info, t: rt, extent, lines });
+    }
+  }
+  return out;
+}
+
+/* ---------- Punkte der Ebene „pois“ mit allen Merkmalen ---------- */
+function decodePois(buf) {
+  const out = [];
+  const t = reader(buf);
+  while (!t.end) {
+    const [f, w] = t.tag();
+    if (f !== 3 || w !== 2) { t.skip(w); continue; }
+    const L = reader(t.bytes());
+    let name = "", extent = 4096;
+    const keys = [], vals = [], feats = [];
+    while (!L.end) {
+      const [lf, lw] = L.tag();
+      if (lf === 1) name = utf8.decode(L.bytes());
+      else if (lf === 2) feats.push(L.bytes());
+      else if (lf === 3) keys.push(utf8.decode(L.bytes()));
+      else if (lf === 4) {
+        const V = reader(L.bytes()); let v = null;
+        while (!V.end) {
+          const [vf, vw] = V.tag();
+          if (vf === 1) v = utf8.decode(V.bytes());
+          else if (vf === 2) { const p = V.pos; v = new DataView(V.raw.buffer, V.raw.byteOffset + p, 4).getFloat32(0, true); V.pos = p + 4; }
+          else if (vf === 3) { const p = V.pos; v = new DataView(V.raw.buffer, V.raw.byteOffset + p, 8).getFloat64(0, true); V.pos = p + 8; }
+          else if (vf === 4 || vf === 5) v = V.varint();
+          else if (vf === 6) v = zz(V.varint());
+          else if (vf === 7) v = !!V.varint();
+          else V.skip(vw);
+        }
+        vals.push(v);
+      } else if (lf === 5) extent = L.varint();
+      else L.skip(lw);
+    }
+    if (name !== "pois") continue;
+    for (const fb of feats) {
+      const F = reader(fb);
+      let tags = [], geom = [], type = 0;
+      while (!F.end) {
+        const [ff, fw] = F.tag();
+        if (ff === 2) tags = packed(F.bytes());
+        else if (ff === 3) type = F.varint();
+        else if (ff === 4) geom = packed(F.bytes());
+        else F.skip(fw);
+      }
+      if (type !== 1 || geom.length < 3) continue;
+      const props = {};
+      for (let i = 0; i + 1 < tags.length; i += 2) props[keys[tags[i]]] = vals[tags[i + 1]];
+      out.push({ props, extent, x: zz(geom[1]), y: zz(geom[2]) });
     }
   }
   return out;
@@ -459,4 +511,29 @@ export function viasBetween(chain, i, j) {
   }
   out.push(chain.coords[j]);
   return out;
+}
+
+/* Merkmale eines Punkts der Ebene „pois“ direkt aus der Kachel in Zoom 14,
+ * unabhängig vom Zoom der Karte (dort fehlen die Punkte beim Herauszoomen).
+ * Gleiche Art, gleicher Name, höchstens maxM Meter entfernt. → props oder null */
+export async function readPoiAt(lon, lat, cat, name, maxM = 40) {
+  const z = 14;
+  const fx = lon2x(lon, z), fy = lat2y(lat, z);
+  const pad = 0.15;                                    // Punkt nahe am Kachelrand: Nachbarkachel mitlesen
+  const tiles = new Set();
+  for (const dx of [-pad, 0, pad]) for (const dy of [-pad, 0, pad]) tiles.add(`${Math.floor(fx + dx)}|${Math.floor(fy + dy)}`);
+  let best = null, bd = maxM;
+  for (const k of tiles) {
+    const [tx, ty] = k.split("|").map(Number);
+    let data = null;
+    try { data = await readVectorTile("trails", z, tx, ty); } catch {}
+    if (!data) continue;
+    for (const p of decodePois(data)) {
+      if (p.props.cat !== cat) continue;
+      if (name && p.props.name && p.props.name !== name) continue;
+      const d = H([lon, lat], [x2lon(tx + p.x / p.extent, z), y2lat(ty + p.y / p.extent, z)]);
+      if (d < bd) { bd = d; best = p.props; }
+    }
+  }
+  return best;
 }

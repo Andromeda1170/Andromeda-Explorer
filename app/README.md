@@ -586,7 +586,7 @@ names in German and English, coordinates rounded to 0.01°).
 
 The version is maintained in `package.json` and in `APP_VERSION` in
 `src/screens/more.js`. The `versionCode` is derived as
-major × 1 000 000 + minor × 1 000 + patch, so 0.13.3 → 13003.
+major × 1 000 000 + minor × 1 000 + patch, so 0.13.4 → 13004.
 
 ## Release build
 
