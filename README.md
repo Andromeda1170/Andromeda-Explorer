@@ -277,6 +277,15 @@ third_party/  BRouter source code (MIT)
 Andromeda-Explorer is free software under the GNU General Public License
 v3.0, see [LICENSE](LICENSE).
 
+The GPL covers the source code. It does not cover the use of the server
+infrastructure at andromeda-explorer.com (map packages, routing, tours,
+accounts). These services may be used by the official application and by
+non-commercial projects and forks. Any other use, in particular commercial
+distribution of the application or of a fork that relies on these services,
+requires prior permission. Operating an own server is described in
+[docs/SERVER-SETUP.md](docs/SERVER-SETUP.md) and
+[docs/MAP-BUILDER.md](docs/MAP-BUILDER.md).
+
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), extracts from [Geofabrik](https://www.geofabrik.de)
 - Routing: [BRouter](https://github.com/abrensch/brouter) by Arndt Brenschede and contributors (MIT), version 1.7.9 included as source in `third_party/brouter/`
 - Base map schema and style: [Protomaps](https://protomaps.com), built with [Planetiler](https://github.com/onthegomap/planetiler)

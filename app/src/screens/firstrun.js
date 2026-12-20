@@ -8,6 +8,7 @@ import { lastPosition, onPosition } from "../core/location.js";
 import { getManifest, refreshManifest, installedNames, packageSize, status, install } from "../core/packages.js";
 import { tileNameFor } from "../core/tilemath.js";
 import { uiLang } from "../core/i18n-start.js";
+import { donateHint } from "./donate.js";
 
 const KEY = "ae.firstRunDone";
 const NEEDED = "Für die detaillierte Karte, Suche, Routenplanung und Navigation ist eine installierte Offline-Karte erforderlich. Ohne sie zeigt die App nur eine grobe Übersichtskarte der Länder.";
@@ -54,7 +55,7 @@ async function offerOffline(ctx) {
       { label: "Herunterladen", primary: true, onClick: () => {
         closeSheet();
         install(name)
-          .then(() => toast(`Karte ${label} ist installiert.`, "success"))
+          .then(() => { toast(`Karte ${label} ist installiert.`, "success"); donateHint(); })
           .catch(e => toast(`Download: ${e.message}`, /Abgebrochen/.test(e.message) ? "" : "error"));
         toast(`${label} wird geladen. Fortschritt unter Mehr → Offline-Karten.`);
       } },

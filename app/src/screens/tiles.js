@@ -13,6 +13,7 @@ import {
   installedNames, getProgress, onPackagesChange, storageInfo,
 } from "../core/packages.js";
 import { uiLang } from "../core/i18n-start.js";
+import { donateHint } from "./donate.js";
 
 let map = null;
 let ctx = null;
@@ -132,7 +133,10 @@ async function startDownload(name) {
   if (conn && conn.type === "cellular" && need > 200e6 &&
       !confirm(`${fmtBytes(need)} über mobile Daten laden?`)) return;
   install(name)
-    .then(() => toast(`Karte ${getManifest()?.tiles[name]?.label?.[uiLang()] || name} ist installiert.`, "success"))
+    .then(() => {
+      toast(`Karte ${getManifest()?.tiles[name]?.label?.[uiLang()] || name} ist installiert.`, "success");
+      donateHint({ replace: openTile === name });
+    })
     .catch(e => toast(`Download: ${e.message}`, /Abgebrochen/.test(e.message) ? "" : "error"));
   showTile(name);
 }

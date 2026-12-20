@@ -14,6 +14,7 @@ import { onCompass, ACCURACY_TEXT } from "../core/compass.js";
 import { openSheet, closeSheet } from "../core/ui.js";
 import { onFoldersChange } from "../core/listtools.js";
 import { listHosts, selectedHost, selectHost, addHost, removeHost, hostOf } from "../core/tourhosts.js";
+import { DONATE_URL } from "./donate.js";
 
 const APP_VERSION = "0.13.4";
 
@@ -28,7 +29,7 @@ export function initMore(c) {
     else if (what === "about") c.openSub("about");
     else if (what === "places") c.openSub("places");
     else if (what === "account") c.openSub("account");
-    else if (what === "support") window.open("https://ko-fi.com/andromeda1170", "_blank");
+    else if (what === "support") window.open(DONATE_URL, "_blank");
     else if (what === "help") c.openSub("help");
     else if (what === "legal") c.openSub("legal");
   });
