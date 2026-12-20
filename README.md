@@ -51,12 +51,12 @@ installed, updated or omitted separately:
 | `E15_N45.addr.bin` | house numbers, grouped by street | address search |
 
 The files are obtained from a map catalogue (`manifest.json`), verified by
-SHA-256 and stored in the application's storage. Downloads can be resumed.
-For regions not offered by a server, the same files can be produced on a
+SHA-256 and stored in the application's storage.
+For regions not offered by the map server, the same files can be produced on a
 personal computer (see [docs/MAP-LOCAL.md](docs/MAP-LOCAL.md)) and added in the
 application under *More → Settings → Advanced → Custom map segments*.
 
-Outside installed tiles, the application shows a coarse overview map with
+Outside installed tiles, the application only shows a coarse overview map with
 countries, national borders and country names. It is shipped with the
 application (`app/vendor/overview/`, derived from Natural Earth 1:110 million,
 public domain) and needs no download.
@@ -70,10 +70,7 @@ from the BRouter segment and from OpenStreetMap route relations. It contains
 paths classified by SAC scale (T1 to T6), via ferratas, hiking, cycling and
 mountain bike routes with number and waymark symbol (`osmc:symbol`), as well
 as points of interest in about seventy categories. The visibility of
-individual categories and layers can be configured. Places of worship carry the symbol of
-their religion. A night mode inverts the
-map by means of a colour filter, while symbols, waymarks and trail colours are
-precompensated so that they retain their daytime appearance.
+individual categories and layers can be configured. A night mode is also available.
 
 Symbols in the application and on the website come from the font
 `ae-emoji.ttf` instead of the system emoji font, so they look the same on every
@@ -89,15 +86,14 @@ in the flat 2D style and from own symbols with `deploy/build-symbols.py`, see
 
 The search index of each tile contains places, peaks, huts, lakes, passes,
 streets and all points of interest, house numbers are stored separately and
-read on demand. Indexes are parsed incrementally so that the interface
-remains responsive while large files are loaded. Besides names, the search
+read on demand. Besides names, the search
 interprets structured queries in German and English, consisting of a
 category, an optional place or reference and optional constraints, for
 example *Hütten entlang der Route*, *nearest pharmacy*, *peaks above 2000 m
-near Schladming* or *cemetery in the map view* (`app/src/core/query.js`).
+near Gloggnitz* or *cemetery in the map view* (`app/src/core/query.js`).
 Category searches refer either to the current position, to the visible map
 area or to a corridor along the active route, whose width is configurable.
-An online place search via Nominatim is performed only on explicit request.
+An online place search via Nominatim is available but only performed on explicit request.
 
 | <img src="www/images/app/search-along-route.jpg" width="220" alt="Category search along the route"> | <img src="www/images/app/search-along-route-map.jpg" width="220" alt="Results on the map"> |
 | :---: | :---: |
@@ -112,28 +108,12 @@ Custom BRouter profiles (`.brf`) can be added. Profile parameters such as
 pace, maximum and preferred SAC grade and route preferences are set per plan
 or as defaults.
 
-In the hiking and running profiles, poorly visible paths (`trail_visibility`
-bad, horrible, no) raise the estimated SAC grade to T4, T5 and T6 and are
-therefore excluded at the default limit of T3. The option *Allow poorly visible
-paths* (`allow_poor_visibility`, off by default, in the app and on the
-website) leaves the grade unchanged and adds a surcharge instead (0.3, 0.6,
-1.0 on the cost factor; informal paths 2.0 instead of 40). A tagged `sac_scale`
-above the limit still excludes a path.
-
-Points are set on the map, via points are inserted at the position of least
+Waypoints are set on the map, via points are inserted at the position of least
 detour. No-go areas, defined as circles or polygons, exclude regions from
-routing, for example a closed path. They are passed to BRouter as absolute
-restrictions, stored with the plan and applied to recalculations during
-navigation as well. A no-go area containing a point of the route is ignored
-by BRouter, which the planner indicates. Recorded tracks (GPX) can be re-planned on the path network: the
-planner places additional via points wherever the calculated route deviates
-from the track. The same procedure is used for planning along waymarked
-routes, whose course is read from the trails layer (`core/routechain.js`,
-`core/routefollow.js`). Plans can be saved, exported as GPX with turn
+routing, for example a closed path. Recorded tracks (GPX) can be re-planned to match the OpenStreetMap path network.
+Plans can be saved, exported as GPX with turn
 instructions, shared as plan files including all parameters and no-go
-areas, or shared as links to the website, which carry the no-go areas as
-well. The route planner of the website edits no-go areas in the same format,
-so plan files and links can be exchanged in both directions.
+areas, or shared as links to the Andromeda-Explorer website.
 
 Every route is evaluated by an elevation profile coloured by gradient and by
 a breakdown of length by path type, surface and SAC scale. Selecting a
@@ -149,141 +129,78 @@ category highlights the corresponding sections on the map.
 
 ### Navigation
 
-Navigation runs in an Android foreground service. Position filtering, turn
-instructions, off-route and wrong-direction detection, waypoint notices and
-proximity alerts are computed in the native part of the application
-(`NavGuidance.java`), so that announcements are issued on time with the screen
-switched off. Voice output uses the Android text-to-speech system in German or
-English. On deviation, the route can be recalculated, the shortest way back to
-the route can be planned, or a detour to a selected point can be inserted.
+Navigation runs in an Android foreground service and gives turn instructions,
+off-route and wrong-direction warnings, waypoint notices and proximity alerts
+by voice in German or English, also with the screen switched off. On
+deviation, the route can be recalculated or the way back to the route can be
+planned. A detour to a selected point can be inserted.
 
-If the first accurate position is more than 50 m from the route, a dialog
-offers navigation to the start, navigation to the nearest point of the route
-(shown only if it saves at least 30 % or 500 m of approach, with the skipped
-distance), or walking or riding to the route start without navigation. Both approaches are calculated in advance,
-the selected one is previewed on the map, and the length of an approach that
-runs along the route is stated. Navigation to the start is preselected up to
-3 km (on foot) or 10 km (cycling) straight-line distance, the approach without
-navigation beyond that. Above 30 km, no approach is calculated. A further button hands the
-start point to another navigation app. Without navigation to the start, guidance
-(including the native service) waits without warnings and starts after two
-consecutive fixes within 30 m of the route at less than 25 km/h, so that
-crossing the route by car does not start it. During an approach or a detour,
-the route is not used for progress, waypoint notices or off-route warnings.
-On arrival, progress is set to the start, the join point or the point where
-the route was left.
+If the route is not reached at the start, the application offers navigation
+to the start, navigation to the nearest point of the route, or walking or
+riding to the route start without navigation. Without navigation, guidance
+begins as soon as the route is reached. The start point of a tour can also be
+passed to another navigation app such as OsmAnd or Google Maps.
 
-On screen, the position marker and the map glide between GPS fixes: each fix
-starts a linear movement from the displayed position to the new one, lasting
-as long as the interval since the previous fix, and the map is moved with the
-marker in every frame (at most about 30 per second, only while moving). When
-cycling, the marker is placed on the route line within 15 m of the route and
-points along it, which removes lateral GPS jitter, except within 40 m of a turn.
-On foot, the marker always shows the measured position, so that the path
-actually taken at a junction or an inconspicuous branch remains visible.
-Heading and map rotation are smoothed. Jumps
-of more than 150 m and the power-saving mode use the previous direct
-positioning.
+GPX tracks can be navigated directly in either direction. Turn instructions
+contained in the file are used, otherwise they are calculated from the course of
+the track. GPX files, TourPacks, plan files and links of the website can be
+opened from other applications or pasted under *More → Open link*.
 
-GPX tracks can be navigated without re-planning, in either direction. Turn
-instructions contained in the file (a `<rte>` in OsmAnd format, as written by
-the planner's GPX export) are used directly. Otherwise turns are derived from
-the geometry of the track, which is less reliable, since bends in a path may
-be reported as turns and junctions without a bend are missed. Tracks with
-large gaps between consecutive points are flagged, because the line between
-them does not follow any path. GPX files, TourPacks and plan files opened
-from other applications through the Android sharing function are recognised
-by their content. For GPX files, a choice between re-planning in the planner
-and direct navigation is offered. Links of the website can be pasted under
-*More → Open link*: route planner links (`routing.html?r=…`) open the route
-with profile, parameters and waypoints in the planner, tour links
-(`/tourpack/<id>/` or `tourpack-viewer.html?open=<id>`) open the tour, provided
-it comes from a known tour host.
-
-*Check if up to date* in the menu of an opened tour re-plans the tour with
-BRouter on the installed offline map and compares the result with the
-original (`app/src/core/tourcheck.js`). The check route uses waypoints derived
-from the track as in GPX re-planning, allows all paths up to T6 and disables
-all preferences. Sections drawn as straight lines in the original plan are kept
-and not checked. Reported are deviations of the course (more than 40 m on foot,
-50 m by bike, over at least 120 m), closed, private, abandoned or planned ways
-and construction on the check route, SAC grading changes compared with the
-tour's way attributes, and differences in length (10 %, 500 m) and ascent
-(15 %, 100 m). Findings are shown in a list, in the tour panel and as numbered
-markers and lines on the map. Nothing is stored. The result is only as current
-as the OpenStreetMap data of the installed map tiles, whose build date is
-displayed. Before navigating a tour older than one year (date of last change,
-otherwise creation), the check is offered. This can be turned off in the
-settings.
+*Check if up to date* in the menu of an opened tour re-plans the tour on the
+installed offline map and reports deviations of the course, closed or private
+ways, changed SAC grades and differences in length and ascent. Before
+navigating a tour older than one year, the check is offered.
 
 ### Recordings
 
-Recordings share the background service with navigation and continue with
-the screen switched off. A recording can be paused and resumed as a new
-segment and is recovered after an interruption of the application. Evaluation
-comprises distance, total and moving time, average and maximum speed, ascent
-and descent, an elevation profile and a track coloured by speed. Recordings
-can be exported as GPX, re-planned on the path network or converted into a
-TourPack.
+Recording of activities is available. Evaluation comprises distance, time, speed,
+ascent and descent and an elevation profile. Recordings can be exported as
+GPX, re-planned on the OpenStreetMap path network or converted into a TourPack.
 
 ### Tours and tour hosts
 
 TourPacks are opened from files or received through the Android sharing
-function. Before they are stored, they are checked in the same way as on the
-server: only permitted entries, limited sizes, images decoded and re-encoded
-without metadata. The application contains an editor that creates TourPacks
-from plans, routes, recordings or GPX files, including description,
-difficulty ratings, waypoints and photos.
+function and are checked in the same way as on the server before they are
+stored. The application contains an editor that creates TourPacks from plans,
+recordings or GPX files, with description, difficulty ratings, waypoints and
+photos.
 
 A tour host is a server that provides tour search and accepts uploads. The
-application searches the selected tour host by name, place, radius, activity,
-length and round trips, displays results as a list or as lines on the map and
-downloads tours including all images. Uploading requires an account, which
-consists only of a generated name and a secret key. Further tour hosts with a
-compatible interface can be added in the settings.
+application searches the selected tour host by name, place, activity and
+length, shows results as a list or on the map and downloads tours including
+all images. Uploading requires an account, which consists only of a generated
+name and a secret key. Further tour hosts with a compatible interface can be
+added in the settings.
 
 ### Local data and privacy
 
 Tours, routes, recordings, saved places, profiles and settings are stored
-exclusively on the device. They can be exported into a single file and imported
-on another device, entries already present are skipped and the account is
-never included. The application contains no advertising, no analytics and no
-third-party libraries that transmit data. Network connections are made only to
-the map catalogue, to the selected tour host and to the server for explicitly
-requested place searches.
+only on the device. They can be exported into a single file and imported on
+another device. The application contains no
+advertising, no analytics and no third-party libraries that transmit data.
+Network connections are made only to the map catalogue, to the selected tour
+host and to the server for explicitly requested place searches.
 
 ---
 
 ## Website
 
 The website (`www/`) consists of static HTML, CSS and JavaScript without a
-build step and is served together with a set of local services.
+build step.
 
-- **Tour library** (`index.html`): full-text search over title, region, place
-  and tags, filters for activity, length, difficulty, region, round trips and
-  road-bike suitability, search around the map centre or the current position.
-  Every published tour additionally receives a static page (`/tourpack/<id>/`).
-- **Tour viewer** (`tourpack-viewer.html`): route, key figures, difficulty
-  ratings, description, waypoints and photos, path type and surface statistics
-  linked to the map, elevation profile coloured by gradient, GPX and TourPack
-  download, print view.
-- **Route planner** (`routing.html`): the same activities and profiles as the
-  application, parameters for pace, SAC grade and route preferences, GPX
-  re-planning, GPX export with turn instructions in OsmAnd format and
-  read-only share links.
-- **Navigator** (`navigation.html`): an installable web application that
-  follows the position along a route with turn notices, deviation warnings and
-  rerouting, caching viewed map tiles for limited offline use.
+- **Tour library** (`index.html`): search over title, region, place and tags,
+  filters for activity, length, difficulty, season and round trips. Every
+  published tour also has a static page (`/tourpack/<id>/`).
+- **Tour viewer** (`tourpack-viewer.html`): route, key figures, description,
+  waypoints, photos, elevation profile, GPX and TourPack download, print view.
+- **Route planner** (`routing.html`): the same profiles and parameters as the
+  application, no-go areas, GPX re-planning and export, share links.
+- **Navigator** (`navigation.html`): an installable web application with turn
+  notices and deviation warnings.
 - **TourPack editor, upload and account** (`tourpack-editor.html`,
   `upload.html`, `konto.html`).
-- **Application page** (`app.html`): description of the Android application
-  with screenshots, intended for the download of the installation file.
-
-Raster maps are loaded by the browser directly from the respective providers.
-The map engine (`www/scripts/andromap.js`) offers a Leaflet-compatible
-interface with map rotation. German source strings are translated through
-phrase tables (`www/scripts/i18n.js`, `www/scripts/lang/`), which the
-application uses as well.
+- **Application page** (`app.html`): description and download of the Android
+  application.
 
 ---
 
@@ -317,15 +234,13 @@ fields `lat` and `lon`.
 | `difficulty` | free text and ratings from 1 to 5 for `overall`, `technique` and `condition` |
 | `location` | `start`, `center` and `end`, each with country, region, district, municipality and place |
 | `roadbike` | road-bike suitability of cycling tours |
-| `months` | recommended months 1 to 12 (optional, a recommendation only; missing means no information) |
+| `months` | recommended months 1 to 12 (optional, a recommendation only, missing means no information) |
 | `waypoints` | name, position, elevation, note and images |
 | `images` | general images with captions |
 | `turn_instructions` | turn instructions referring to point indices of the geometry |
 
 Missing fields are completed when a file is opened, so that files created by
-earlier versions remain valid. The limits applied on upload are 100 MB per
-TourPack, 150 MB uncompressed, 500 entries, 4 MB for the metadata and 25 MB per
-image. Published TourPacks are licensed under
+earlier versions remain valid. Published TourPacks on the Andromeda-Explorer website are licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ---
