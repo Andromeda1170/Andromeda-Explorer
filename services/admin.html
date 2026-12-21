@@ -1909,7 +1909,13 @@ function renderSiteStats(r) {
       <div><h4>Geräte</h4>${table(["Typ", "Aufrufe"], (d.devices || []).map(([k, v]) => [k === "mobil" ? "Mobil" : "Desktop", fmtNum(v)]), [1])}</div>
       <div><h4>Kartendateien</h4>${table(["Art", "Downloads"], (d.maps || []).map(([k, v]) => [escapeHtml(MAP_KIND_NAMES[k] || k), fmtNum(v)]), [1])}</div>
       <div><h4>Gefragteste Kacheln</h4>${table(["Kachel", "Downloads"], (d.maptiles || []).slice(0, 15).map(([k, v]) => [escapeHtml(k), fmtNum(v)]), [1])}</div>
-    </div>`;
+    </div>
+    <h4>App-Downloads</h4>
+    <div class="stat-grid">
+      <div><h4>Versionen</h4>${table(["Version", "Downloads"], (d.apkversions || []).map(([k, v]) => [escapeHtml(k === "andere" ? "andere Datei" : k), fmtNum(v)]), [1])}</div>
+      <div><h4>Geräte</h4>${table(["Typ", "Downloads"], (d.apkdevices || []).map(([k, v]) => [k === "mobil" ? "Mobil" : "Desktop", fmtNum(v)]), [1])}</div>
+    </div>
+    <p class="muted">Ganze Downloads der APK, ohne Fortsetzungen abgebrochener Downloads. Bots sind nicht enthalten${t["dl:apkbot"] ? ` (${fmtNum(t["dl:apkbot"])} Abrufe durch Bots ausgefiltert)` : ""}. Ältere Tage zählen vor der Aufteilung nach Version und Gerät nur in der Gesamtzahl.</p>`;
   const svc = Object.entries(d.services || {}).sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
   const svcRows = (d.days || []).map(x => ({ label: dayLabel(x.day),
     wandern: x["svc:routing:Wandern:n"] || 0, trekking: x["svc:routing:Trekkingrad:n"] || 0,
@@ -1919,7 +1925,7 @@ function renderSiteStats(r) {
   $("statServices").innerHTML = `<h4>Routenberechnungen pro Tag</h4>
     ${barChart(svcRows, [{ key: "wandern", color: C2, label: "Wandern" }, { key: "trekking", color: C1, label: "Trekkingrad" },
       { key: "rennrad", color: C3, label: "Rennrad" }, { key: "laufen", color: C4, label: "Laufen" },
-      { key: "andere", color: "var(--text-muted, #888)", label: "eigenes Profil, sonstige" }], { stacked: true, height: 150 })}
+      { key: "andere", color: "var(--text-muted, #888)", label: "sonstige" }], { stacked: true, height: 150 })}
     <h4>Suchen pro Tag</h4>
     ${barChart(svcRows, [{ key: "suche", color: C1, label: "Ortssuche, POI und Toursuche" }], { height: 110 })}
     <h4>Summen im Zeitraum</h4>` + table(["Dienst", "Anfragen", "Ø Antwortzeit", "Fehler (5xx)", "Durch Limit gesperrt"],

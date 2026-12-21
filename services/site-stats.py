@@ -79,6 +79,7 @@ PAGE_NAMES = {
 }
 TOUR_PAGE_RE = re.compile(r"^/tourpack/([A-Za-z0-9_-]{1,64})/(index\.html)?$")
 TOUR_LOAD_RE = re.compile(r"^/tourpack/([A-Za-z0-9_-]{1,64})/route\.json$")
+APK_RE = re.compile(r"^/downloads/andromeda-explorer-([0-9][0-9A-Za-z.-]{0,30})\.apk$")
 MAP_RE = re.compile(r"^/maps/(map|terrain|trails|segments4)/([A-Za-z0-9_.-]{1,80})$")
 PROFILE_NAMES = {"wandern": "Wandern", "trekking": "Trekkingrad", "rennrad": "Rennrad", "laufen": "Laufen"}
 
@@ -282,14 +283,27 @@ def handle_entry(e):
                 if status == 429:
                     C.add(day, f"svc:{k}:limited")
         m = MAP_RE.match(path)
+        # Kartenbau-Rechner (map-builder.py) holt bei jedem Neubau Segmente und
+        # lookups.dat vom Server: kein Download durch Nutzer
+        if m and "map-builder" in ua:
+            m = None
         if m and status in (200, 206) and method == "GET" and not m.group(2).endswith(".json"):
             C.add(day, f"dl:map:{m.group(1)}")
             C.add(day, "bytes:map", size)
             tile = re.match(r"([EW]\d{1,3}_[NS]\d{1,2})", m.group(2))
             if tile:
                 C.add(day, f"maptile:{tile.group(1)}")
-        if path.startswith("/downloads/") and path.endswith(".apk") and status == 200 and method == "GET":
-            C.add(day, "dl:apk")
+        # App: ganzer Download (200) oder Bereichsanfrage ab Byte 0 (Download-Manager);
+        # Fortsetzungen und Bots zählen nicht als Download
+        if path.startswith("/downloads/") and path.endswith(".apk") and method == "GET" and (
+                status == 200 or (status == 206 and _hdr(req, "Range").replace(" ", "").startswith("bytes=0-"))):
+            if bot:
+                C.add(day, "dl:apkbot")
+            else:
+                C.add(day, "dl:apk")
+                v = APK_RE.match(path)
+                C.add(day, "apkver:" + (v.group(1) if v else "andere"))
+                C.add(day, "apkdev:" + ("mobil" if MOBILE_RE.search(ua) else "desktop"))
         t = TOUR_LOAD_RE.match(path)
         if t and status in (200, 304):
             C.add(day, f"tour:{t.group(1)}:load")
@@ -318,7 +332,14 @@ def handle_entry(e):
 def service_of(method, path, uri):
     if path == "/brouter":
         prof = (parse_qs(urlparse(uri).query).get("profile") or [""])[0]
-        name = PROFILE_NAMES.get(prof) or ("angepasst" if prof.startswith("tourpack_") else "andere")
+        if prof.startswith("tourpack_"):
+            # tourpack_<profil>_<prüfsumme> (vorbereitetes Standardprofil mit
+            # Einstellungen der Website); ältere Namen ohne Profil: angepasst
+            rest = prof[len("tourpack_"):]
+            base = rest.rsplit("_", 1)[0] if "_" in rest else ""
+            name = PROFILE_NAMES.get(base) or "angepasst"
+        else:
+            name = PROFILE_NAMES.get(prof) or "andere"
         return ["routing", f"routing:{name}"]
     if path.startswith("/nominatim/"):
         return ["ortssuche"]
@@ -398,9 +419,10 @@ def summary(days):
         del s["ms"]
     return {
         "days": [{"day": d, **v} for d, v in sorted(series.items())],
-        "totals": {k: totals.get(k, 0) for k in ("views", "visitors", "dl:apk", "bytes:map")},
+        "totals": {k: totals.get(k, 0) for k in ("views", "visitors", "dl:apk", "dl:apkbot", "bytes:map")},
         "pages": top("page:"), "referrers": top("ref:"), "devices": top("dev:"),
         "maps": top("dl:map:"), "maptiles": top("maptile:", 50),
+        "apkversions": top("apkver:"), "apkdevices": top("apkdev:"),
         "services": services, "tours": tours,
     }
 

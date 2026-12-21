@@ -6,8 +6,15 @@
 #
 # Kopiert die APK nach www/downloads/andromeda-explorer-<version>.apk und
 # schreibt www/downloads/app.json (Version, Größe, Datum, SHA-256 der Datei
-# und des Signaturzertifikats). app.html liest diese Datei. Danach die
-# Website wie üblich mit rsync hochladen.
+# und des Signaturzertifikats, Neuerungen). app.html und die App
+# (Mehr → Nach Updates suchen) lesen diese Datei. Danach die Website wie
+# üblich mit rsync hochladen.
+#
+# Neuerungen: app/release-notes.json, nur übernommen, wenn "version" darin
+# der Version der APK entspricht (sonst stünden alte Neuerungen dabei):
+#   { "version": "0.13.5",
+#     "de": "Erste Zeile\nZweite Zeile",
+#     "en": "First line\nSecond line" }
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -41,11 +48,25 @@ SIZE=$(stat -c %s "www/downloads/$FILE")
 DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 python3 - "$FILE" "$VERSION" "$SIZE" "$DATE" "$SHA" "$CERT" <<'PY' > www/downloads/app.json
-import json, sys
+import json, os, sys
 f, v, size, date, sha, cert = sys.argv[1:]
 d = {"file": f, "version": v, "size": int(size), "date": date, "sha256": sha}
 if cert: d["cert"] = cert
-print(json.dumps(d, indent=1))
+notes_file = "app/release-notes.json"
+if os.path.isfile(notes_file):
+    try:
+        n = json.load(open(notes_file, encoding="utf-8"))
+    except Exception as e:
+        sys.exit(f"{notes_file} ist kein gültiges JSON: {e}")
+    if n.get("version") == v:
+        notes = {k: str(n[k]).strip()[:2000] for k in ("de", "en") if str(n.get(k) or "").strip()}
+        if notes: d["notes"] = notes
+        print(f"Neuerungen aus {notes_file} übernommen.", file=sys.stderr)
+    else:
+        print(f"Hinweis: {notes_file} gehört zu Version {n.get('version')}, nicht {v}: keine Neuerungen.", file=sys.stderr)
+else:
+    print(f"Hinweis: {notes_file} fehlt: keine Neuerungen.", file=sys.stderr)
+print(json.dumps(d, indent=1, ensure_ascii=False))
 PY
 
 echo

@@ -103,6 +103,7 @@ const HELP_DE = `
 <h3 id="h-de-settings">Einstellungen</h3>
 <p>Unter Mehr → Einstellungen finden sich unter anderem Sprache, Tag- und Nachtdarstellung, Standortquelle (nur GPS oder GPS mit WLAN), die Farbgebung der Wander- und Radwege, Kartensymbole, Standard-Planungsparameter, die Kompasskalibrierung, die automatische Aufnahme, Ordner, eigene BRouter-Profile, eigene Kartensegmente und Einstellungen zum Tourhoster.</p>
 <p><b>Daten übertragen:</b> „Daten exportieren“ sichert Touren, Routen, Aufnahmen, Orte und Einstellungen in einer Datei, wobei sich die einzelnen Bestandteile auswählen lassen. „Daten importieren“ übernimmt eine solche Datei, etwa auf einem neuen Gerät. Bereits vorhandene Einträge werden dabei übersprungen. Offline-Karten und das Konto sind nicht enthalten: Offline-Karten müssen auf dem neuen Gerät erneut heruntergeladen werden, fürs Konto genügt dort die Anmeldung mit Name und Schlüssel.</p>
+<p><b>App-Updates:</b> Unter Mehr → Nach Updates suchen fragt die App bei andromeda-explorer.com nach, ob es eine neuere Version gibt, und zeigt gegebenenfalls Version, Neuerungen und einen Link zur Download-Seite. Die neue Version wird über die installierte installiert, gespeicherte Daten bleiben erhalten. Alle 30 Tage erscheint beim Start die Frage, ob nach Updates gesucht werden soll. Diese Erinnerung lässt sich in den Einstellungen unter App-Updates abschalten. Von selbst sucht die App nie.</p>
 `;
 
 const HELP_EN = `
@@ -201,6 +202,7 @@ const HELP_EN = `
 <h3 id="h-en-settings">Settings</h3>
 <p>Under More → Settings are, among others, language, day and night display, location source (GPS only or GPS with Wi-Fi), the colouring of hiking and cycling routes, map symbols, default planning parameters, compass calibration, automatic recording, folders, custom BRouter profiles, custom map segments and tour host settings.</p>
 <p><b>Transfer data:</b> “Export data” saves tours, routes, recordings, places and settings in a file, with the individual parts selectable. “Import data” reads such a file, for example on a new device. Existing entries are skipped. Offline maps and the account are not included: offline maps have to be downloaded again on the new device, and for the account, signing in there with name and key is sufficient.</p>
+<p><b>App updates:</b> Under More → Check for updates, the app asks andromeda-explorer.com whether a newer version exists and, if so, shows the version, what is new and a link to the download page. The new version is installed over the current one, stored data is kept. Every 30 days, the app asks at startup whether to check for updates. This reminder can be turned off in the settings under App updates. The app never checks on its own.</p>
 `;
 
 const LEGAL_DE = `
@@ -221,6 +223,7 @@ const LEGAL_DE = `
 <p><b>Verbindungen ins Internet</b> stellt die App nur für folgende Zwecke her:</p>
 <ul>
   <li>Kartenkatalog und Download der Offline-Karten von andromeda-explorer.com,</li>
+  <li>Suche nach einer neuen Version der App bei andromeda-explorer.com, nur auf Tipp unter Mehr oder nach Bestätigung der Erinnerung,</li>
   <li>Touren entdecken, ansehen, herunterladen und hochladen beim eingestellten Tourhoster (standardmäßig andromeda-explorer.com),</li>
   <li>Online-Suche und Ermittlung der Region einer Tour, nur auf ausdrücklichen Tipp. Die Anfrage geht über andromeda-explorer.com an OpenStreetMap (Nominatim),</li>
   <li>„Anfahrt zum Start“ und „Auf der Website ansehen“ übergeben den Ort bzw. die Adresse an eine andere App oder den Browser.</li>
@@ -262,6 +265,7 @@ const LEGAL_EN = `
 <p><b>Internet connections</b> are made only for these purposes:</p>
 <ul>
   <li>the map catalogue and downloading offline maps from andromeda-explorer.com,</li>
+  <li>checking for a new version of the app at andromeda-explorer.com, only when tapped under More or after confirming the reminder,</li>
   <li>discovering, viewing, downloading and uploading tours with the selected tour host (andromeda-explorer.com by default),</li>
   <li>online search and determining the region of a tour, only when explicitly tapped. The request goes via andromeda-explorer.com to OpenStreetMap (Nominatim),</li>
   <li>“Directions to the start” and “View on the website” pass the place or address to another app or the browser.</li>

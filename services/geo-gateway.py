@@ -487,7 +487,12 @@ class Handler(BaseHandler):
 
         # Gleiche Inhalte teilen sich eine Datei (Fund 14); die Zahl der
         # temporären Profile ist begrenzt
-        name = "tourpack_" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
+        # Grundprofil im Namen, damit die Statistik die Route zuordnen kann
+        # (site-stats: tourpack_<profil>_<prüfsumme>); Länge wie PROFILE_NAME_RE
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
+        name = f"tourpack_{profile}_{digest}"
+        if not PROFILE_NAME_RE.match(name):
+            name = "tourpack_" + digest
         target = Paths.profiles / f"{name}.brf"
         if target.is_file():
             try:

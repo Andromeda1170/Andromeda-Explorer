@@ -9,9 +9,16 @@ export function escapeHtml(s) {
 }
 
 let toastTimer = null;
+/* Bei offenem Fenster steht der Toast über dessen Oberkante, nicht darauf */
+function placeToast() {
+  const el = $("toast"), sheet = $("sheet");
+  if (!el || !sheet) return;
+  el.style.bottom = sheet.classList.contains("show") ? `${sheet.offsetHeight + 12}px` : "";
+}
 export function toast(msg, type = "") {
   const el = $("toast");
   el.textContent = msg;
+  placeToast();
   el.className = "show " + type;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = ""; }, 3200);
@@ -45,6 +52,7 @@ export function openSheet({ title = "", html = "", actions = [], onClose = null 
   sheet._onClose = onClose;
   sheet.classList.add("show");
   $("sheetBackdrop").classList.add("show");
+  requestAnimationFrame(placeToast);
   return sheet;
 }
 
@@ -53,6 +61,7 @@ export function closeSheet() {
   if (!sheet.classList.contains("show")) return;
   sheet.classList.remove("show");
   $("sheetBackdrop").classList.remove("show");
+  placeToast();
   const fn = sheet._onClose;
   sheet._onClose = null;
   if (fn) fn();

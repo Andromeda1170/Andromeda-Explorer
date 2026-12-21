@@ -30,7 +30,8 @@ const DEFAULTS = {
   lang: "auto",                    // Sprache der Oberfläche: auto (Gerätesprache) | de | en
   theme: "day",                    // Darstellung: day | night | auto (nach Sonnenstand)
   nav: {},                         // Navigation je Sportart (siehe screens/nav.js)
-  alongKm: 0.4,                    // Suche entlang der Route: höchster Abstand zur Linie (km, bis 1)
+  alongKm: 0.4,
+  updateRemind: true,              // alle 30 Tage beim Start fragen, ob nach einer neuen App-Version gesucht werden soll                    // Suche entlang der Route: höchster Abstand zur Linie (km, bis 1)
 };
 
 /* Einstellungen aus einer Sicherung: nur bekannte Schlüssel mit passendem Typ.

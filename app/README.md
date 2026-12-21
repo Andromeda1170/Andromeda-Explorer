@@ -525,10 +525,21 @@ are skipped, and values from the file are cleaned before they are stored
 device, so that a foreign file cannot switch the application to another server
 unnoticed.
 
+**Application updates.** *More → Check for updates* requests
+`downloads/app.json` from andromeda-explorer.com (`screens/update.js`), the
+same file the download page reads. If it lists a newer version, a sheet shows
+version, date, size and the release notes, with a link to the download page.
+The new version is installed over the current one and keeps all data, since
+both are signed with the same key. Every 30 days the application asks at
+startup whether to check; this reminder can be turned off in the settings
+(*App updates*). The application never checks on its own and never downloads
+or installs an update itself.
+
 **Privacy.** All data are stored only on the device. The application contains
 no advertising, no analytics and no third-party libraries that transmit data.
 Network connections are made only to the map catalogue, to the selected tour
-host and to the server for explicitly requested place searches.
+host, to the server for explicitly requested place searches and for
+explicitly requested update checks.
 
 ## Structure
 
@@ -586,7 +597,7 @@ names in German and English, coordinates rounded to 0.01°).
 
 The version is maintained in `package.json` and in `APP_VERSION` in
 `src/screens/more.js`. The `versionCode` is derived as
-major × 1 000 000 + minor × 1 000 + patch, so 0.13.4 → 13004.
+major × 1 000 000 + minor × 1 000 + patch, so 0.13.5 → 13005.
 
 ## Release build
 
@@ -601,6 +612,10 @@ stored in the application.
 The SHA-256 fingerprint of the signing certificate is printed by
 `keytool -list -v -keystore <file>.jks` and can be published together with
 the checksum of the APK (`sha256sum`), so that downloads can be verified.
+
+Release notes for the update check are kept in `app/release-notes.json`
+(`version`, `de`, `en`, one note per line). `deploy/apk-release.sh` copies them
+into `app.json` only if `version` matches the version of the APK.
 
 ## Testing
 

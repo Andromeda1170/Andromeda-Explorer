@@ -15,8 +15,9 @@ import { openSheet, closeSheet } from "../core/ui.js";
 import { onFoldersChange } from "../core/listtools.js";
 import { listHosts, selectedHost, selectHost, addHost, removeHost, hostOf } from "../core/tourhosts.js";
 import { DONATE_URL } from "./donate.js";
+import { initUpdate } from "./update.js";
 
-const APP_VERSION = "0.13.4";
+const APP_VERSION = "0.13.5";
 
 export function initMore(c) {
   // Menü „Mehr“
@@ -46,6 +47,7 @@ export function initMore(c) {
   bindToggle("setHillshade", "hillshade", c.applyMapSettings);
   bindToggle("setAutoRec", "autoRecord");
   bindToggle("setTourAgeWarn", "tourAgeWarn");
+  bindToggle("setUpdateRemind", "updateRemind");
   bindToggle("setFastPlan", "fastPlan", () => c.plan && c.plan.refresh && c.plan.refresh());
   bindToggle("setFolders", "folders", notifyFolders);
   bindToggle("setPlanShowAuto", "planShowAuto", () => c.plan && c.plan.refresh && c.plan.refresh());
@@ -93,6 +95,7 @@ export function initMore(c) {
 
   // Über
   $("aboutVersion").textContent = APP_VERSION;
+  initUpdate(APP_VERSION);
 
   // Touren: drei Reiter, der zuletzt gewählte bleibt
   const segs = [...document.querySelectorAll("#toursSeg button")];

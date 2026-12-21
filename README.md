@@ -179,7 +179,9 @@ only on the device. They can be exported into a single file and imported on
 another device. The application contains no
 advertising, no analytics and no third-party libraries that transmit data.
 Network connections are made only to the map catalogue, to the selected tour
-host and to the server for explicitly requested place searches.
+host and to the server for explicitly requested place searches and update
+checks. The application never checks for updates on its own; it offers a check
+every 30 days, which can be turned off.
 
 ---
 
