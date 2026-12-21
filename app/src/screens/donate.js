@@ -17,15 +17,12 @@ function show() {
   if (navActive() || isRecording()) return;
   openSheet({
     title: "Projekt unterstützen",
-    html: `<p>Kartenpakete und Touren laufen auf einem privat finanzierten Server. Um die Entwicklungs- und Serverkosten zu decken, bin ich für jede Spende dankbar ♥️</p>
-      <p><a href="${DONATE_URL}" id="donateLink">ko-fi.com/andromeda1170</a></p>`,
+    html: `<p>Kartenpakete und Touren werden auf einem privat finanzierten Server zur Verfügung gestellt. Um die Entwicklungs- und Serverkosten zu decken, bin ich über jede Spende dankbar ♥️</p>`,
     actions: [
       { label: "Schließen", onClick: closeSheet },
       { label: "Spenden", primary: true, onClick: () => { closeSheet(); window.open(DONATE_URL, "_blank"); } },
     ],
   });
-  const a = $("donateLink");
-  if (a) a.addEventListener("click", e => { e.preventDefault(); closeSheet(); window.open(DONATE_URL, "_blank"); });
 }
 
 /* replace: das offene Fenster gehört zu diesem Download und darf ersetzt werden */

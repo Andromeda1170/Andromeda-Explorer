@@ -1,7 +1,7 @@
 /* Englisch für die App: deutscher Text → Übersetzung (siehe www/scripts/i18n.js).
  * {0}, {1}: Platzhalter; {0:t} = Text am Satzanfang. Neue Einträge direkt hier ergänzen. */
 window.AndromedaI18n.addPhrases("en", {
- "Kartenpakete und Touren laufen auf einem privat finanzierten Server. Um die Entwicklungs- und Serverkosten zu decken, bin ich für jede Spende dankbar ♥️": "Map packages and tours run on a privately funded server. To cover the development and server costs, I am grateful for every donation ♥️",
+ "Kartenpakete und Touren werden auf einem privat finanzierten Server zur Verfügung gestellt. Um die Entwicklungs- und Serverkosten zu decken, bin ich über jede Spende dankbar ♥️": "Map packages and tours are provided on a privately funded server. To cover the development and server costs, I am grateful for every donation ♥️",
  "Spenden": "Donate",
  "Aufzeichnen": "Record",
  "Norden oben": "North up",
