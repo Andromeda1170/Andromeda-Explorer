@@ -50,6 +50,8 @@ export function initMapInfo(ctx) {
       if (sp) { showPlace(ctx, placeForSheet(sp)); return; }
     }
     const p = e.point, r = 12;
+    // Hinweis bei Annäherung (Glocke, nur während der Navigation): ansehen und entfernen
+    if (ctx.activeTab() === "nav" && ctx.nav && ctx.nav.hitsAlert && ctx.nav.hitsAlert(p)) return;
     // Touren aus „Entdecken auf der Karte“: erledigt screens/discmap.js
     if (hitsDiscLine(p)) return;
     // Suchtreffer (auch Wege aus der Suche): erledigt screens/search.js

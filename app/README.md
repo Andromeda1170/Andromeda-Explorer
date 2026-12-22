@@ -448,7 +448,9 @@ continued or saved after a restart.
 A point consists of time, longitude, latitude, GPS altitude, accuracy and the
 elevation from the elevation data (`core/recstore.js`). Evaluation comprises
 distance, total and moving time, average and maximum speed, ascent and descent,
-an elevation profile and a track coloured by speed (`core/recstats.js`). A
+an elevation profile, a speed profile and a track coloured by speed
+(`core/recstats.js`). Tapping maximum speed, highest or lowest point shows that
+location on the map. A
 speedometer view shows the current values during recording. Recordings are
 saved with name, activity and notes. They can be exported as GPX, re-planned on
 the path network or converted into a TourPack.
@@ -597,7 +599,7 @@ names in German and English, coordinates rounded to 0.01°).
 
 The version is maintained in `package.json` and in `APP_VERSION` in
 `src/screens/more.js`. The `versionCode` is derived as
-major × 1 000 000 + minor × 1 000 + patch, so 0.13.5 → 13005.
+major × 1 000 000 + minor × 1 000 + patch, so 0.13.6 → 13006.
 
 ## Release build
 

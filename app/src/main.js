@@ -73,6 +73,22 @@ function initialView() {
 migratePoiOff();
 const map = createMap($("map"), initialView());
 onMapReady(map, () => applyMapSettings(map));        // z. B. Wegfarben nach Markierung
+/* Nach dem Wechsel aus einer anderen App blieb die Karte manchmal grau, bis man
+ * sie bewegt: Android gibt die Zeichenfläche beim Wechsel frei, und MapLibre
+ * zeichnet erst bei der nächsten Bewegung neu. Daher beim Zurückkommen neu
+ * vermessen und neu zeichnen (zweimal, weil die Fläche manchmal etwas später
+ * wieder bereitsteht). Nach einem Verlust des WebGL-Kontexts ebenso. */
+function repaintMap() {
+  try { map.resize(); map.triggerRepaint(); } catch {}
+}
+function repaintSoon() {
+  requestAnimationFrame(repaintMap);
+  setTimeout(repaintMap, 300);
+  setTimeout(repaintMap, 1000);
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") repaintSoon(); });
+window.addEventListener("focus", repaintSoon);
+map.on("webglcontextrestored", repaintSoon);
 map.on("moveend", () => {
   const c = map.getCenter();
   try { localStorage.setItem(VIEW_KEY, JSON.stringify({ center: [c.lng, c.lat], zoom: map.getZoom() })); } catch {}

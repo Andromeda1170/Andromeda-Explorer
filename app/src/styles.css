@@ -724,6 +724,10 @@ body[data-tab="rec"] .fit-fab { display: flex; }
 .rec-grid > div { background: var(--bg2); border-radius: 10px; padding: 8px 10px; }
 .rec-grid b { display: block; font-size: 15px; }
 .rec-grid span { font-size: 11.5px; color: var(--muted); }
+.rec-grid > .rec-go { position: relative; background: var(--bg2); border: 0; border-radius: 10px; padding: 8px 10px; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.rec-grid > .rec-go i { position: absolute; top: 6px; right: 6px; font-style: normal; font-size: 11px; opacity: .55; }
+.rec-grid > .rec-go:active { filter: brightness(.95); }
+.spd-note { font-size: 12px; margin: 6px 0 0; }
 .link.danger { color: var(--danger); }
 
 /* Höhenprofil / Wege & Untergrund: Knöpfe, dann allein im Panel mit Pfeil zurück */
@@ -949,7 +953,7 @@ body.night .tp-busy { background: rgba(20,24,30,.85); }
 .speed-legend i { grid-column: 1 / -1; height: 8px; border-radius: 4px; margin-bottom: 3px; }
 .speed-legend span:last-child { text-align: right; }
 .seg-files { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; color: var(--muted); } .seg-files b { color: var(--text); font-weight: 600; }
-.rec-elev-btn { grid-template-columns: 1fr; margin: 0 0 12px; }
+.rec-elev-btn { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin: 0 0 12px; }
 /* Höhenprofil offen: nur Profil mit eigenem Zurück-Pfeil, kein Titel und keine Kennzahlen darüber */
 .rec-panel.elev-open .tour-titlebar, .rec-panel.elev-open #recStats { display: none; }
 

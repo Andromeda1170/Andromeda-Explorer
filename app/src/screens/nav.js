@@ -25,6 +25,8 @@ import { onMapReady, ensureArrowImage } from "../core/offlinemap.js";
 import { themeOptions } from "../core/theme.js";
 import { onCompass } from "../core/compass.js";
 import { openDirections } from "../core/directions.js";
+import { drawEmojiIcon, registerIconMaker } from "../core/poicats.js";
+import { imageData } from "../core/osmc.js";
 
 const EMPTY = { type: "FeatureCollection", features: [] };
 const MAIN_COLOR = "#2a6fbf";
@@ -108,26 +110,77 @@ function checkAlerts(pos) {
     const d = H(pos.lat, pos.lon, a.lat, a.lon);
     if (d > r) continue;
     a.done = true;
+    drawAlerts();
     if (N.guided) continue;                 // sagt der Navigationsdienst an
     beep();
     say(alertSpoken(a, d), false);
   }
 }
 const ALERT_SRC = "nav-alerts";
+const ALERT_COLOR = "#e8590c";
+const ALERT_ICON = "nav-alert:🔔";
+/* Kreis mit dem echten Meldeabstand (Meter) als Fläche */
+function circlePoly(lon, lat, r, n = 64) {
+  const ring = [];
+  const dLat = r / 110540, dLon = r / (111320 * Math.cos(lat * Math.PI / 180));
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * Math.PI * 2;
+    ring.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
+  }
+  return ring;
+}
 function drawAlerts() {
   const map = ctx.map;
-  const data = { type: "FeatureCollection", features: (N ? N.alerts : []).map(a => ({
-    type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [a.lon, a.lat] } })) };
+  const list = N ? N.alerts : [];
+  const r = N ? alertRadius() : 150;
+  const pts = { type: "FeatureCollection", features: list.map((a, i) => ({
+    type: "Feature", properties: { i, done: a.done ? 1 : 0 }, geometry: { type: "Point", coordinates: [a.lon, a.lat] } })) };
+  const areas = { type: "FeatureCollection", features: list.map((a, i) => ({
+    type: "Feature", properties: { i, done: a.done ? 1 : 0 }, geometry: { type: "Polygon", coordinates: [circlePoly(a.lon, a.lat, r)] } })) };
   if (!map.getSource(ALERT_SRC)) {
-    if (!N || !N.alerts.length) return;
-    map.addSource(ALERT_SRC, { type: "geojson", data });
-    map.addLayer({ id: ALERT_SRC, type: "circle", source: ALERT_SRC,
-      paint: { "circle-radius": 13, "circle-color": "rgba(240,140,0,0.18)", "circle-stroke-color": "#f08c00", "circle-stroke-width": 2 } });
+    if (!list.length) return;
+    // Glocke in Farbe (die Schrift der Karte kennt keine farbigen Zeichen)
+    if (!map.hasImage(ALERT_ICON)) {
+      map.addImage(ALERT_ICON, imageData(drawEmojiIcon("🔔", ALERT_COLOR, 44)), { pixelRatio: 2 });
+      registerIconMaker("nav-alert:", id => drawEmojiIcon(id.slice(10), ALERT_COLOR, 44));
+    }
+    map.addSource(ALERT_SRC + "-area", { type: "geojson", data: areas });
+    map.addSource(ALERT_SRC, { type: "geojson", data: pts });
+    map.addLayer({ id: ALERT_SRC + "-fill", type: "fill", source: ALERT_SRC + "-area",
+      paint: { "fill-color": ALERT_COLOR, "fill-opacity": ["case", ["==", ["get", "done"], 1], 0.04, 0.10] } });
+    map.addLayer({ id: ALERT_SRC + "-ring", type: "line", source: ALERT_SRC + "-area",
+      paint: { "line-color": ALERT_COLOR, "line-width": 1.5, "line-opacity": ["case", ["==", ["get", "done"], 1], 0.35, 0.8], "line-dasharray": [3, 2] } });
     map.addLayer({ id: ALERT_SRC + "-icon", type: "symbol", source: ALERT_SRC,
-      layout: { "text-field": "🔔", "text-size": 13, "text-allow-overlap": true, "text-ignore-placement": true, "text-offset": [0, -1.6], "text-font": ["Noto Sans Regular"] } });
+      layout: { "icon-image": ALERT_ICON, "icon-size": 1, "icon-allow-overlap": true, "icon-ignore-placement": true } });
     return;
   }
-  map.getSource(ALERT_SRC).setData(data);
+  map.getSource(ALERT_SRC).setData(pts);
+  map.getSource(ALERT_SRC + "-area").setData(areas);
+}
+/* Antippen der Glocke auf der Karte (aus mapinfo.js): Hinweis ansehen und entfernen */
+export function hitsAlert(point) {
+  const map = ctx.map;
+  if (!N || !N.alerts.length || !map.getLayer(ALERT_SRC + "-icon")) return false;
+  const f = map.queryRenderedFeatures([[point.x - 16, point.y - 16], [point.x + 16, point.y + 16]], { layers: [ALERT_SRC + "-icon"] });
+  const a = f.length ? N.alerts[f[0].properties.i] : null;
+  if (!a) return false;
+  openSheet({
+    title: "Hinweis bei Annäherung",
+    html: `<p><b>${escapeHtml(a.name)}</b></p>
+      <p class="muted">${a.done ? "Schon gemeldet." : `Wird gemeldet, sobald der Standort weniger als ${alertRadius()} m entfernt ist (Kreis auf der Karte).`}</p>`,
+    actions: [
+      { label: "Schließen", onClick: closeSheet },
+      { label: "🔕 Hinweis entfernen", danger: true, onClick: () => { closeSheet(); removeAlert(a); } },
+    ],
+  });
+  return true;
+}
+function removeAlert(a) {
+  if (!N) return;
+  N.alerts = N.alerts.filter(x => x !== a);
+  drawAlerts();
+  pushGuidance();
+  toast("Hinweis entfernt.");
 }
 
 /* ---------- Formatierung ---------- */
@@ -474,6 +527,9 @@ function pushGuidance() {
     finalText: A ? (A.mode === "point" ? trv(`Ziel erreicht: ${A.target.name || "Abstecher"}.`) : "") : trv("Ziel erreicht."),
     lang: voiceEn() ? "en" : "de",
     finalDone: !A && !!N.finished,
+    // am Abstecherziel angekommen: keine Warnung „abseits der Route“, bis man zurück ist
+    quiet: !!(N.approach && N.approach.arrived),
+    joinCum: N.reached ? Math.round(N.joinCum || 0) : 0,
     aId: N.alerts.filter(a => !a.done).map(a => a.id),
     aLat: N.alerts.filter(a => !a.done).map(a => a.lat),
     aLon: N.alerts.filter(a => !a.done).map(a => a.lon),
@@ -567,7 +623,7 @@ function onLocation(loc) {
   const A = N.approach;
   if (A) {
     if (A.mode === "point") {
-      if (!A.arrived && H(pos.lat, pos.lon, A.target.lat, A.target.lon) < E.APPROACH_ARRIVAL_POINT_M) {
+      if (!A.arrived && H(pos.lat, pos.lon, A.target.lat, A.target.lon) <= finishRadius(acc)) {
         A.arrived = true;
         if (!N.guided) say(`Ziel erreicht: ${A.target.name || "Abstecher"}.`, true);
         setTimeout(pushGuidance, 4000);    // danach wieder die Hauptroute
@@ -607,9 +663,17 @@ function onLocation(loc) {
   checkAlerts(pos);
 
   // Ziel der Route
-  if (N.reached && !N.approach && N.res && !N.finished && N.res.distance < E.OFF_ROUTE_M && N.main.total - N.res.cumDist < 30 && N.traveled > 50) {
-    N.finished = true;
-    if (!N.guided) say("Ziel erreicht.", true);
+  // erst wirklich am Endpunkt, und erst nach einem Stück entlang der Route
+  // (nicht, wenn Start und Ziel beisammen liegen und man gerade erst losgeht)
+  if (N.reached && !N.approach && N.res && !N.finished && N.res.distance < E.OFF_ROUTE_M) {
+    const end = N.main.latlngs[N.main.latlngs.length - 1];
+    const join = N.joinCum || 0;
+    const progressed = N.res.cumDist - join >= Math.min(100, (N.main.total - join) * 0.5);
+    if (N.main.total - N.res.cumDist < 25 && progressed && N.traveled > 50 && H(pos.lat, pos.lon, end[0], end[1]) <= finishRadius(acc)) {
+      N.finished = true;
+      if (!N.guided) say("Ziel erreicht.", true);
+      pushGuidance();                       // Dienst: Ziel erreicht, keine Warnungen mehr
+    }
   }
 
   offRouteAudio();
@@ -634,6 +698,8 @@ function offRouteAudio() {
   const src = activeSource();
   const res = src.res;
   if (!res) return;
+  // nach dem Ziel (Route oder Abstecher) keine Warnungen mehr
+  if ((N.finished && src.kind === "main") || (N.approach && N.approach.arrived)) return;
   const now = Date.now();
   const S = N.off;
   // Seit wann abseits – auch wenn der Navigationsdienst warnt (für „Neu berechnen“)
@@ -746,15 +812,15 @@ function renderOverlay() {
   } else if (A) {
     const left = N.ares ? Math.max(0, A.track.total - N.ares.cumDist) : A.track.total;
     const title = A.mode === "point" ? `📍 Abstecher: ${escapeHtml(A.target.name || "Punkt")}` : A.mode === "start" ? "↩ Zum Start der Route" : "↩ Zurück zur Route";
-    html = `<div class="no-row"><span class="grow"><b>${title}</b><small>${A.arrived ? "angekommen" : `noch ${fmtDist(left)}`} · die Navigation entlang der Route läuft weiter</small></span>
+    html = `<div class="no-row"><span class="grow"><b>${title}</b><small>${A.arrived ? "angekommen" : `noch ${fmtDist(left)}`}</small></span>
       ${A.arrived && N.src.kind !== "point" ? `<button type="button" class="chip-btn" data-nav="back">Zurück zur Route</button>` : ""}
       <button type="button" class="no-x" data-nav="endApproach" aria-label="Beenden">✕</button></div>`;
-  } else if (N.reached && N.res && N.res.distance >= E.APPROACH_THRESHOLD_M && N.src.kind !== "point" && !navConfig(N.src.group).reroute) {
-    html = `<div class="no-row"><span class="grow"><b>Abseits der Route</b><small>Weg zurück zur Route berechnen?</small></span>
-      <button type="button" class="chip-btn primary" data-nav="toRoute">Zurück zur Route</button></div>`;
   } else if (N.finished) {
     html = `<div class="no-row"><span class="grow"><b>Geschafft!</b><small>${fmtDist(N.traveled)} in ${fmtHM((Date.now() - N.startedAt) / 1000)}</small></span>
       <button type="button" class="chip-btn primary" data-nav="end">Beenden</button></div>`;
+  } else if (N.reached && N.res && N.res.distance >= E.APPROACH_THRESHOLD_M && N.src.kind !== "point" && !navConfig(N.src.group).reroute) {
+    html = `<div class="no-row"><span class="grow"><b>Abseits der Route</b><small>Weg zurück zur Route berechnen?</small></span>
+      <button type="button" class="chip-btn primary" data-nav="toRoute">Zurück zur Route</button></div>`;
   }
   if (N.busy) html = `<div class="no-row"><span class="spinner"></span><span class="grow"><b>${escapeHtml(N.busy)}</b></span></div>`;
   el.hidden = !html;
@@ -831,16 +897,20 @@ function fieldValue(id) {
   return "";
 }
 
+const ROUTE_FIELDS = new Set(["remaining", "timeLeft", "eta", "ascentLeft", "nextWp"]);
 function renderFields() {
   const cfg = navConfig(N.src.group);
+  const detour = !!(N.approach && N.approach.mode === "point" && N.src.kind !== "point");
   const ids = cfg.fields.filter(f => f && f !== "none");
   $("navFields").style.gridTemplateColumns = `repeat(${Math.max(1, ids.length)}, 1fr)`;
   $("navFields").innerHTML = ids.map(id => {
     const pre = !N.reached && N.asked ? preField(id) : null;
     if (pre) return `<div class="nf ${pre.cls}"><b>${escapeHtml(pre.v)}</b><span>${escapeHtml(pre.l)}</span></div>`;
+    // Abstecher: Werte der Route gelten dafür nicht, ausgegraut
+    const dim = detour && ROUTE_FIELDS.has(id) ? " dim" : "";
     let label = FIELDS[id] || "";
     if (id === "nextWp") { const w = N.waypoints.find(x => !x.done && x.cum >= (N.res ? N.res.cumDist : 0) - 20); if (w) label = w.name || label; }
-    return `<div class="nf"><b>${escapeHtml(fieldValue(id))}</b><span>${escapeHtml(label)}</span></div>`;
+    return `<div class="nf${dim}"><b>${escapeHtml(fieldValue(id))}</b><span>${escapeHtml(label)}</span></div>`;
   }).join("");
 }
 
@@ -946,8 +1016,10 @@ async function calcApproach(targets, mode, again = false, auto = false) {
     if (again && (!N.approach || N.approach.arrived || N.approach.mode !== mode)) return;
     // derselbe Weg wie bisher (Standort abseits befahrbarer Wege): behalten, nichts ansagen
     if (again && sameTrack(best.r.coords, N.approach.track)) { setHold(); return; }
-    // von selbst: nur übernehmen, wenn der Weg kein großer Umweg ist
-    if (auto && N.res && !worthIt(best.len, N.res.distance)) { setHold(); return; }
+    // von selbst: ein großer Umweg wird nur dann verworfen, wenn der Standort
+    // selbst abseits befahrbarer Wege liegt (Anfang des Wegs weit weg). Sonst
+    // lieber zurückführen als gar nichts tun.
+    if (auto && N.res && !worthIt(best.len, N.res.distance) && snapGap(me, best.r) > 30) { setHold(); return; }
     N.hold = null;
     useApproach(best.r, best.t, mode, again);
   } catch (e) {
@@ -965,6 +1037,25 @@ async function calcApproach(targets, mode, again = false, auto = false) {
  * hintereinander nah an der Route ist und nicht mit dem Auto unterwegs. */
 const START_NEAR_M = 50;
 const REACH_M = 30, REACH_KMH = 25;
+/* Anfang und Ende der Route: Der Einstieg ist nur am Anfang oder in der Mitte
+ * selbstverständlich. Liegt nur das Ende in der Nähe (Ziel näher als der Start,
+ * oder man geht beim Zustieg kurz übers Ende), wird dort nicht eingestiegen. */
+const startSectionM = () => Math.min(300, N.main.total * 0.3);
+const endGuardM = () => Math.min(500, N.main.total * 0.25);
+const joinable = cum => cum <= startSectionM() || N.main.total - cum > endGuardM();
+/* Ziel erreicht: wirklich am Endpunkt (nicht schon 30 m davor) */
+const finishRadius = acc => Math.max(12, Math.min(acc || 15, N.src.group === "cycling" ? 25 : 20));
+/* Nächster Punkt im Anfangsstück der Route → { d, cum } */
+function nearStart(pos) {
+  const { latlngs, cumDist } = N.main;
+  const lim = startSectionM();
+  let best = { d: Infinity, cum: 0 };
+  for (let i = 0; i < latlngs.length && cumDist[i] <= lim; i++) {
+    const d = H(pos.lat, pos.lon, latlngs[i][0], latlngs[i][1]);
+    if (d < best.d) best = { d, cum: cumDist[i] };
+  }
+  return best;
+}
 const PRESELECT_START_M = { hiking: 3000, running: 3000, cycling: 10000 };
 const NO_APPROACH_M = 30000;
 
@@ -972,20 +1063,27 @@ function preStart(pos, acc, move, cached) {
   const pr = E.project(N.main, pos.lat, pos.lon, E.newProj(), move, acc);
   const d = pr ? pr.distance : Infinity;
   N.preDist = isFinite(d) ? d : null;
+  const ns = nearStart(pos);
   if (!N.asked) {
     if (cached || acc > 50) return;            // Entscheidung erst mit frischer, genauer Position
     N.asked = true;
-    if (d <= START_NEAR_M || N.src.kind === "point") { joinRoute(pr.cumDist, pr.cumDist < 30); pushGuidance(); return; }
+    if (N.src.kind === "point") { joinRoute(pr.cumDist, pr.cumDist < 30); pushGuidance(); return; }
+    // am Anfang der Route: dort los (auch bei Rundtouren, wo das Ende gleich daneben liegt)
+    if (ns.d <= START_NEAR_M) { joinRoute(ns.cum, ns.cum < 30); pushGuidance(); return; }
+    // in der Mitte direkt an der Route: dort los. Liegt nur das Ende nah, fragt der Start-Dialog.
+    if (d <= START_NEAR_M && joinable(pr.cumDist)) { joinRoute(pr.cumDist, false); pushGuidance(); return; }
     N.waiting = true;
     pushGuidance();
-    if (d <= NEAR_PROBE_M) probeNear(pos, d, pr); else startSheet();
+    if (ns.d <= NEAR_PROBE_M) probeNear(pos, ns.d, ns); else startSheet();
     return;
   }
   if (!N.waiting) return;
   const slow = N.speed == null || N.speed < REACH_KMH;
-  N.nearCount = d <= REACH_M && acc <= 30 && slow ? N.nearCount + 1 : 0;
+  // Anfang der Route vor allem anderen; das Ende zählt nicht (kurz übers Ziel gegangen)
+  const at = ns.d <= REACH_M ? ns.cum : d <= REACH_M && joinable(pr.cumDist) ? pr.cumDist : null;
+  N.nearCount = at != null && acc <= 30 && slow ? N.nearCount + 1 : 0;
   if (N.nearCount < 2) return;
-  joinRoute(pr.cumDist, pr.cumDist < 150);
+  joinRoute(at, at < 150);
   const atStart = N.res && N.res.cumDist < 150;
   const text = atStart ? "Start erreicht. Navigation entlang der Route." : "Route erreicht. Navigation ab hier.";
   toast(atStart ? "Start erreicht" : "Route erreicht, Navigation ab hier");
@@ -1004,7 +1102,8 @@ async function probeNear(pos, d, pr) {
   render();
   const act = N.src.planAct, o = N.src.planOptions || standardOptions(act);
   const st = N.main.latlngs[0];
-  const targets = [{ lat: st[0], lon: st[1] }, ...rejoinCandidates(0)];
+  // pr: nächster Punkt im Anfangsstück (nearStart); Ziele nur dort, wo man einsteigen würde
+  const targets = [{ lat: st[0], lon: st[1] }, ...rejoinCandidates(0).filter(t => joinable(t.cum))];
   let best = Infinity;
   for (const t of targets) {
     if (missingTiles([[pos.lon, pos.lat], [t.lon, t.lat]]).length) continue;
@@ -1018,7 +1117,7 @@ async function probeNear(pos, d, pr) {
   if (N.reached || N.approach) { render(); return; }
   if (!worthIt(best, d)) {
     N.waiting = false;
-    joinRoute(pr.cumDist, pr.cumDist < 30);
+    joinRoute(pr.cum, pr.cum < 30);
     setHold();
     // bekannt, dass die Route hier daneben liegt: keine Warnung „abseits der Route“ dafür
     N.off = { since: null, warnedAt: Date.now(), warnedDist: d };
@@ -1146,7 +1245,8 @@ async function startSheet(reopen = false) {
   }
   if (current === "near") return;
   // nähester Punkt: nur wenn er deutlich näher ist als der Start
-  const cands = rejoinCandidates(0).filter(t => t.cum > 200);
+  // nicht das Ende der Route (Ziel näher als der Start): dort einsteigen hieße, fast alles zu überspringen
+  const cands = rejoinCandidates(0).filter(t => t.cum > 200 && joinable(t.cum));
   let best = null;
   for (const t of cands) {
     const x = await route(t);
@@ -1357,26 +1457,32 @@ async function reroute() {
   if (miss.length) { toast(`Neu berechnen: Offline-Karte ${miss.join(", ")} fehlt.`, "error"); return; }
   N.busy = "Route wird neu berechnet …";
   render();
+  let back = false;
   try {
     const act = N.src.planAct;
     const r = await calcRoute(lonlats, act, N.src.planOptions || standardOptions(act), N.src.nogos);
     if (!N) return;
-    // gleiche Route wie bisher (Standort abseits befahrbarer Wege): behalten, nichts ansagen
-    if (sameTrack(r.coords, N.main)) { setHold(); return; }
-    // großer Umweg gegenüber dem Rückweg zur bisherigen Route: ebenso
+    // gleiche Route wie bisher, oder ein großer Umweg (etwa weil ein Zwischenpunkt
+    // sonst übersprungen würde): stattdessen zurück zur Route führen, notfalls mit Umdrehen
     const d = N.res ? N.res.distance : 0;
-    if (effLen(me, r) > N.main.total - base + Math.max(3 * d, 300)) { setHold(); return; }
+    if (sameTrack(r.coords, N.main) || effLen(me, r) > N.main.total - base + Math.max(3 * d, 300)) { back = true; return; }
     N.hold = null;
     setMainTrack(E.buildNavTrack(r.coords, r.hints), vias.map(v => ({ lon: v[0], lat: v[1] })));
     N.src.totalTime = r.time * (N.src.group === "running" ? 0.6 : 1) * standardFitness();
     say("Route neu berechnet.", true);
   } catch (e) {
-    // nur einmal je Stelle melden
-    if (N && !N.hold) toast("Neu berechnen nicht möglich: " + (e.message || e), "error");
-    setHold();
+    back = true;
   } finally {
     if (N) { N.busy = null; render(); }
+    if (back) fallbackBack(base);
   }
+}
+
+/* Neu berechnen bringt nichts: Weg zurück zur Route (wie „Zurück zur Route“).
+ * Der Weg führt notfalls zurück, die Anzeige sagt dann „umdrehen“. */
+function fallbackBack(base) {
+  if (!N || !N.pos) return;
+  calcApproach(rejoinCandidates(base), "route", false, true);
 }
 
 /* Hauptroute ersetzen (Wegpunkte und Zwischenpunkte neu einordnen) */
@@ -1435,6 +1541,7 @@ function joinRoute(cum, atStart = false) {
   if (cum != null) N.proj.lastCum = cum;
   N.res = N.pos ? E.project(N.main, N.pos.lat, N.pos.lon, N.proj, N.trail.bearing(N.pos)) : null;
   const at = N.res ? N.res.cumDist : (cum || 0);
+  N.joinCum = at;
   if (!N.reached || atStart) for (const w of N.waypoints) w.done = !atStart && w.cum < at - 40;
   N.reached = true;
   N.waiting = false;

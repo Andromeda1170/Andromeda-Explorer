@@ -14,7 +14,7 @@ import {
   stopRecording, clearRecording, restoreRecording, recElapsed,
 } from "../core/recorder.js";
 import { listRecs, getRec, saveRec, loadSegs, updateRec, deleteRec, onRecsChange } from "../core/recstore.js";
-import { computeRecStats, recCoords, recBbox, recGpx } from "../core/recstats.js";
+import { computeRecStats, recCoords, recBbox, recGpx, recExtremes, speedSeries } from "../core/recstats.js";
 import { onMapReady, elevationAt } from "../core/offlinemap.js";
 import { nearestPlace } from "../core/search.js";
 import { H } from "../core/recstats.js";
@@ -367,7 +367,7 @@ export async function openRec(id, from = "records") {
   let segs;
   try { segs = await loadSegs(id); } catch (e) { toast("Aufnahme nicht lesbar.", "error"); return; }
   returnTab = from === "rec" ? returnTab : from;
-  view = { entry, segs, coords: recCoords(segs) };
+  view = { entry, segs, coords: recCoords(segs), ext: recExtremes(segs) };
   ctx.showTab("rec");
   if (!unBack) unBack = ctx.pushBack(closeRec);
   $("recPanel").classList.remove("collapsed");
@@ -376,6 +376,20 @@ export async function openRec(id, from = "records") {
 }
 
 function statCell(v, l) { return `<div><b>${v}</b><span>${l}</span></div>`; }
+/* Kennzahl mit Stelle auf der Karte: antippen zeigt die Stelle */
+function statGo(v, l, key) {
+  if (!view || !view.ext || !view.ext[key]) return statCell(v, l);
+  return `<button type="button" class="rec-go" data-go="${key}"><b>${v}</b><span>${l}</span><i aria-hidden="true">📍</i></button>`;
+}
+function goTo(key) {
+  const p = view && view.ext && view.ext[key];
+  if (!p) return;
+  const s = ctx.map.getSource("rec-hover");
+  if (s) s.setData({ type: "Feature", geometry: { type: "Point", coordinates: p }, properties: {} });
+  const ph = $("recPanel").offsetHeight || 300;
+  ctx.map.easeTo({ center: p, zoom: Math.max(ctx.map.getZoom(), 15),
+    padding: { top: 60, bottom: Math.min(ph + 20, window.innerHeight * 0.6), left: 20, right: 20 }, duration: 600 });
+}
 
 function renderView() {
   $("recPanel").classList.remove("elev-open");
@@ -396,14 +410,108 @@ function renderView() {
       ${statCell(fmtDuration(st.duration), "Gesamtzeit")}
       ${statCell(fmtDuration(st.moving), "in Bewegung")}
       ${statCell(run ? fmtPace(st.distance, st.moving) : fmtSpeed(st.avgSpeed), run ? "Ø Pace" : "Ø Tempo (Bewegung)")}
-      ${statCell(fmtSpeed(st.maxSpeed), "Höchsttempo")}
-      ${statCell(st.maxEle != null ? `${st.maxEle} m` : "?", "höchster Punkt")}
-      ${statCell(st.minEle != null ? `${st.minEle} m` : "?", "tiefster Punkt")}
+      ${statGo(fmtSpeed(st.maxSpeed), "Höchsttempo", "maxSpeed")}
+      ${statGo(st.maxEle != null ? `${st.maxEle} m` : "?", "höchster Punkt", "maxEle")}
+      ${statGo(st.minEle != null ? `${st.minEle} m` : "?", "tiefster Punkt", "minEle")}
     </div>${entry.dem ? "" : `<p class="muted">Höhen aus dem GPS (für diese Gegend sind keine Höhendaten installiert), Höhenmeter daher ungenauer.</p>`}</section>
-    ${view.coords.some(c => c.length >= 3) ? `<div class="extra-btns rec-elev-btn"><button class="btn" id="recElevOpen" type="button">Höhenprofil</button></div>` : ""}
+    <div class="extra-btns rec-elev-btn">${view.coords.some(c => c.length >= 3) ? `<button class="btn" id="recElevOpen" type="button">Höhenprofil</button>` : ""}
+      <button class="btn" id="recSpeedOpen" type="button">Geschwindigkeitsprofil</button></div>
     ${entry.note ? `<section class="tv-sec"><h3>Notizen</h3><p class="place-note">${escapeHtml(entry.note)}</p></section>` : ""}`;
   const eb = $("recElevOpen");
   if (eb) eb.addEventListener("click", openElev);
+  $("recSpeedOpen").addEventListener("click", openSpeedProfile);
+  $("recBody").querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => goTo(b.dataset.go)));
+}
+
+/* ---------- Geschwindigkeitsprofil: Tempo über der Strecke ---------- */
+function openSpeedProfile() {
+  if (!view) return;
+  $("recPanel").classList.remove("collapsed");
+  $("recPanel").classList.add("elev-open");
+  $("recBody").innerHTML = `<div class="panel-sub"><div class="sub-head"><button id="recSpdBack" class="icon-btn" type="button" aria-label="Zurück">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>Geschwindigkeitsprofil</b></div>
+    <div class="plan-elev"><div class="elev-wrap"><canvas id="recSpdChart"></canvas><div id="recSpdTip" class="elev-tip"></div></div>
+      <p class="muted spd-note">Tempo über ±15 Sekunden gemittelt. Pausen erscheinen als 0 km/h.</p></div></div>`;
+  $("recSpdBack").addEventListener("click", closeElev);
+  if (!unElevBack) unElevBack = ctx.pushBack(closeElev);
+  $("recBody").scrollTop = 0;
+  if (!view.series) view.series = speedSeries(view.segs);
+  requestAnimationFrame(() => drawSpeedChart());
+}
+
+function drawSpeedChart(hi = -1) {
+  const cv = $("recSpdChart");
+  const S = view && view.series;
+  if (!cv || !S || S.d.length < 2) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, Hh = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, Hh);
+  const L = 38, R = 8, T = 8, B = 20;
+  const total = S.d[S.d.length - 1] || 1;
+  const sorted = S.v.filter(x => x > 0).sort((a, b) => a - b);
+  const top0 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.995))] : 1;
+  const step = top0 > 40 ? 10 : top0 > 16 ? 5 : top0 > 6 ? 2 : 1;
+  const top = Math.max(step, Math.ceil(top0 / step) * step);
+  const x = m => L + (W - L - R) * m / total, y = v => T + (Hh - T - B) * (1 - Math.min(v, top) / top);
+  const css = getComputedStyle(document.body);
+  const muted = css.getPropertyValue("--muted").trim() || "#868e96";
+  g.font = "11px sans-serif"; g.fillStyle = muted; g.strokeStyle = "rgba(134,142,150,.25)"; g.lineWidth = 1;
+  // waagrechte Linien und Beschriftung (km/h)
+  g.textAlign = "right"; g.textBaseline = "middle";
+  for (let v = 0; v <= top; v += step) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke(); g.fillText(String(v), L - 5, y(v)); }
+  // Strecke (km)
+  g.textAlign = "center"; g.textBaseline = "top";
+  const km = total / 1000, kstep = km > 50 ? 10 : km > 20 ? 5 : km > 8 ? 2 : km > 3 ? 1 : 0.5;
+  for (let k = 0; k <= km + 1e-6; k += kstep) g.fillText(`${String(Math.round(k * 10) / 10).replace(".", uiLang() === "en" ? "." : ",")}`, x(k * 1000), Hh - B + 4);
+  // Fläche und Linie
+  g.beginPath(); g.moveTo(x(0), y(0));
+  for (let i = 0; i < S.d.length; i++) g.lineTo(x(S.d[i]), y(S.v[i]));
+  g.lineTo(x(total), y(0)); g.closePath();
+  g.fillStyle = "rgba(194,37,92,.15)"; g.fill();
+  g.beginPath();
+  for (let i = 0; i < S.d.length; i++) i ? g.lineTo(x(S.d[i]), y(S.v[i])) : g.moveTo(x(S.d[i]), y(S.v[i]));
+  g.strokeStyle = VIEW_COLOR; g.lineWidth = 2; g.stroke();
+  g.textAlign = "left"; g.textBaseline = "top"; g.fillStyle = muted;
+  g.fillText("km/h", 2, 0);
+  if (hi >= 0) {
+    g.strokeStyle = muted; g.lineWidth = 1; g.beginPath(); g.moveTo(x(S.d[hi]), T); g.lineTo(x(S.d[hi]), Hh - B); g.stroke();
+    g.fillStyle = "#fff"; g.strokeStyle = VIEW_COLOR; g.lineWidth = 2;
+    g.beginPath(); g.arc(x(S.d[hi]), y(S.v[hi]), 4, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+  if (!cv._bound) {
+    cv._bound = true;
+    const tip = $("recSpdTip");
+    const pick = e => {
+      const r = cv.getBoundingClientRect();
+      const m = (e.clientX - r.left - L) / (r.width - L - R) * total;
+      let lo = 0, hiI = S.d.length - 1;
+      while (lo < hiI) { const mid = (lo + hiI) >> 1; if (S.d[mid] < m) lo = mid + 1; else hiI = mid; }
+      const i = Math.max(0, Math.min(S.d.length - 1, lo));
+      drawSpeedChart(i);
+      const run = act(view.entry.activity).group === "running";
+      const sp = S.v[i];
+      const pace = run && sp > 2 ? ` · ${Math.floor(60 / sp)}:${String(Math.round(3600 / sp % 60)).padStart(2, "0")} /km` : "";
+      tip.textContent = `${sp.toFixed(1).replace(".", uiLang() === "en" ? "." : ",")} km/h${pace} · ${fmtKm(S.d[i])}`;
+      tip.classList.add("show");
+      const px = Math.min(r.width - tip.offsetWidth - 2, Math.max(2, e.clientX - r.left - tip.offsetWidth / 2));
+      tip.style.left = px + "px"; tip.style.top = "2px";
+      const s = ctx.map.getSource("rec-hover");
+      if (s) s.setData({ type: "Feature", geometry: { type: "Point", coordinates: S.ll[i] }, properties: {} });
+    };
+    const leave = () => {
+      tip.classList.remove("show");
+      drawSpeedChart();
+      const s = ctx.map.getSource("rec-hover"); if (s) s.setData(EMPTY);
+    };
+    cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); pick(e); });
+    cv.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "mouse") pick(e); });
+    cv.addEventListener("pointerup", leave);
+    cv.addEventListener("pointercancel", leave);
+    cv.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") leave(); });
+  }
 }
 
 /* Höhenprofil allein im Panel, Pfeil zurück (wie im Planer und bei Touren) */

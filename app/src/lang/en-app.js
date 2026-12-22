@@ -1,6 +1,12 @@
 /* Englisch für die App: deutscher Text → Übersetzung (siehe www/scripts/i18n.js).
  * {0}, {1}: Platzhalter; {0:t} = Text am Satzanfang. Neue Einträge direkt hier ergänzen. */
 window.AndromedaI18n.addPhrases("en", {
+ "Hinweis bei Annäherung": "Note on approach",
+ "Schon gemeldet.": "Already announced.",
+ "Wird gemeldet, sobald der Standort weniger als {0} m entfernt ist (Kreis auf der Karte).": "Announced as soon as the position is less than {0} m away (circle on the map).",
+ "Hinweis entfernt.": "Note removed.",
+ "Geschwindigkeitsprofil": "Speed profile",
+ "Tempo über ±15 Sekunden gemittelt. Pausen erscheinen als 0 km/h.": "Speed averaged over ±15 seconds. Breaks appear as 0 km/h.",
  "Nach Updates suchen": "Check for updates",
  "Installierte Version": "Installed version",
  "App-Updates": "App updates",

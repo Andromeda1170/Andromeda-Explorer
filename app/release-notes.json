@@ -1,5 +1,5 @@
 {
- "version": "0.13.5",
- "de": "Öffnungszeiten, Telefon und Website von Orten auch bei herausgezoomter Karte\nSuche nach App-Updates unter Mehr, mit Erinnerung alle 30 Tage (abschaltbar)\nHinweis zur Finanzierung nach dem Download einer Offline-Karte",
- "en": "Opening hours, phone and website of places also when zoomed out\nCheck for app updates under More, with a reminder every 30 days (can be turned off)\nNote on funding after downloading an offline map"
+ "version": "0.13.6",
+ "de": "Navigation: Start in der Nähe des Ziels wird nicht mehr als Einstieg genommen, der Weg zum Start wird angeboten\nNavigation: Neu berechnen führt notfalls zurück zur Route statt nichts zu tun\nNavigation: „Ziel erreicht“ erst am Ziel, danach keine Meldungen mehr\nAbstecher: Werte der Route ausgegraut\nAufnahmen: Geschwindigkeitsprofil, Höchsttempo sowie höchster und tiefster Punkt auf der Karte\nHinweise bei Annäherung: farbige Glocke, Kreis mit dem Meldeabstand, entfernbar\nKarte bleibt nach dem Wechsel aus einer anderen App nicht mehr grau",
+ "en": "Navigation: a start near the destination is no longer taken as the entry point, the way to the start is offered\nNavigation: recalculation now leads back to the route instead of doing nothing\nNavigation: “Destination reached” only at the destination, no further messages afterwards\nDetours: route values greyed out\nRecordings: speed profile, maximum speed and highest and lowest point on the map\nNotes on approach: coloured bell, circle with the announcement distance, removable\nThe map no longer stays grey after switching from another app"
 }

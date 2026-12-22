@@ -89,3 +89,58 @@ export function recGpx(entry, segs) {
   x += `  </trk>\n</gpx>\n`;
   return x;
 }
+
+/* Wo die Extremwerte liegen (für „antippen → zur Stelle“), aus den Punkten
+ * berechnet wie in computeRecStats → { maxSpeed, maxEle, minEle } je [lon, lat] */
+export function recExtremes(segs) {
+  let vMax = 0, atV = null, eMax = -Infinity, atMax = null, eMin = Infinity, atMin = null;
+  for (const seg of segs) {
+    if (!seg.length) continue;
+    let j = 0;
+    for (let i = 0; i < seg.length; i++) {
+      const e = eleOf(seg[i]);
+      if (e != null) {
+        if (e > eMax) { eMax = e; atMax = [seg[i][1], seg[i][2]]; }
+        if (e < eMin) { eMin = e; atMin = [seg[i][1], seg[i][2]]; }
+      }
+      if (i === 0) continue;
+      const b = seg[i];
+      while (j < i && (b[0] - seg[j][0]) / 1000 > 30) j++;
+      let k = j;
+      while (k < i && (b[0] - seg[k + 1][0]) / 1000 >= 10) k++;
+      const span = (b[0] - seg[k][0]) / 1000;
+      if (span >= 10 && span <= 30) {
+        let dd = 0;
+        for (let m = k + 1; m <= i; m++) dd += H(seg[m - 1][2], seg[m - 1][1], seg[m][2], seg[m][1]);
+        const v = dd / span * 3.6;
+        if (v > vMax && v < 250) { vMax = v; const c = seg[Math.round((k + i) / 2)]; atV = [c[1], c[2]]; }
+      }
+    }
+  }
+  return { maxSpeed: atV, maxEle: atMax, minEle: atMin };
+}
+
+/* Tempo an jedem Punkt (±15 s geglättet, wie die Einfärbung der Karte) über der
+ * Strecke → { d: [m], v: [km/h], ll: [[lon, lat]] }. Pausen zwischen den
+ * Abschnitten bekommen Tempo 0. */
+export function speedSeries(segs) {
+  const d = [], v = [], ll = [];
+  let dist = 0;
+  for (const seg of segs) {
+    if (seg.length < 2) continue;
+    if (d.length) { d.push(dist); v.push(0); ll.push([seg[0][1], seg[0][2]]); }
+    let j = 0, k = 0;
+    for (let i = 0; i < seg.length; i++) {
+      if (i > 0) dist += H(seg[i - 1][2], seg[i - 1][1], seg[i][2], seg[i][1]);
+      const t = seg[i][0];
+      while (j < i && t - seg[j][0] > 15000) j++;
+      while (k < seg.length - 1 && seg[k + 1][0] - t <= 15000) k++;
+      let dd = 0;
+      for (let q = j; q < k; q++) dd += H(seg[q][2], seg[q][1], seg[q + 1][2], seg[q + 1][1]);
+      const dt = (seg[k][0] - seg[j][0]) / 1000;
+      const sp = dt > 0 ? dd / dt * 3.6 : 0;
+      d.push(dist); v.push(sp < 250 ? sp : 0); ll.push([seg[i][1], seg[i][2]]);
+    }
+  }
+  return { d, v, ll };
+}
