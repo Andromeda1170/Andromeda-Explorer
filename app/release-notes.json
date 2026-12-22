@@ -1,5 +1,5 @@
 {
- "version": "0.13.6",
- "de": "Navigation: Start in der Nähe des Ziels wird nicht mehr als Einstieg genommen, der Weg zum Start wird angeboten\nNavigation: Neu berechnen führt notfalls zurück zur Route statt nichts zu tun\nNavigation: „Ziel erreicht“ erst am Ziel, danach keine Meldungen mehr\nAbstecher: Werte der Route ausgegraut\nAufnahmen: Geschwindigkeitsprofil, Höchsttempo sowie höchster und tiefster Punkt auf der Karte\nHinweise bei Annäherung: farbige Glocke, Kreis mit dem Meldeabstand, entfernbar\nKarte bleibt nach dem Wechsel aus einer anderen App nicht mehr grau",
- "en": "Navigation: a start near the destination is no longer taken as the entry point, the way to the start is offered\nNavigation: recalculation now leads back to the route instead of doing nothing\nNavigation: “Destination reached” only at the destination, no further messages afterwards\nDetours: route values greyed out\nRecordings: speed profile, maximum speed and highest and lowest point on the map\nNotes on approach: coloured bell, circle with the announcement distance, removable\nThe map no longer stays grey after switching from another app"
+ "version": "0.13.7",
+ "de": "Sicherheit: strengere Content-Security-Policy in der App\nSicherheit: Website-Links von Orten werden nur mit http(s) geöffnet\nApp-Daten werden nicht mehr in die Android-Sicherung übernommen, dafür gibt es Mehr → Sicherung",
+ "en": "Security: stricter Content-Security-Policy in the app\nSecurity: website links of places only open with http(s)\nApp data is no longer included in the Android backup, More → Backup covers this"
 }

@@ -9,7 +9,7 @@
  * veralteten Routen- oder Suchantworten ausliefern.
  */
 
-const CACHE_NAME = "tourpack-nav-shell-v112";
+const CACHE_NAME = "tourpack-nav-shell-v113";
 
 // Diese Dateien werden beim Install des Service Workers vorab geladen.
 // Sie sind danach offline verfügbar, ohne dass der Nutzer die Seite
@@ -54,6 +54,7 @@ const PRECACHE_URLS = [
   "./scripts/turninstr.js",
   "./scripts/gpx.js",
   "./scripts/directions.js",
+  "./scripts/tourpack-viewer.js",
 
   // Navigator (in Ladereihenfolge)
   "./scripts/nav/constants.js",

@@ -37,7 +37,7 @@ import sqlite3
 import threading
 import time
 import uuid
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlparse
 
 from andromeda_lib import (
     BROUTER_URL, ORIGIN, PORT_GEO, BaseHandler, DailyQuota, GlobalPacer,
@@ -88,6 +88,12 @@ DEFAULT_COST_M = 50_000.0
 # --- Nominatim / Overpass ---
 NOMINATIM_TARGET = "https://nominatim.openstreetmap.org"
 NOMINATIM_ENDPOINTS = {"/search", "/reverse"}
+# Nur die Parameter, die App und Website verwenden. Alles andere (z. B.
+# polygon_geojson) fällt weg: große Antworten würden den Cache füllen.
+NOMINATIM_PARAMS = {"q", "format", "limit", "addressdetails", "extratags", "accept-language",
+                    "viewbox", "bounded", "countrycodes", "lat", "lon", "zoom", "layer"}
+NOMINATIM_MAX_LIMIT = 20
+MAX_CACHED_BODY = 512 * 1024
 OVERPASS_TARGET = "https://overpass-api.de/api/interpreter"
 UPSTREAM_TIMEOUT_S = 60
 MAX_OVERPASS_BODY = 64 * 1024
@@ -614,7 +620,20 @@ class Handler(BaseHandler):
         endpoint = parsed.path[len("/nominatim"):]
         if endpoint not in NOMINATIM_ENDPOINTS or len(self.path) > 2048:
             return self.send_text(404, "Nicht gefunden.")
-        url = f"{NOMINATIM_TARGET}{endpoint}" + (f"?{parsed.query}" if parsed.query else "")
+        params = []
+        for k, v in parse_qsl(parsed.query, keep_blank_values=False):
+            if k not in NOMINATIM_PARAMS or any(k == p for p, _ in params):
+                continue
+            if k == "format" and v not in ("json", "jsonv2"):
+                v = "json"
+            if k == "limit":
+                try:
+                    v = str(max(1, min(int(v), NOMINATIM_MAX_LIMIT)))
+                except ValueError:
+                    continue
+            params.append((k, v[:300]))
+        query = urlencode(params)
+        url = f"{NOMINATIM_TARGET}{endpoint}" + (f"?{query}" if query else "")
         key = "n:" + url
 
         hit = cache.get(key, CACHE_TTL_NOMINATIM)
@@ -635,9 +654,9 @@ class Handler(BaseHandler):
             self.rlog(f"! Nominatim nicht erreichbar: {e}")
             return self.send_text(502, "Ortssuche nicht erreichbar.")
         ctype = h.get("Content-Type", "application/json")
-        if status == 200:
+        if status == 200 and len(data) <= MAX_CACHED_BODY:
             cache.put(key, data, ctype)
-        else:
+        elif status != 200:
             self.rlog(f"! Nominatim {status}")
         self.send_bytes(status, data, ctype)
 
@@ -683,7 +702,8 @@ class Handler(BaseHandler):
             return self.send_text(502, "POI-Suche nicht erreichbar.")
         ctype = h.get("Content-Type", "application/json")
         if status == 200:
-            cache.put(key, data, ctype)
+            if len(data) <= 8 * MAX_CACHED_BODY:
+                cache.put(key, data, ctype)
             self.rlog(f"overpass → {len(data)} B (heute noch {remaining})")
         else:
             self.rlog(f"! Overpass {status}")

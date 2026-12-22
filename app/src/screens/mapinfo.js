@@ -435,7 +435,7 @@ function headBadges(pl) {
 
 function bindExtras(box, pl) {
   const w = box.querySelector(".px-web");
-  if (w) w.addEventListener("click", e => { e.preventDefault(); window.open(pl.web, "_blank"); });
+  if (w) w.addEventListener("click", e => { e.preventDefault(); if (/^https?:\/\//i.test(String(pl.web || ""))) window.open(pl.web, "_blank"); });
 }
 
 export function showPlace(ctx, pl) {

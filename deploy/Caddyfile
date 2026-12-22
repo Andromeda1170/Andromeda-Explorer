@@ -61,6 +61,11 @@ andromeda-explorer.com {
 	@tourpages path /tourpack/* /touren /touren/*
 	header @tourpages Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
 
+	# Der TourPack-Viewer zeigt auch ungeprüfte Uploads (Admin, Ansicht
+	# vor der Freigabe): nur eigene Skripte, Kacheln dürfen von außen kommen
+	@viewerpage path /tourpack-viewer.html
+	header @viewerpage Content-Security-Policy "script-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+
 	# --- geo-gateway: Routing, Ortssuche, POIs ------------------------
 	@geo path /brouter /profile/* /nominatim/* /overpass
 	handle @geo {

@@ -3,6 +3,7 @@
  * Trägt in android/app/src/main/AndroidManifest.xml ein, dass die App
  * TourPacks, Plandateien und GPX-Dateien öffnen kann („Öffnen mit“ aus
  * WhatsApp, Mail, Dateien, Browser).
+ * Schaltet außerdem die Android-Sicherung ab (android:allowBackup="false").
  * Läuft bei `npm run sync` mit; mehrfach ausführen schadet nicht.
  */
 import fs from "node:fs";
@@ -53,5 +54,9 @@ if (!m) {
 const endTag = m.index + m[0].lastIndexOf("</activity>");
 const lineStart = xml.lastIndexOf("\n", endTag) + 1;
 xml = xml.slice(0, lineStart) + BLOCK + xml.slice(lineStart);
+// Keine Android-Sicherung (Google-Konto, adb): App-Daten enthalten
+// Aufnahmen, Orte und den Kontoschlüssel. Dafür gibt es Mehr → Sicherung.
+xml = xml.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
+if (!/android:allowBackup=/.test(xml)) xml = xml.replace(/<application\b/, '<application android:allowBackup="false"');
 fs.writeFileSync(FILE, xml);
 console.log("android-intents: Öffnen von TourPacks, Plandateien und GPX in AndroidManifest.xml eingetragen.");

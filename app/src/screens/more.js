@@ -17,7 +17,7 @@ import { listHosts, selectedHost, selectHost, addHost, removeHost, hostOf } from
 import { DONATE_URL } from "./donate.js";
 import { initUpdate } from "./update.js";
 
-const APP_VERSION = "0.13.6";
+const APP_VERSION = "0.13.7";
 
 export function initMore(c) {
   // Menü „Mehr“

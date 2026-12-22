@@ -28,9 +28,11 @@ Umgebung (alle optional):
 
 import ipaddress
 import os
+import posixpath
 import threading
 import time
 from email.utils import parsedate_to_datetime
+from urllib.parse import unquote
 
 from andromeda_lib import PORT_MAP_GUARD, BaseHandler, DATA_DIR, Paths, make_logger, serve
 
@@ -56,7 +58,12 @@ def client_key(ip):
 
 def file_for(uri):
     """URI wie Caddy sie ausliefert → Datei (None = gibt es nicht/unzulässig)."""
-    path = uri.split("?", 1)[0]
+    # So normalisiert, wie Caddy den Pfad auflöst (Prozentkodierung,
+    # doppelte Schrägstriche, „.“), sonst ließe sich die Zählung umgehen.
+    path = unquote(uri.split("?", 1)[0].split("#", 1)[0])
+    if "\x00" in path:
+        return None
+    path = posixpath.normpath("/" + path.lstrip("/"))
     if path.startswith("/maps/segments4/"):
         base, rel = Paths.segments, path[len("/maps/segments4/"):]
     elif path.startswith("/maps/"):
@@ -79,7 +86,9 @@ def requested_bytes(headers, f):
     except OSError:
         return 0
     ims = headers.get("If-Modified-Since")
-    if ims:
+    # If-None-Match hat Vorrang vor If-Modified-Since: passt das ETag nicht,
+    # liefert Caddy trotz Datum die ganze Datei. Daher nur ohne If-None-Match.
+    if ims and not headers.get("If-None-Match"):
         try:
             if parsedate_to_datetime(ims).timestamp() >= int(st.st_mtime):
                 return 0                     # 304, unverändert
@@ -87,7 +96,8 @@ def requested_bytes(headers, f):
             pass
     size = st.st_size
     rng = (headers.get("Range") or "").strip()
-    if rng.startswith("bytes=") and "," not in rng:
+    # Mit If-Range kann statt des Bereichs die ganze Datei kommen
+    if rng.startswith("bytes=") and "," not in rng and not headers.get("If-Range"):
         a, _, b = rng[6:].partition("-")
         try:
             if a and b:

@@ -201,6 +201,19 @@ _sessions = {}
 _challenges = {}
 
 
+def admin_csp(html):
+    """Strenge CSP für admin.html: nur das eingebettete Skript (per Hash)
+    und eigene Dateien. Fremde Texte in Tabellen (Titel, Referrer, Namen)
+    können so auch bei einem Fehler im Escaping kein Skript ausführen."""
+    hashes = []
+    for m in re.finditer(rb"<script>(.*?)</script>", html, re.S):
+        digest = base64.b64encode(hashlib.sha256(m.group(1)).digest()).decode()
+        hashes.append(f"'sha256-{digest}'")
+    return ("default-src 'self'; script-src " + (" ".join(hashes) or "'none'")
+            + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; "
+            "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
 def create_session():
     token = secrets.token_urlsafe(32)
     with _lock:
@@ -931,7 +944,8 @@ class Handler(BaseHandler):
             except OSError:
                 return self.send_text(500, "admin.html fehlt")
             return self.send_bytes(200, data, "text/html; charset=utf-8",
-                                   {"Cache-Control": "no-store"})
+                                   {"Cache-Control": "no-store",
+                                    "Content-Security-Policy": admin_csp(data)})
         if path == "/admin/api/status":
             cs = config_status()
             return self.send_json(200, {"configured": cs["configured"],
