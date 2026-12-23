@@ -1,5 +1,5 @@
 {
  "version": "0.13.7",
- "de": "Sicherheit: strengere Content-Security-Policy in der App\nSicherheit: Website-Links von Orten werden nur mit http(s) geöffnet\nApp-Daten werden nicht mehr in die Android-Sicherung übernommen, dafür gibt es Mehr → Sicherung",
- "en": "Security: stricter Content-Security-Policy in the app\nSecurity: website links of places only open with http(s)\nApp data is no longer included in the Android backup, More → Backup covers this"
+ "de": "Sicherheit: strengere Content-Security-Policy in der App\nSicherheit: Website-Links von Orten werden nur mit http(s) geöffnet\nApp-Daten werden nicht mehr in die Android-Sicherung übernommen, dafür gibt es Einstellungen → Daten übertragen\nTourPack-Erstellung: beim Nachplanen lassen sich die Wegpunkte ein- und ausblenden, überarbeitete Hinweistexte\nNavigation: folgt eine Abbiegung gleich auf die nächste, wird sie mit angesagt („danach gleich rechts“)",
+ "en": "Security: stricter Content-Security-Policy in the app\nSecurity: website links of places only open with http(s)\nApp data is no longer included in the Android backup, Settings → Transfer data covers this\nTourPack creation: waypoints can be shown or hidden while replanning, revised hint texts\nNavigation: when one turn closely follows another, both are announced together (“then immediately turn right”)"
 }

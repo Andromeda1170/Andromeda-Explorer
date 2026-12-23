@@ -548,20 +548,24 @@ function beep() {
   Nav.beep().catch(() => {});
 }
 
-function voiceForTurn(turn, d, group, fromGeometry) {
+function voiceForTurn(turn, d, group, fromGeometry, then = null) {
   if (N.guided) return;                 // sagt der Navigationsdienst an
   // aus der Geometrie erkannte leichte Knicke nicht ansagen (zu viele)
   if (fromGeometry && turn.severity === "slight") return;
+  if (fromGeometry && then && then.severity === "slight") then = null;
   const key = turn;
   const st = N.voiced.get(key) || 0;
   const [preMax, preMin] = VOICE_PRE[group] || VOICE_PRE.hiking;
   const now = VOICE_NOW[group] || 15;
-  const txt = spokenTurn(turn);
+  const txt = spokenTurn(turn) + (then ? (voiceEn() ? `, then immediately ${spokenTurn(then)}` : `, danach gleich ${spokenTurn(then)}`) : "");
   if (d <= now && st < 2) {
     N.voiced.set(key, 2);
+    // die gleich folgende Abbiegung ist mit angesagt
+    if (then && then.cumDist - turn.cumDist <= now + 15) N.voiced.set(then, 2);
     say(voiceEn() ? `Now, ${txt}` : `Jetzt ${txt}`, true);
   } else if (d <= preMax && d > preMin && st < 1) {
     N.voiced.set(key, 1);
+    if (then) N.voiced.set(then, Math.max(N.voiced.get(then) || 0, 1));
     say(voiceEn() ? `In ${voiceDist(d)}, ${txt}` : `In ${voiceDist(d)} ${txt}`);
   }
 }
@@ -775,9 +779,11 @@ function render() {
     const nt = E.nextTurn(src.turns, res.cumDist, src.group);
     if (nt.turn) {
       const d = E.stableDistance(N.turnState, nt.turn, nt.dist);
-      const txt = nt.turn.kind === "roundabout" && nt.turn.exit ? `Kreisverkehr, ${nt.turn.exit}. Ausfahrt` : E.turnText(nt.turn);
+      const then = E.chainedTurn(src.turns, nt.turn, src.group);
+      const txt = (nt.turn.kind === "roundabout" && nt.turn.exit ? `Kreisverkehr, ${nt.turn.exit}. Ausfahrt` : E.turnText(nt.turn))
+        + (then ? `, danach gleich ${E.turnText(then)}` : "");
       setBanner(E.turnIcon(nt.turn), d > E.TURN_NOW_M ? `${Math.round(d)} m` : "Jetzt", txt, apCls);
-      if (nt.dist > -E.TURN_HOLD_M) voiceForTurn(nt.turn, nt.dist, src.group, src.track.turnSource === "geometry");
+      if (nt.dist > -E.TURN_HOLD_M) voiceForTurn(nt.turn, nt.dist, src.group, src.track.turnSource === "geometry", then);
       notif = `${d > E.TURN_NOW_M ? `In ${Math.round(d)} m ` : ""}${txt}`;
     } else if (nt.far) {
       N.turnState.shown = null;

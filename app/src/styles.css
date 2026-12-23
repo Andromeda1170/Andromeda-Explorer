@@ -801,6 +801,10 @@ body.night .switch:checked { background: var(--primary); }
 .pick-bar .btn { padding: 8px 12px; flex: none; }
 .pick-bar .btn[hidden] { display: none; }
 .pick-bar[hidden] { display: none; }
+/* TourPack-Editor zeigt die Karte: keine Kartenknöpfe, keine Tableiste, Leiste unter der Suche */
+body.tp-map #mapChrome, body.tp-map #tabbar, body.tp-map #compassBtn, body.tp-map #fitBtn { display: none; }
+body.tp-map .pick-bar { top: calc(var(--safe-top) + 68px); }
+body.tp-map.tp-fit #fitBtn { display: flex; top: calc(var(--safe-top) + 136px); }
 
 /* ---------- TourPack-Editor ---------- */
 .tp-editor { position: fixed; inset: 0; z-index: 15; background: var(--bg); display: flex; flex-direction: column; padding-top: var(--safe-top); }
@@ -869,6 +873,7 @@ img.missing { opacity: .3; }
 /* Planer: nachgeplante Strecke fürs TourPack prüfen */
 .plan-tpbar { padding: 8px 0 2px; }
 .plan-tpbar p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.4; }
+.plan-tpbar .tp-wp { padding: 4px 0 10px; min-height: 0; }
 .plan-tpbar .row-btns { display: flex; gap: 8px; }
 .plan-tpbar .row-btns .btn { flex: 1; }
 .plan-tpbar .row-btns .btn[hidden] { display: none; }

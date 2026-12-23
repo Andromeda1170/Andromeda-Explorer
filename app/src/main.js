@@ -224,7 +224,7 @@ $("compassBtn").addEventListener("click", () => {
   if (isFollowing() && followState().rotate) setFollow(true, { rotate: false });
   map.easeTo({ bearing: 0, duration: 400 });
 });
-$("fitBtn").addEventListener("click", () => (activeTab === "tour" ? tourview.fitFull() : activeTab === "rec" ? records.fitView() : plan.fitRoute()));
+$("fitBtn").addEventListener("click", () => (ctx.fitHook ? ctx.fitHook() : activeTab === "tour" ? tourview.fitFull() : activeTab === "rec" ? records.fitView() : plan.fitRoute()));
 initTours(ctx);
 initGpxOpen(ctx);
 showTab("map");

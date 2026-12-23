@@ -95,7 +95,10 @@ const ptsOut = () => state.points.map(p => ({ ll: p.lngLat, sl: !!p.sl, ...(p.au
 const applyFx = src => (src || []).forEach((q, i) => { if (state.points[i]) state.points[i].fx = !!(q && (q.f || q.fx)); });
 
 /* automatisch gesetzte Zwischenpunkte zeigen? (je Planung umschaltbar, sonst Einstellung) */
-function showAuto() { return state.showAuto != null ? state.showAuto : !!getSettings().planShowAuto; }
+function showAuto() {
+  if (state.tp) return !!state.tp.showWp;    // Nachplanen fürs TourPack: eigener Schalter, standardmäßig aus
+  return state.showAuto != null ? state.showAuto : !!getSettings().planShowAuto;
+}
 
 /* ---------- Speichern im Gerät ---------- */
 function persist() {
@@ -1340,7 +1343,7 @@ function moreSheet() {
       + group("Bearbeiten", [
         item("reverse", "⇄", "Richtung umkehren", n >= 2),
         item("nogo", "⛔", state.nogos.length ? `Sperrgebiete (${state.nogos.length})` : "Sperrgebiete"),
-        state.points.some(p => p.auto) ? item("autopts", showAuto() ? "◌" : "◉", showAuto() ? "Automatische Zwischenpunkte ausblenden" : "Automatische Zwischenpunkte einblenden") : "",
+        state.points.some(p => p.auto) && !state.tp ? item("autopts", showAuto() ? "◌" : "◉", showAuto() ? "Automatische Zwischenpunkte ausblenden" : "Automatische Zwischenpunkte einblenden") : "",
       ])
       + `<div class="set-group" style="margin-top:12px"><label class="set-row"><span class="set-text">Schnelles Planen<small>Punkt mit kurzem Tippen statt langem Drücken</small></span><input type="checkbox" class="switch" id="planFast"${fastPlan() ? " checked" : ""}></label></div>`,
   });
@@ -1538,6 +1541,7 @@ export function initPlan(c) {
   $("planNav").addEventListener("click", () => startNavigation());
   $("planTpOk").addEventListener("click", () => tpFinish(true));
   $("planTpCancel").addEventListener("click", () => tpFinish(false));
+  $("planTpWp").addEventListener("change", ev => { if (state.tp) { state.tp.showWp = ev.target.checked; relabel(); } });
   $("planInfo").addEventListener("click", ev => {
     const b = ev.target.closest("[data-tile]");
     if (b) c.openTiles(b.dataset.tile);
@@ -1622,7 +1626,8 @@ export function initPlan(c) {
  * als Linie daneben und eine Leiste „Übernehmen / Abbrechen“. */
 export function replanForTour(coords, activity, { onDone, onCancel }) {
   const go = () => {
-    state.tp = { onDone, onCancel };
+    state.tp = { onDone, onCancel, showWp: false };
+    $("planTpWp").checked = false;
     ctx.showTab("plan");
     setCollapsed(false);
     render();

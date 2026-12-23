@@ -23,7 +23,6 @@ import { listRecs, loadSegs } from "../core/recstore.js";
 import { recCoords } from "../core/recstats.js";
 import { listRoutes } from "../core/routestore.js";
 import { nearestPlace, reverseOnline } from "../core/search.js";
-import { lastPosition } from "../core/location.js";
 import { onMapReady } from "../core/offlinemap.js";
 import { ACTIVITIES } from "../core/routing.js";
 import { pickFromScreen } from "../core/picklist.js";
@@ -253,10 +252,10 @@ function maybeOfferReplan() {
   const what = D.origin === "rec" ? "Diese Aufnahme" : D.origin === "gpx" ? "Diese GPX-Datei" : "Diese Strecke";
   openSheet({
     title: "Abbiegehinweise ergänzen?",
-    html: `<p>${what} hat keine Abbiegehinweise. Wer das TourPack nachgeht, bekommt in der Navigation dann keine Ansagen wie „In 100 Metern links“.</p>
-      <p>Die App plant die Strecke mit BRouter entlang derselben Wege nach. Danach lassen sich einzelne Punkte bei Bedarf verschieben.</p>`,
+    html: `<p>${what} enthält keine Abbiegehinweise, ohne diese werden Nutzern der Tour bei der Navigation nur nachträglich berechnete, ungenauere Hinweise angezeigt.</p>
+      <p>Es wird empfohlen, die Strecke anhand der OpenStreetMap-Kartendaten nachzuplanen, dies erledigt die App automatisch. Wenn gewünscht lassen sich einzelne Wegpunkte danach auch noch verschieben.</p>`,
     actions: [
-      { label: "Später", onClick: closeSheet },
+      { label: "Nicht nachplanen", onClick: closeSheet },
       { label: "Jetzt nachplanen", primary: true, onClick: () => { closeSheet(); replan(); } },
     ],
   });
@@ -302,42 +301,76 @@ function drawPreview() {
     map.addLayer({ id: "tpe-wps-num", type: "symbol", source: "tpe-wps", layout: { "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Bold"], "text-allow-overlap": true }, paint: { "text-color": "#fff" } });
   }
   map.getSource("tpe-line").setData(D.coords.length > 1 ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: D.coords.map(c => [c[0], c[1]]) } } : EMPTY);
-  map.getSource("tpe-wps").setData({ type: "FeatureCollection", features: D.waypoints.map((w, i) => ({ type: "Feature", properties: { n: String(i + 1) }, geometry: { type: "Point", coordinates: [w.lon, w.lat] } })) });
+  map.getSource("tpe-wps").setData({ type: "FeatureCollection", features: D.waypoints.map((w, i) => ({ type: "Feature", properties: { n: String(i + 1), id: w.id }, geometry: { type: "Point", coordinates: [w.lon, w.lat] } })) });
 }
 function clearPreview() {
   const map = ctx.map;
   for (const id of ["tpe-line", "tpe-wps"]) if (map.getSource(id)) map.getSource(id).setData(EMPTY);
 }
-function fitPreview() {
+function fitPreview(tries = 0) {
   const pts = D.coords.length ? D.coords : D.waypoints.map(w => [w.lon, w.lat]);
   if (!pts.length) return;
+  // Karte gerade erst sichtbar oder in der Größe geändert: sonst landet
+  // fitBounds bei einer leeren Fläche ganz herausgezoomt
+  const box = ctx.map.getContainer();
+  if ((box.clientWidth < 50 || box.clientHeight < 50) && tries < 10) { setTimeout(() => fitPreview(tries + 1), 100); return; }
+  ctx.map.resize();
   let w = 180, s = 90, e = -180, n = -90;
   for (const c of pts) { w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]); }
   ctx.map.fitBounds([[w, s], [e, n]], { padding: { top: 190, bottom: 60, left: 40, right: 40 }, maxZoom: 15, duration: 400 });
 }
 
-/* Editor ausblenden, Karte zeigen, Leiste oben; onTap(ll) → true = fertig */
-function onMap(text, onTap, doneLabel = "Zurück zum Editor") {
+/* Editor ausblenden, Karte zeigen, Leiste oben; onTap(ll) → true = fertig.
+ * Ohne onTap (nur ansehen) öffnet ein Tipp auf einen Wegpunkt diesen im
+ * Editor. focus = [lon, lat]: dorthin statt auf die ganze Tour. Kartenknöpfe
+ * und Tableiste sind ausgeblendet (body.tp-map). */
+function onMap(text, onTap, doneLabel = "Zurück zum Editor", focus = null) {
   hideEditor();
   ctx.showTab("map");
-  onMapReady(ctx.map, () => { drawPreview(); fitPreview(); });
+  document.body.classList.add("tp-map");
+  requestAnimationFrame(() => ctx.map.resize());
+  onMapReady(ctx.map, () => requestAnimationFrame(() => {
+    ctx.map.resize();
+    drawPreview();
+    if (focus) ctx.map.jumpTo({ center: focus, zoom: Math.max(ctx.map.getZoom(), 16) });
+    else fitPreview();
+  }));
+  // Knopf „Ganze Strecke zeigen“, sobald es etwas zu zeigen gibt
+  const canFit = D.coords.length > 1 || D.waypoints.length > 0;
+  document.body.classList.toggle("tp-fit", canFit);
+  ctx.fitHook = canFit ? () => fitPreview() : null;
   const bar = $("pickBar");
   $("pickText").textContent = text;
   $("pickList").hidden = true;
   $("pickCancel").textContent = doneLabel;
   bar.hidden = false;
-  ctx.picking = !!onTap;
+  ctx.picking = true;                      // keine Infoblätter zu Kartenobjekten
   const map = ctx.map;
   let unB = null;
   const finish = () => {
     bar.hidden = true; ctx.picking = false; map.off("click", click); $("pickCancel").onclick = null;
     $("pickCancel").textContent = "Abbrechen";
+    document.body.classList.remove("tp-map", "tp-fit");
+    ctx.fitHook = null;
+    requestAnimationFrame(() => ctx.map.resize());
     if (unB) unB();
     clearPreview(); away = null;
     ctx.showTab("more"); show();
   };
-  const click = e => { if (onTap && onTap([e.lngLat.lng, e.lngLat.lat]) !== false) finish(); };
-  if (onTap) map.on("click", click);
+  const wpAt = point => {
+    if (!map.getLayer("tpe-wps")) return null;
+    const f = map.queryRenderedFeatures([[point.x - 12, point.y - 12], [point.x + 12, point.y + 12]], { layers: ["tpe-wps", "tpe-wps-num"] })[0];
+    return f && f.properties ? f.properties.id : null;
+  };
+  const click = e => {
+    if (onTap) { if (onTap([e.lngLat.lng, e.lngLat.lat]) !== false) finish(); return; }
+    const id = wpAt(e.point);
+    if (!id) return;
+    finish();
+    tab = "wps"; render();
+    setTimeout(() => editWaypoint(id), 50);
+  };
+  map.on("click", click);
   $("pickCancel").onclick = finish;
   unB = ctx.pushBack(() => { unB = null; finish(); });
   away = finish;
@@ -439,8 +472,8 @@ function routeHtml() {
       <div><b>↑ ${Math.round(st.ascent_m)} m</b><span>↓ ${Math.round(st.descent_m)} m</span></div>
       <div><b>${dur ? fmtDuration(dur) : "?"}</b><span>Dauer</span></div></div>` : `<p class="muted">Noch keine Strecke.</p>`}
     ${has ? (D.planned
-      ? `<p class="tp-note ok">✓ Mit Abbiegehinweisen (${D.hints.length}), die Navigation sagt die Abbiegungen an.</p>`
-      : `<div class="tp-note warn"><b>Ohne Abbiegehinweise</b><span>Die Navigation kann dann keine Abbiegungen ansagen. Nachplanen ergänzt sie.</span>
+      ? `<p class="tp-note ok">✓ ${D.hints.length} ${D.hints.length === 1 ? "Abbiegehinweis vorhanden" : "Abbiegehinweise vorhanden"}</p>`
+      : `<div class="tp-note warn"><b>Ohne Abbiegehinweise</b><span>Die Navigation kann ohne Abbiegehinweise keine Abbiegungen ankündigen, durch Nachplanung werden diese automatisch ergänzt.</span>
           <button type="button" class="btn primary" data-a="replan">Jetzt nachplanen</button></div>`) : ""}
     <div class="set-group">
       ${has ? row("map", "Auf der Karte ansehen") : ""}
@@ -452,7 +485,6 @@ function routeHtml() {
     ${D.activity === "cycling" ? `<div class="set-group"><label class="set-row"><span class="set-text">Rennradtauglich<small>Durchgehend asphaltiert, ohne Schotter- oder grobe Waldwege</small></span><input type="checkbox" class="switch" data-f="roadbike"${D.roadbike ? " checked" : ""}></label></div>` : ""}
     <h2 class="set-h">Empfohlene Monate</h2>
     <div class="tp-months">${MONTHS.map((m, i) => `<button type="button" data-month="${i + 1}" class="${(D.months || []).includes(i + 1) ? "active" : ""}">${m}</button>`).join("")}</div>
-    <p class="muted tp-hint">Optional und nur eine Empfehlung, die Verhältnisse unterscheiden sich von Jahr zu Jahr. Ohne Auswahl gibt es keine Angabe. Ganzjährig bedeutet alle zwölf Monate.</p>
     <h2 class="set-h">Geschätzte Dauer</h2>
     <div class="tp-dur">
       <label class="field"><span>Stunden</span><input type="number" inputmode="numeric" min="0" max="99" data-f="duration_h" value="${+D.duration_h || 0}"></label>
@@ -484,7 +516,7 @@ function infoHtml() {
     <label class="field"><span>Schlagwörter (mit Beistrich getrennt)</span><input type="text" data-f="tags" maxlength="300" value="${escapeHtml(D.tags.join(", "))}" placeholder="aussicht, hütte, kinderwagen"></label>
     <h2 class="set-h">Region</h2>
     <div class="set-group">${locLine("start", "Start")}${locLine("center", "Mitte")}${locLine("end", "Ende")}</div>
-    <p class="muted tp-small">Den Ort sucht die App offline. Bezirk, Bundesland und Land braucht die Tour-Suche der Website. Dafür einmal online ermitteln.</p>
+    <p class="muted tp-small">Über die Offline-Karte lässt sich nur die konkrete Ortschaft der Tour ermitteln, für die Ermittlung des Landes, Bundeslandes, Region etc. bitte unten auf „Region online ermitteln“ klicken. Dies ermöglicht auch, dass eine hochgeladene Tour in der Regionssuche aufscheint.</p>
     <button type="button" class="btn block" data-a="region">Region online ermitteln</button>`;
 }
 
@@ -496,7 +528,6 @@ function wpsHtml() {
   return `
     <div class="row-btns tp-addrow">
       <button type="button" class="btn" data-a="wpmap">+ Auf der Karte setzen</button>
-      <button type="button" class="btn" data-a="wpme">+ Aktueller Standort</button>
     </div>
     ${D.waypoints.length ? `<ul class="tp-wps">${list}</ul><p class="muted tp-small">Die Reihenfolge folgt der Strecke.</p>`
       : `<div class="empty small"><div class="empty-icon">📍</div><p>Wegpunkte sind Stellen mit Notiz und Fotos, etwa Gipfel, Hütte, Abzweigung oder Aussicht.</p></div>`}`;
@@ -558,12 +589,7 @@ function onClick(e) {
   else if (a === "replace") replaceSheet();
   else if (a === "region") fillRegionOnline(t);
   else if (a === "wpmap") onMap("Stelle für den Wegpunkt antippen", ll => { const w = addWaypointAt(ll); setTimeout(() => { tab = "wps"; render(); editWaypoint(w.id, true); }, 50); return true; }, "Abbrechen");
-  else if (a === "wpme") {
-    const me = lastPosition();
-    if (!me) { toast("Noch keine Position.", "error"); return; }
-    const w = addWaypointAt([me.lon, me.lat]);
-    render(); editWaypoint(w.id, true);
-  } else if (a === "addimg") { imgTarget = null; $("tpImgFile").click(); }
+  else if (a === "addimg") { imgTarget = null; $("tpImgFile").click(); }
 }
 
 function replaceSheet() {
@@ -618,6 +644,7 @@ function editWaypoint(id, isNew = false) {
       <p class="muted tp-small">${w.lat.toFixed(5)}, ${w.lon.toFixed(5)}</p>`,
     actions: [
       { label: "Löschen", danger: true, onClick: () => { D.waypoints = D.waypoints.filter(x => x !== w); dropUnusedImages(D); closeSheet(); changed(); render(); } },
+      { label: "Auf der Karte anzeigen", onClick: () => { keep(); closeSheet(); onMap(w.name || tx("Wegpunkt"), null, "Zurück zum Editor", [w.lon, w.lat]); } },
       { label: "Verschieben", onClick: () => { keep(); closeSheet(); onMap("Neue Stelle antippen", ll => { w.lat = +ll[1].toFixed(6); w.lon = +ll[0].toFixed(6); sortWaypoints(D); changed(); return true; }, "Abbrechen"); } },
       { label: "Fertig", primary: true, onClick: () => { keep(); closeSheet(); render(); } },
     ],

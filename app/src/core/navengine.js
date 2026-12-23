@@ -30,6 +30,10 @@ const TURN_LOCAL_MAX_IDX = 2;
 export const TURN_HOLD_M = 5;
 export const TURN_SHOW_DISTANCE_M = { hiking: 200, running: 200, cycling: 1000 };
 export const TURN_NOW_M = 5;
+// Zwei Abbiegungen kurz hintereinander: die erste sagt die zweite mit an
+// („…, danach gleich rechts“), die Anzeige springt sofort zur zweiten.
+// Gleich der „Jetzt“-Distanz der Sprachansage (wie NavGuidance.chained).
+export const TURN_CHAIN_M = { hiking: 15, running: 20, cycling: 35 };
 const TURN_JITTER_M = 8;
 const UTURN_MIN_ANGLE_DEG = 150;
 const UTURN_CHECK_M = [20, 40];
@@ -355,8 +359,20 @@ export function nextTurn(turns, cum, activity) {
     if (d > 0 && d <= maxShow) { if (d < aheadD) { ahead = t; aheadD = d; } }
     else if (d <= 0 && d >= -TURN_HOLD_M) { if (d > passedD) { passed = t; passedD = d; } }
   }
+  // gerade vorbei, die nächste folgt gleich: gleich die nächste zeigen
+  if (passed && ahead && ahead.cumDist - passed.cumDist <= (TURN_CHAIN_M[activity] || 30)) passed = null;
   const t = passed || ahead;
   return t ? { turn: t, dist: passed ? passedD : aheadD, far: null } : { turn: null, dist: null, far: far ? { turn: far, dist: farD } : null };
+}
+
+/* Die Abbiegung direkt nach turn, wenn sie gleich folgt (sonst null) */
+export function chainedTurn(turns, turn, activity) {
+  let next = null;
+  for (const t of turns) {
+    if (t.kind === "straight" || t === turn || t.cumDist <= turn.cumDist) continue;
+    if (!next || t.cumDist < next.cumDist) next = t;
+  }
+  return next && next.cumDist - turn.cumDist <= (TURN_CHAIN_M[activity] || 30) ? next : null;
 }
 
 /* Gegen GPS-Rauschen: Restdistanz springt nicht um < 8 m nach oben */

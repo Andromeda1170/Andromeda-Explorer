@@ -55,7 +55,7 @@ const endTag = m.index + m[0].lastIndexOf("</activity>");
 const lineStart = xml.lastIndexOf("\n", endTag) + 1;
 xml = xml.slice(0, lineStart) + BLOCK + xml.slice(lineStart);
 // Keine Android-Sicherung (Google-Konto, adb): App-Daten enthalten
-// Aufnahmen, Orte und den Kontoschlüssel. Dafür gibt es Mehr → Sicherung.
+// Aufnahmen, Orte und den Kontoschlüssel. Dafür gibt es Einstellungen → Daten übertragen.
 xml = xml.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
 if (!/android:allowBackup=/.test(xml)) xml = xml.replace(/<application\b/, '<application android:allowBackup="false"');
 fs.writeFileSync(FILE, xml);
